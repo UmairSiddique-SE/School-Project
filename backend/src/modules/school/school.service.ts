@@ -164,6 +164,12 @@ export class SchoolService {
         phone: data.phone ?? undefined, address: data.address ?? undefined, city: data.city ?? undefined,
         state: data.state ?? undefined, country: data.country ?? undefined, website: data.website ?? undefined,
         logoUrl: data.logoUrl ?? undefined,
+        heroImageUrl: data.heroImageUrl ?? undefined,
+        mission: data.mission ?? undefined,
+        vision: data.vision ?? undefined,
+        principalName: data.principalName ?? undefined,
+        principalMessage: data.principalMessage ?? undefined,
+        galleryUrls: Array.isArray(data.galleryUrls) ? data.galleryUrls.filter((url: unknown) => typeof url === 'string').slice(0, 8) : undefined,
       } });
       await this.log(this.prisma, actor, 'SCHOOL_UPDATED', id, id, `Updated school profile for ${updated.name}`);
       return updated;

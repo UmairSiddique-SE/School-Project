@@ -10,6 +10,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import ThemeToggle from '@/components/ThemeToggle';
 import apiClient from '@/api/apiClient';
+import { uploadImage } from '@/api/media';
 
 export default function Settings() {
   const { user, login } = useAuth();
@@ -31,10 +32,17 @@ export default function Settings() {
     city: '',
     website: '',
     logoUrl: '',
+    heroImageUrl: '',
+    mission: '',
+    vision: '',
+    principalName: '',
+    principalMessage: '',
+    galleryUrls: [] as string[],
     slug: '',
   });
   const [savingSchool, setSavingSchool] = useState(false);
   const [loadingSchool, setLoadingSchool] = useState(false);
+  const [heroUploading, setHeroUploading] = useState(false);
 
   useEffect(() => {
     if (isSchoolAdmin) {
@@ -49,6 +57,12 @@ export default function Settings() {
             city: res.data.city || '',
             website: res.data.website || '',
             logoUrl: res.data.logoUrl || '',
+            heroImageUrl: res.data.heroImageUrl || '',
+            mission: res.data.mission || '',
+            vision: res.data.vision || '',
+            principalName: res.data.principalName || '',
+            principalMessage: res.data.principalMessage || '',
+            galleryUrls: Array.isArray(res.data.galleryUrls) ? res.data.galleryUrls : [],
             slug: res.data.slug || '',
           });
         })
@@ -92,12 +106,34 @@ export default function Settings() {
         city: schoolData.city,
         website: schoolData.website,
         logoUrl: schoolData.logoUrl,
+        heroImageUrl: schoolData.heroImageUrl,
+        mission: schoolData.mission,
+        vision: schoolData.vision,
+        principalName: schoolData.principalName,
+        principalMessage: schoolData.principalMessage,
+        galleryUrls: schoolData.galleryUrls,
       });
       toast.success('School public website settings saved and live!');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to update school website');
     } finally {
       setSavingSchool(false);
+    }
+  };
+
+  const uploadPublicHero = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setHeroUploading(true);
+    try {
+      const result = await uploadImage(file, 'school-logo');
+      setSchoolData((current) => ({ ...current, heroImageUrl: result.url }));
+      toast.success('Campus cover image uploaded.');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'Unable to upload cover image.');
+    } finally {
+      setHeroUploading(false);
+      event.currentTarget.value = '';
     }
   };
 
@@ -234,6 +270,42 @@ export default function Settings() {
                   placeholder="https://myschool.edu.pk"
                   className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
                 />
+              </div>
+            </div>
+
+            <div className="grid gap-4 border-t border-border pt-5 lg:grid-cols-[260px_1fr]">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Campus Cover Image</label>
+                <label className="group relative flex h-36 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-cyan-500/40 bg-cyan-500/5">
+                  {schoolData.heroImageUrl ? (
+                    <img src={schoolData.heroImageUrl} alt="Campus cover" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="text-center text-xs text-muted-foreground">
+                      <Upload size={22} className="mx-auto mb-2 text-cyan-400" />
+                      Upload campus image
+                    </div>
+                  )}
+                  <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={uploadPublicHero} disabled={heroUploading} />
+                  {heroUploading && <div className="absolute inset-0 grid place-items-center bg-black/60 text-xs font-bold text-white">Uploading...</div>}
+                </label>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">Principal / Head Name</label>
+                  <input value={schoolData.principalName} onChange={(e) => setSchoolData({ ...schoolData, principalName: e.target.value })} placeholder="Principal name" className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">Principal's Message</label>
+                  <textarea rows={3} value={schoolData.principalMessage} onChange={(e) => setSchoolData({ ...schoolData, principalMessage: e.target.value })} placeholder="Welcome message from the school leadership..." className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">Mission</label>
+                  <textarea rows={3} value={schoolData.mission} onChange={(e) => setSchoolData({ ...schoolData, mission: e.target.value })} placeholder="Our mission..." className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-foreground mb-1.5">Vision</label>
+                  <textarea rows={3} value={schoolData.vision} onChange={(e) => setSchoolData({ ...schoolData, vision: e.target.value })} placeholder="Our vision..." className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400" />
+                </div>
               </div>
             </div>
 
