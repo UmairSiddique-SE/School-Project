@@ -720,7 +720,7 @@ export default function ClassesLive() {
                           >
                             <Edit3 size={14}/>
                             <span>Edit</span>
-                          </button>
+                          </button>}
                           {canManage && <button
                             onClick={(e) => {
                               e.stopPropagation();
