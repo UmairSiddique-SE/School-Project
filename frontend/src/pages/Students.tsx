@@ -770,6 +770,10 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
         toast.success(`🎉 Student ${createdStudent?.name || ''} admitted successfully!`);
         setView('list');
       } else {
+        // These are admission-time identity fields. Never send them in a profile PATCH.
+        // The backend also accepts unchanged legacy values but rejects actual changes.
+        delete payload.admissionNo;
+        delete payload.email;
         if (form.password && form.password.trim().length >= 6) {
           payload.password = form.password.trim();
         }
@@ -1677,15 +1681,17 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                 <Field label="Admission Number">
                   <div className="relative">
                     <input
-                      className={`${inputClass} font-mono font-bold text-sky-600`}
+                      className={`${inputClass} font-mono font-bold text-sky-600 disabled:cursor-not-allowed disabled:opacity-70`}
                       placeholder="Leave blank for Auto ADM-YYYY-0001"
                       value={form.admissionNo}
+                      disabled={Boolean(editing)}
                       onChange={(e) => update('admissionNo', e.target.value)}
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] font-black uppercase tracking-wider bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full border border-sky-200">
-                      Auto if Empty
+                      {editing ? 'Locked' : 'Auto if Empty'}
                     </span>
                   </div>
+                  {editing && <p className="mt-1 text-[11px] text-muted-foreground">Admission number is permanent after admission.</p>}
                 </Field>
 
                 <Field label="Academic Session">
