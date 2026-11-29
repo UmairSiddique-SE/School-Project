@@ -25,8 +25,15 @@ PeopleService.prototype.deleteStaff = async function (id: string, schoolId: stri
 
 PeopleService.prototype.getSchoolStats = async function (schoolId: string) {
   const service = this as any;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1);
+  const now = new Date();
+  // Support both UTC and PKT (+05:00) calendar dates so today's marked attendance always matches
+  const pktDateStr = new Date(now.getTime() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const utcDateStr = now.toISOString().slice(0, 10);
+  const todayStart = new Date(`${pktDateStr}T00:00:00.000Z`);
+  const windowStart = new Date(todayStart.getTime() - 6 * 60 * 60 * 1000);
+  const windowEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const [studentsCount, teachersCount, parentsCount, staffCount, classesCount, pendingHomeworks, pendingLeaves, overdueLibraryBooks, attendances, feePayments, announcements, recentAdmissions, upcomingExams] = await Promise.all([
     service.prisma.student.count({ where: { schoolId, deletedAt: null } }),
     service.prisma.teacher.count({ where: { schoolId, deletedAt: null } }),
@@ -36,7 +43,18 @@ PeopleService.prototype.getSchoolStats = async function (schoolId: string) {
     service.prisma.homework.count({ where: { schoolId, dueDate: { gte: new Date() } } }),
     service.prisma.leaveRequest.count({ where: { schoolId, status: 'PENDING' } }),
     service.prisma.bookIssue.count({ where: { book: { schoolId }, returnDate: null, dueDate: { lt: new Date() } } }),
-    service.prisma.attendance.findMany({ where: { schoolId, date: { gte: today, lt: tomorrow }, student: { deletedAt: null } }, select: { status: true } }),
+    service.prisma.attendance.findMany({
+      where: {
+        schoolId,
+        student: { deletedAt: null },
+        OR: [
+          { date: { gte: windowStart, lt: windowEnd } },
+          { id: { endsWith: `-${pktDateStr}` } },
+          { id: { endsWith: `-${utcDateStr}` } },
+        ],
+      },
+      select: { status: true },
+    }),
     service.prisma.feePayment.findMany({ where: { schoolId, student: { deletedAt: null } }, select: { totalPaid: true, amount: true, status: true } }),
     service.prisma.announcement.findMany({ where: { schoolId }, take: 5, orderBy: { publishedAt: 'desc' } }),
     service.prisma.student.findMany({ where: { schoolId, deletedAt: null }, take: 5, orderBy: { admissionDate: 'desc' }, select: { id: true, name: true, admissionDate: true, section: { select: { class: { select: { name: true } } } } } }),

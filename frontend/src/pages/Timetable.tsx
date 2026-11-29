@@ -60,8 +60,21 @@ export default function Timetable() {
   // Modal states
   const [showAdd, setShowAdd] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
+  const [showAutoGen, setShowAutoGen] = useState(false);
+  const [autoGenSaving, setAutoGenSaving] = useState(false);
   const [editingSlot, setEditingSlot] = useState<Slot | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const [autoGenForm, setAutoGenForm] = useState({
+    startTime: '08:00',
+    periodDuration: '40',
+    periodsPerDay: '6',
+    breakAfterPeriod: '3',
+    breakDuration: '20',
+    days: [1, 2, 3, 4, 5, 6] as number[],
+    scope: 'ALL' as 'ALL' | 'CURRENT',
+    clearExisting: true,
+  });
 
   // Form states
   const [form, setForm] = useState({
@@ -197,6 +210,63 @@ export default function Timetable() {
     }
   };
 
+  const autoGenPreview = useMemo(() => {
+    const [h, m] = (autoGenForm.startTime || '08:00').split(':').map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return [];
+    const dur = Math.max(15, Number(autoGenForm.periodDuration || 40));
+    const count = Math.max(1, Math.min(12, Number(autoGenForm.periodsPerDay || 6)));
+    const brkAfter = Number(autoGenForm.breakAfterPeriod || 0);
+    const brkDur = Math.max(0, Number(autoGenForm.breakDuration || 20));
+    const fmt = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+    const items: { label: string; time: string; isBreak?: boolean }[] = [];
+    let cur = h * 60 + m;
+    for (let p = 1; p <= count; p++) {
+      const s = fmt(cur);
+      cur += dur;
+      const e = fmt(cur);
+      items.push({ label: `Period ${p}`, time: `${s} – ${e}` });
+      if (brkAfter > 0 && p === brkAfter && brkDur > 0) {
+        const bs = fmt(cur);
+        cur += brkDur;
+        const be = fmt(cur);
+        items.push({ label: 'Break Time', time: `${bs} – ${be}`, isBreak: true });
+      }
+    }
+    return items;
+  }, [autoGenForm]);
+
+  const handleAutoGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (autoGenForm.days.length === 0) {
+      toast.error('Please select at least one working day');
+      return;
+    }
+    setAutoGenSaving(true);
+    try {
+      const payload = {
+        startTime: autoGenForm.startTime,
+        periodDuration: Number(autoGenForm.periodDuration),
+        periodsPerDay: Number(autoGenForm.periodsPerDay),
+        breakAfterPeriod: Number(autoGenForm.breakAfterPeriod),
+        breakDuration: Number(autoGenForm.breakDuration),
+        days: autoGenForm.days,
+        clearExisting: autoGenForm.clearExisting,
+        sectionIds: autoGenForm.scope === 'CURRENT' && selectedSection ? [selectedSection] : undefined,
+      };
+      const { data } = await apiClient.post('/academics/timetables/auto-generate', payload);
+      toast.success(`Auto-generated ${data.createdCount} timetable periods across ${data.sectionsCount} class sections!`);
+      if (Array.isArray(data.skippedSections) && data.skippedSections.length > 0) {
+        toast.info(`Skipped sections without assigned subjects: ${data.skippedSections.join(', ')}`);
+      }
+      setShowAutoGen(false);
+      await load();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to auto-generate timetable');
+    } finally {
+      setAutoGenSaving(false);
+    }
+  };
+
   // Handle Update Period
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -269,22 +339,30 @@ export default function Timetable() {
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {canEdit && (
-              <button
-                onClick={() => {
-                  setEditingSlot(null);
-                  setForm(f => ({
-                    ...f,
-                    dayOfWeek: String(selectedDay),
-                    sectionId: selectedSection || sections[0]?.id || '',
-                    teacherId: selectedTeacher || teachers[0]?.id || '',
-                    subjectId: subjects[0]?.id || '',
-                  }));
-                  setShowAdd(true);
-                }}
-                className={primaryBtn}
-              >
-                <Plus size={16} /> Add Class Period
-              </button>
+              <>
+                <button
+                  onClick={() => setShowAutoGen(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/20 hover:brightness-110 transition"
+                >
+                  <Sparkles size={16} /> Auto Generate Timetable
+                </button>
+                <button
+                  onClick={() => {
+                    setEditingSlot(null);
+                    setForm(f => ({
+                      ...f,
+                      dayOfWeek: String(selectedDay),
+                      sectionId: selectedSection || sections[0]?.id || '',
+                      teacherId: selectedTeacher || teachers[0]?.id || '',
+                      subjectId: subjects[0]?.id || '',
+                    }));
+                    setShowAdd(true);
+                  }}
+                  className={primaryBtn}
+                >
+                  <Plus size={16} /> Add Class Period
+                </button>
+              </>
             )}
 
             <button
@@ -746,6 +824,195 @@ export default function Timetable() {
               >
                 {saving ? 'Saving...' : showEdit ? 'Update Period' : 'Save to Schedule'}
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── AUTO GENERATE TIMETABLE MODAL ── */}
+      {showAutoGen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowAutoGen(false)} />
+          <div className="relative z-10 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border/80 bg-card shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200">
+            <div className="flex items-center justify-between gap-3 border-b border-border/60 p-5 sticky top-0 bg-card z-10">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold border border-emerald-500/20">
+                  <Sparkles size={18} />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-foreground">Auto Generate Class Timetables</h2>
+                  <p className="text-[11px] text-muted-foreground">Set period & break timings to automatically build conflict-free schedules for every class</p>
+                </div>
+              </div>
+              <button onClick={() => setShowAutoGen(false)} className="rounded-xl p-1.5 text-muted-foreground hover:bg-muted">
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAutoGenerate} className="p-5 space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-muted-foreground mb-1 block">School Start Time</label>
+                  <input
+                    type="time"
+                    required
+                    value={autoGenForm.startTime}
+                    onChange={(e) => setAutoGenForm((p) => ({ ...p, startTime: e.target.value }))}
+                    className={input}
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-muted-foreground mb-1 block">Period Duration (Mins)</label>
+                  <input
+                    type="number"
+                    min={15}
+                    max={120}
+                    required
+                    value={autoGenForm.periodDuration}
+                    onChange={(e) => setAutoGenForm((p) => ({ ...p, periodDuration: e.target.value }))}
+                    className={input}
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-muted-foreground mb-1 block">Periods Per Day</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={12}
+                    required
+                    value={autoGenForm.periodsPerDay}
+                    onChange={(e) => setAutoGenForm((p) => ({ ...p, periodsPerDay: e.target.value }))}
+                    className={input}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-muted-foreground mb-1 block">Break After Which Period?</label>
+                  <select
+                    value={autoGenForm.breakAfterPeriod}
+                    onChange={(e) => setAutoGenForm((p) => ({ ...p, breakAfterPeriod: e.target.value }))}
+                    className={input}
+                  >
+                    <option value="0">No Break</option>
+                    {Array.from({ length: Math.max(1, Number(autoGenForm.periodsPerDay || 6) - 1) }, (_, idx) => idx + 1).map((p) => (
+                      <option key={p} value={String(p)}>After Period {p}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-muted-foreground mb-1 block">Break Duration (Mins)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={90}
+                    disabled={autoGenForm.breakAfterPeriod === '0'}
+                    value={autoGenForm.breakDuration}
+                    onChange={(e) => setAutoGenForm((p) => ({ ...p, breakDuration: e.target.value }))}
+                    className={input}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold uppercase text-muted-foreground mb-2 block">Working Days</label>
+                <div className="flex flex-wrap gap-2">
+                  {days.map((d) => {
+                    const checked = autoGenForm.days.includes(d.id);
+                    return (
+                      <label
+                        key={d.id}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                          checked
+                            ? 'bg-emerald-500/10 border-emerald-500 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-muted/30 border-border text-muted-foreground'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setAutoGenForm((p) => ({ ...p, days: [...p.days, d.id].sort() }));
+                            } else {
+                              setAutoGenForm((p) => ({ ...p, days: p.days.filter((x) => x !== d.id) }));
+                            }
+                          }}
+                          className="rounded border-slate-300 text-emerald-600"
+                        />
+                        {d.name}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold uppercase text-muted-foreground mb-1 block">Target Classes</label>
+                  <select
+                    value={autoGenForm.scope}
+                    onChange={(e) => setAutoGenForm((p) => ({ ...p, scope: e.target.value as 'ALL' | 'CURRENT' }))}
+                    className={input}
+                  >
+                    <option value="ALL">All Classes & Sections ({sections.length})</option>
+                    {selectedSection && <option value="CURRENT">Selected Section Only</option>}
+                  </select>
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="flex items-center gap-2.5 text-xs font-bold text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={autoGenForm.clearExisting}
+                      onChange={(e) => setAutoGenForm((p) => ({ ...p, clearExisting: e.target.checked }))}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600"
+                    />
+                    Replace existing timetable slots
+                  </label>
+                </div>
+              </div>
+
+              {/* Live Time Slot Preview */}
+              {autoGenPreview.length > 0 && (
+                <div className="rounded-2xl border border-border bg-muted/30 p-4 space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                    Daily Schedule Preview ({autoGenPreview.filter((x) => !x.isBreak).length} Periods)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {autoGenPreview.map((slot, idx) => (
+                      <div
+                        key={idx}
+                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold ${
+                          slot.isBreak
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                            : 'bg-card border-border text-foreground'
+                        }`}
+                      >
+                        <span>{slot.label}:</span> <span className="font-mono">{slot.time}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
+                <button
+                  type="button"
+                  onClick={() => setShowAutoGen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={autoGenSaving}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-xs font-black text-white shadow-lg shadow-emerald-500/25 hover:brightness-110 transition disabled:opacity-50 flex items-center gap-2"
+                >
+                  {autoGenSaving ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  {autoGenSaving ? 'Generating Timetables...' : 'Generate Timetables'}
+                </button>
+              </div>
             </form>
           </div>
         </div>

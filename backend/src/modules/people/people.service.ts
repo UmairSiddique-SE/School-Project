@@ -382,7 +382,7 @@ export class PeopleService {
   }
 
   async getStudents(schoolId: string) {
-    return this.prisma.student.findMany({
+    const students = await this.prisma.student.findMany({
       where: { schoolId, deletedAt: null },
       include: {
         section: {
@@ -398,6 +398,15 @@ export class PeopleService {
         },
       },
       orderBy: { name: 'asc' },
+    });
+    const seenIds = new Set<string>();
+    const seenAdmissionNos = new Set<string>();
+    return students.filter((student) => {
+      const admissionNo = String(student.admissionNo || '').trim().toLowerCase();
+      if (seenIds.has(student.id) || (admissionNo && seenAdmissionNos.has(admissionNo))) return false;
+      seenIds.add(student.id);
+      if (admissionNo) seenAdmissionNos.add(admissionNo);
+      return true;
     });
   }
 

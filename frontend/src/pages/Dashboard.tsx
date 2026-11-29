@@ -513,9 +513,14 @@ export default function Dashboard() {
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
                   <ClipboardCheck size={18} />
                 </span>
-                <div>
-                  <h3 className="text-sm font-bold text-foreground">Campus Roll Call Velocity</h3>
-                  <p className="text-[11px] text-muted-foreground">Today's overall student presence</p>
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-foreground">Campus Roll Call Velocity</h3>
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
+                      Total: {attendanceTotal || stats.studentsCount}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Today's overall student presence ({attendanceTotal} marked)</p>
                 </div>
               </div>
               <div className="text-center py-2">

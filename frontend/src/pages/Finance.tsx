@@ -79,6 +79,19 @@ const METHODS: Array<{ value: PaymentMethod; label: string }> = [
 
 const money = (value: number) => `PKR ${Number(value || 0).toLocaleString('en-PK')}`;
 
+const dedupeStudents = (records: Student[]) => {
+  const seenIds = new Set<string>();
+  const seenAdmissionNos = new Set<string>();
+  return records.filter((student) => {
+    const id = String(student.id || '').trim();
+    const admissionNo = String(student.admissionNo || '').trim().toLowerCase();
+    if ((id && seenIds.has(id)) || (admissionNo && seenAdmissionNos.has(admissionNo))) return false;
+    if (id) seenIds.add(id);
+    if (admissionNo) seenAdmissionNos.add(admissionNo);
+    return true;
+  });
+};
+
 const statusConfig: Record<PaymentStatus, { label: string; badge: string; border: string }> = {
   PAID: {
     label: 'Fully Paid',
@@ -100,7 +113,7 @@ const statusConfig: Record<PaymentStatus, { label: string; badge: string; border
 export default function Finance() {
   const { user, previewRole } = useAuth();
   const role = previewRole ?? user?.role;
-  const isAdmin = role === 'SCHOOL_ADMIN';
+  const isAdmin = role === 'SCHOOL_ADMIN' || role === 'ACCOUNTANT';
 
   const [payments, setPayments] = useState<FeePayment[]>([]);
   const [structures, setStructures] = useState<FeeStructure[]>([]);
@@ -147,60 +160,23 @@ export default function Finance() {
     setLoading(true);
     setError('');
     try {
-      // Keep finance data independent from the student/class roster request.
-      // A roster failure must not blank the whole Fee Management screen.
-      const [paymentRes, structureRes] = await Promise.all([
+      const requests: Promise<any>[] = [
         apiClient.get('/finance/payments'),
         apiClient.get('/finance/structures'),
-      ]);
-
+      ];
+      if (isAdmin) {
+        requests.push(apiClient.get('/people/students'));
+        requests.push(apiClient.get('/classes').catch(() => ({ data: [] })));
+      }
+      const [paymentRes, structureRes, studentRes, classRes] = await Promise.all(requests);
       setPayments(Array.isArray(paymentRes.data) ? paymentRes.data : []);
       setStructures(Array.isArray(structureRes.data) ? structureRes.data : []);
-
-      if (isAdmin) {
-        const [studentResult, classResult] = await Promise.allSettled([
-          apiClient.get('/people/students'),
-          apiClient.get('/academic/classes'),
-        ]);
-
-        if (studentResult.status === 'fulfilled') {
-          const raw = studentResult.value?.data;
-          // Accept both the normal array response and a wrapped
-          // { students: [...] } response so the fee selector cannot
-          // silently become empty because of response-shape changes.
-          const roster = Array.isArray(raw)
-            ? raw
-            : Array.isArray(raw?.students)
-              ? raw.students
-              : [];
-          setStudents(roster);
-          if (!roster.length) {
-            setError('No active students were returned for this school. Please check the Students section and refresh.');
-          }
-        } else {
-          setStudents([]);
-          setError(
-            studentResult.reason?.response?.data?.message ||
-            'Unable to load the student roster for Fee Management. Please try again.'
-          );
-        }
-
-        if (classResult.status === 'fulfilled') {
-          const raw = classResult.value?.data;
-          setClasses(
-            Array.isArray(raw)
-              ? raw
-              : Array.isArray(raw?.classes)
-                ? raw.classes
-                : []
-          );
-        } else {
-          setClasses([]);
-        }
-      } else {
-        setStudents([]);
-        setClasses([]);
-      }
+      setStudents(
+        isAdmin && Array.isArray(studentRes?.data)
+          ? dedupeStudents(studentRes.data as Student[])
+          : [],
+      );
+      setClasses(isAdmin && Array.isArray(classRes?.data) ? classRes.data : []);
     } catch (err: any) {
       setPayments([]);
       setStructures([]);
@@ -231,7 +207,23 @@ export default function Finance() {
   }, [payments, search, statusFilter, methodFilter]);
 
   const defaulters = useMemo(() => {
-    return payments.filter((p) => p.status === 'PENDING' || p.status === 'PARTIAL');
+    const grouped = new Map<string, FeePayment>();
+    for (const payment of payments) {
+      if (payment.status !== 'PENDING' && payment.status !== 'PARTIAL') continue;
+      const studentId = String(payment.student?.id || '').trim();
+      const admissionNo = String(payment.student?.admissionNo || '').trim().toLowerCase();
+      const key = studentId || admissionNo || `${payment.student?.name || ''}:${payment.id}`;
+      const existing = grouped.get(key);
+      if (!existing) {
+        grouped.set(key, { ...payment });
+        continue;
+      }
+      existing.amount += Number(payment.amount || 0);
+      existing.discount += Number(payment.discount || 0);
+      existing.fine += Number(payment.fine || 0);
+      existing.totalPaid += Number(payment.totalPaid || 0);
+    }
+    return Array.from(grouped.values());
   }, [payments]);
 
   // Aggregate stats
