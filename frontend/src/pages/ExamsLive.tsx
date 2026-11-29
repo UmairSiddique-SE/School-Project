@@ -93,6 +93,8 @@ export default function ExamsLive() {
   // Modals
   const [showCreate, setShowCreate] = useState(false);
   const [showUploadResult, setShowUploadResult] = useState(false);
+  const [editingExamId, setEditingExamId] = useState<string | null>(null);
+  const [deletingExamId, setDeletingExamId] = useState<string | null>(null);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
@@ -187,20 +189,29 @@ export default function ExamsLive() {
     return students;
   }, [selectedExam, students]);
 
-  // Create Exam
+  // Create / Update Exam
   const createExam = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingExam(true);
     try {
-      const { data } = await apiClient.post('/exams', {
+      const payload = {
         ...form,
         totalMarks: Number(form.totalMarks),
         passingMarks: Number(form.passingMarks),
         sectionId: form.sectionId || undefined,
-      });
-      setExams((p) => [data, ...p]);
+      };
+
+      const { data } = editingExamId
+        ? await apiClient.put(`/exams/${editingExamId}`, payload)
+        : await apiClient.post('/exams', payload);
+
+      setExams((p) => editingExamId
+        ? p.map(x => x.id === editingExamId ? data : x)
+        : [data, ...p]
+      );
       setSelectedExam(data);
       setShowCreate(false);
+      setEditingExamId(null);
       setForm({
         name: '',
         type: 'MIDTERM',
@@ -211,11 +222,45 @@ export default function ExamsLive() {
         sectionId: '',
         description: '',
       });
-      toast.success('Exam created and scheduled ✓');
+      toast.success(editingExamId ? 'Exam updated successfully ✓' : 'Exam created and scheduled ✓');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to create exam');
     } finally {
       setSavingExam(false);
+    }
+  };
+
+  // Edit Exam
+  const startEditExam = (exam: Exam) => {
+    setEditingExamId(exam.id);
+    setForm({
+      name: exam.name || '',
+      type: exam.type || 'MIDTERM',
+      startDate: exam.startDate ? new Date(exam.startDate).toISOString().slice(0, 10) : '',
+      endDate: exam.endDate ? new Date(exam.endDate).toISOString().slice(0, 10) : '',
+      totalMarks: String(exam.totalMarks ?? 100),
+      passingMarks: String(exam.passingMarks ?? 33),
+      sectionId: exam.sectionId || '',
+      description: exam.description || '',
+    });
+    setShowCreate(true);
+  };
+
+  const deleteExam = async (exam: Exam) => {
+    if (!window.confirm(`Delete "${exam.name}"? Existing marks/results will no longer appear in the active exam list.`)) return;
+    setDeletingExamId(exam.id);
+    try {
+      await apiClient.delete(`/exams/${exam.id}`);
+      setExams(prev => prev.filter(x => x.id !== exam.id));
+      if (selectedExam?.id === exam.id) {
+        setSelectedExam(null);
+        setShowUploadResult(false);
+      }
+      toast.success('Exam deleted successfully');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Unable to delete exam');
+    } finally {
+      setDeletingExamId(null);
     }
   };
 
@@ -669,9 +714,9 @@ export default function ExamsLive() {
               <span className="h-2 w-2 rounded-full bg-indigo-400 animate-pulse" />
               <span className="text-[11px] font-black uppercase tracking-widest text-indigo-400">Examination & Grading Engine</span>
             </div>
-            <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-foreground">Exams & Results Flow</h1>
+            <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-foreground">Exams & Results</h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-muted-foreground">
-              Schedule tests, enter subject marks with live grading (A+, A, B, C, D, F), pass/fail ratios, and result card publishing.
+              Manage examinations separately from result entry. Create an exam first, then upload subject-wise student results when marking is complete.
             </p>
           </div>
 
@@ -687,7 +732,14 @@ export default function ExamsLive() {
 
             {canRecordMarks && (
               <button
-                onClick={() => setShowUploadResult(true)}
+                onClick={() => {
+                  if (!selectedExam && exams.length === 0) {
+                    toast.info('Create an exam first, then upload its result.');
+                    return;
+                  }
+                  if (!selectedExam && exams.length > 0) setSelectedExam(exams[0]);
+                  setShowUploadResult(true);
+                }}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 hover:brightness-110 transition"
               >
                 <Upload size={16} /> Upload Result
@@ -764,15 +816,29 @@ export default function ExamsLive() {
 
                     <div className="flex items-center justify-between pt-1 text-xs">
                       {canManage && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void viewAnalytics(exam);
-                          }}
-                          className="text-indigo-500 hover:underline font-bold inline-flex items-center gap-1"
-                        >
-                          <BarChart3 size={13} /> View Analytics
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              startEditExam(exam);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-[10px] font-bold text-muted-foreground hover:bg-muted"
+                            title="Edit exam"
+                          >
+                            <Edit3 size={12} /> Edit
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void deleteExam(exam);
+                            }}
+                            disabled={deletingExamId === exam.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-500/20 bg-rose-500/5 px-2 py-1 text-[10px] font-bold text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"
+                            title="Delete exam"
+                          >
+                            <Trash2 size={12} /> {deletingExamId === exam.id ? 'Deleting' : 'Delete'}
+                          </button>
+                        </div>
                       )}
 
                       {canManage && (
@@ -1076,16 +1142,16 @@ export default function ExamsLive() {
       {/* ══════════════════════════════════════════════════════════ */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowCreate(false)} />
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => { setShowCreate(false); setEditingExamId(null); }} />
           <div className="relative z-10 w-full max-w-lg rounded-3xl border border-border/80 bg-card shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200 overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-border/60 p-5">
               <div className="flex items-center gap-3">
                 <div className="h-9 w-9 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center font-bold">
                   <Award size={18} />
                 </div>
-                <h2 className="font-black text-base text-slate-900 dark:text-foreground" >Create Examination</h2>
+                <h2 className="font-black text-base text-slate-900 dark:text-foreground">{editingExamId ? 'Edit Examination' : 'Create Examination'}</h2>
               </div>
-              <button onClick={() => setShowCreate(false)} className="rounded-xl p-1.5 text-slate-500 dark:text-muted-foreground hover:bg-muted">
+              <button onClick={() => { setShowCreate(false); setEditingExamId(null); }} className="rounded-xl p-1.5 text-slate-500 dark:text-muted-foreground hover:bg-muted">
                 <X size={18} />
               </button>
             </div>
@@ -1191,7 +1257,7 @@ export default function ExamsLive() {
                 disabled={savingExam}
                 className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 py-3 text-xs font-black text-white shadow-lg shadow-indigo-500/25 hover:brightness-110 transition disabled:opacity-50"
               >
-                {savingExam ? 'Scheduling...' : 'Confirm and Schedule Exam'}
+                {savingExam ? (editingExamId ? 'Saving Changes...' : 'Scheduling...') : (editingExamId ? 'Save Exam Changes' : 'Create & Schedule Exam')}
               </button>
             </form>
           </div>
