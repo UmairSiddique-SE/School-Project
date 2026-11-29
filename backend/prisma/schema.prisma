@@ -373,6 +373,7 @@ model Student {
 model Teacher {
   id             String         @id @default(uuid())
   employeeNo     String         @unique
+  cnic           String?
   name           String
   email          String         @unique
   phone          String?
@@ -398,6 +399,7 @@ model Teacher {
   school         School         @relation(fields: [schoolId], references: [id])
   timetables     Timetable[]
 
+  @@unique([schoolId, cnic])
   @@index([schoolId])
   @@index([deletedAt])
 }
