@@ -30,6 +30,13 @@ export class ClassController {
     return this.classService.createClass(user.schoolId, dto);
   }
 
+  @Put(':id')
+  @Patch(':id')
+  @Roles('SCHOOL_ADMIN')
+  updateClass(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.classService.updateClass(id, user.schoolId, dto);
+  }
+
   @Delete(':id')
   @Roles('SCHOOL_ADMIN')
   deleteClass(@CurrentUser() user: any, @Param('id') id: string) {
@@ -40,6 +47,13 @@ export class ClassController {
   @Roles('SCHOOL_ADMIN')
   createSection(@CurrentUser() user: any, @Body() dto: any) {
     return this.classService.createSection(user.schoolId, dto);
+  }
+
+  @Put('sections/:id')
+  @Patch('sections/:id')
+  @Roles('SCHOOL_ADMIN')
+  updateSection(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.classService.updateSection(id, user.schoolId, dto);
   }
 
   @Delete('sections/:id')
