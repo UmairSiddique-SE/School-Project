@@ -34,20 +34,27 @@ export class PeopleService {
   }
 
   async createTeacher(schoolId: string, data: any) {
-    let employeeNo = data.employeeNo;
-    if (!employeeNo || !String(employeeNo).trim()) {
+    let employeeNo = String(data.employeeNo || '').trim();
+    if (!employeeNo) {
+      // Employee No is globally unique in the existing database schema.
+      // Generate it across all schools and include archived records to avoid collisions.
       const currentYear = new Date().getFullYear();
-      const lastTeacher = await this.prisma.teacher.findFirst({
-        where: { schoolId, employeeNo: { startsWith: `EMP-${currentYear}` } },
-        orderBy: { employeeNo: 'desc' },
-      });
-      let nextNum = 1;
-      if (lastTeacher?.employeeNo) {
-        const lastNum = parseInt(lastTeacher.employeeNo.split('-').pop() || '', 10);
-        if (!isNaN(lastNum)) nextNum = lastNum + 1;
+      const [teacherNumbers, staffNumbers] = await Promise.all([
+        this.prisma.teacher.findMany({ where: { employeeNo: { startsWith: 'EMP-' + currentYear + '-' } }, select: { employeeNo: true } }),
+        this.prisma.staff.findMany({ where: { employeeNo: { startsWith: 'EMP-' + currentYear + '-' } }, select: { employeeNo: true } }),
+      ]);
+      const usedNumbers = [...teacherNumbers, ...staffNumbers].map((row: any) => Number(String(row.employeeNo).split('-').pop())).filter((value: number) => Number.isInteger(value) && value > 0);
+      let nextNumber = usedNumbers.length ? Math.max(...usedNumbers) + 1 : 1;
+      employeeNo = 'EMP-' + currentYear + '-' + String(nextNumber).padStart(4, '0');
+      while ((await this.prisma.teacher.findFirst({ where: { employeeNo }, select: { id: true } })) || (await this.prisma.staff.findFirst({ where: { employeeNo }, select: { id: true } }))) {
+        nextNumber += 1;
+        employeeNo = 'EMP-' + currentYear + '-' + String(nextNumber).padStart(4, '0');
       }
-      employeeNo = `EMP-${currentYear}-${String(nextNum).padStart(3, '0')}`;
     }
+
+    const cnicDigits = data.cnic ? String(data.cnic).replace(/\D/g, '') : '';
+    if (cnicDigits && cnicDigits.length !== 13) throw new BadRequestException('CNIC must contain exactly 13 digits');
+    const normalizedCnic = cnicDigits ? cnicDigits.slice(0, 5) + '-' + cnicDigits.slice(5, 12) + '-' + cnicDigits.slice(12) : null;
 
     if (!data.name || !String(data.name).trim()) throw new ConflictException('Teacher Name is required');
 
@@ -78,12 +85,15 @@ export class PeopleService {
       }
     }
 
-    const existingTeacher = await this.prisma.teacher.findFirst({ where: { schoolId, deletedAt: null, OR: [{ employeeNo }, { email }] } });
-    const existingStaff = await this.prisma.staff.findFirst({ where: { schoolId, deletedAt: null, OR: [{ employeeNo }, { email }] } });
-    const existingUser = await this.prisma.user.findFirst({ where: { email, deletedAt: null } });
-    if (existingTeacher || existingStaff || existingUser) {
-      throw new ConflictException(`A teacher or user account with Employee No "${employeeNo}" or Email/Login "${email}" already exists. Please choose a different Login ID.`);
-    }
+    const [existingTeacher, existingStaff, existingUser, existingCnic] = await Promise.all([
+      this.prisma.teacher.findFirst({ where: { employeeNo } }),
+      this.prisma.staff.findFirst({ where: { employeeNo } }),
+      this.prisma.user.findFirst({ where: { email, deletedAt: null } }),
+      normalizedCnic ? this.prisma.teacher.findFirst({ where: { schoolId, cnic: normalizedCnic }, select: { id: true } }) : Promise.resolve(null),
+    ]);
+    if (existingCnic) throw new ConflictException('A teacher with this CNIC / National ID already exists in this school');
+    if (existingTeacher || existingStaff) throw new ConflictException('Employee No ' + employeeNo + ' is already assigned. Please use a different Employee No.');
+    if (existingUser) throw new ConflictException('Email/Login ' + email + ' is already in use. Please choose a different Login ID');
     
     let qualification = data.qualification ? String(data.qualification).trim() : 'M.Sc / M.Phil';
     if (data.specialization && String(data.specialization).trim() && !qualification.toLowerCase().includes(String(data.specialization).trim().toLowerCase())) {
@@ -104,6 +114,7 @@ export class PeopleService {
         const teacher = await tx.teacher.create({
           data: {
             employeeNo,
+            cnic: normalizedCnic,
             name: data.name,
             email,
             phone: data.phone || null,
@@ -139,6 +150,17 @@ export class PeopleService {
     const teacher = await this.prisma.teacher.findFirst({ where: { id, schoolId, deletedAt: null } });
     if (!teacher) throw new NotFoundException('Teacher not found');
 
+    let normalizedCnic: string | null | undefined = undefined;
+    if (data.cnic !== undefined) {
+      const digits = data.cnic ? String(data.cnic).replace(/\D/g, '') : '';
+      if (digits && digits.length !== 13) throw new BadRequestException('CNIC must contain exactly 13 digits');
+      normalizedCnic = digits ? digits.slice(0, 5) + '-' + digits.slice(5, 12) + '-' + digits.slice(12) : null;
+      if (normalizedCnic) {
+        const duplicate = await this.prisma.teacher.findFirst({ where: { schoolId, cnic: normalizedCnic, id: { not: id } }, select: { id: true } });
+        if (duplicate) throw new ConflictException('A teacher with this CNIC / National ID already exists in this school');
+      }
+    }
+
     if (data.password && String(data.password).trim().length >= 6) {
       const passwordHash = await bcrypt.hash(String(data.password).trim(), 10);
       if (teacher.email) {
@@ -159,6 +181,7 @@ export class PeopleService {
         experience: data.experience !== undefined ? parseInt(data.experience, 10) : undefined,
         salary: data.salary !== undefined ? parseFloat(data.salary) : undefined,
         bloodGroup: data.bloodGroup ?? undefined,
+        cnic: normalizedCnic,
         avatarUrl: data.avatarUrl ?? undefined,
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined,
         isActive: data.isActive ?? undefined,
@@ -441,7 +464,7 @@ export class PeopleService {
       const section = await this.prisma.section.findFirst({ where: { id: data.sectionId, class: { schoolId } } });
       if (!section) throw new BadRequestException('Selected section does not belong to this school');
     }
-    const updatedStudent = await this.prisma.student.update({ where: { id }, data: { name: data.name ?? undefined, avatarUrl: data.avatarUrl ?? undefined, rollNo: data.rollNo ?? undefined, phone: data.phone ?? undefined, address: data.address ?? data.currentAddress ?? undefined, gender: data.gender ?? undefined, dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined, bloodGroup: data.bloodGroup ?? undefined, religion: data.religion ?? undefined, sectionId: data.sectionId ?? undefined, isActive: data.isActive ?? undefined, status: data.status ?? undefined, session: data.session ?? undefined, bFormNumber: data.bFormNumber ?? undefined, currentAddress: data.currentAddress ?? undefined, permanentAddress: data.permanentAddress ?? undefined, emergencyContact: data.emergencyContact ?? undefined, previousSchool: data.previousSchool ?? undefined, previousClass: data.previousClass ?? undefined, admissionType: data.admissionType ?? undefined, transportRequired: data.transportRequired !== undefined ? (data.transportRequired === true || data.transportRequired === 'true') : undefined, hostelRequired: data.hostelRequired !== undefined ? (data.hostelRequired === true || data.hostelRequired === 'true') : undefined, remarks: data.remarks ?? undefined } });
+    const updatedStudent = await this.prisma.student.update({ where: { id }, data: { name: data.name ?? undefined, avatarUrl: data.avatarUrl ?? undefined, rollNo: data.rollNo ?? undefined, phone: data.studentMobile ?? data.phone ?? undefined, address: data.address ?? data.currentAddress ?? undefined, gender: data.gender ?? undefined, dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : undefined, bloodGroup: data.bloodGroup ?? undefined, religion: data.religion ?? undefined, nationality: data.nationality ?? undefined, sectionId: data.sectionId ?? undefined, isActive: data.isActive ?? undefined, status: data.status ?? undefined, session: data.session ?? undefined, bFormNumber: data.bFormNumber ?? undefined, currentAddress: data.currentAddress ?? undefined, permanentAddress: data.permanentAddress ?? undefined, emergencyContact: data.emergencyContact ?? undefined, previousSchool: data.previousSchool ?? undefined, previousClass: data.previousClass ?? undefined, previousAcademicRecord: data.previousAcademicRecord ?? undefined, admissionType: data.admissionType ?? undefined, transportRequired: data.transportRequired !== undefined ? (data.transportRequired === true || data.transportRequired === 'true') : undefined, hostelRequired: data.hostelRequired !== undefined ? (data.hostelRequired === true || data.hostelRequired === 'true') : undefined, remarks: data.remarks ?? undefined } });
     
     // If admin updated student password
     if (data.password && String(data.password).trim().length >= 6) {
