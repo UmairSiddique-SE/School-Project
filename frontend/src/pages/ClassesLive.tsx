@@ -118,6 +118,7 @@ export default function ClassesLive() {
   /* Form states */
   const [className,         setClassName]         = useState('');
   const [classNumeric,      setClassNumeric]      = useState('');
+  const [editingClassId,    setEditingClassId]    = useState<string | null>(null);
   const [sectionClassId,    setSectionClassId]    = useState('');
   const [sectionName,       setSectionName]       = useState('');
   const [capacity,          setCapacity]          = useState('35');
@@ -232,14 +233,26 @@ export default function ClassesLive() {
     if (!className.trim()) return toast.error('Class name required');
     setBusy(true);
     try {
-      const res = await apiClient.post('/classes', { name: className.trim(), numeric: classNumeric ? Number(classNumeric) : undefined });
-      setClassName(''); setClassNumeric(''); setModal(null);
-      toast.success('Class created ✓');
+      const payload = { name: className.trim(), numeric: classNumeric === '' ? null : Number(classNumeric) };
+      const wasEditing = Boolean(editingClassId);
+      const result = editingClassId
+        ? await apiClient.patch('/classes/' + editingClassId, payload)
+        : await apiClient.post('/classes', payload);
+      const savedId = editingClassId || result.data?.id;
+      setClassName(''); setClassNumeric(''); setEditingClassId(null); setModal(null);
+      toast.success(wasEditing ? 'Class updated successfully ✓' : 'Class created ✓');
       await load();
-      if (res.data?.id) setSelectedClassId(res.data.id);
+      if (savedId) setSelectedClassId(savedId);
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Error creating class');
+      toast.error(e?.response?.data?.message || (editingClassId ? 'Error updating class' : 'Error creating class'));
     } finally { setBusy(false); }
+  };
+
+  const openEditClass = (item: ClassItem) => {
+    setEditingClassId(item.id);
+    setClassName(item.name);
+    setClassNumeric(item.numeric == null ? '' : String(item.numeric));
+    setModal('grade');
   };
 
   const createSection = async () => {
@@ -455,7 +468,7 @@ export default function ClassesLive() {
             {canManage && activeTab === 'classes' && (
               <>
                 <button
-                  onClick={() => setModal('grade')}
+                  onClick={() => { setEditingClassId(null); setClassName(''); setClassNumeric(''); setModal('grade'); }}
                   className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-violet-500/20 hover:brightness-110 transition"
                 >
                   <GraduationCap size={15}/> + Add Class
@@ -698,6 +711,13 @@ export default function ClassesLive() {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
+                          {canManage && <button
+                            onClick={(e) => { e.stopPropagation(); openEditClass(item); }}
+                            className="rounded-lg p-2 text-slate-500 dark:text-muted-foreground hover:bg-violet-500/10 hover:text-violet-500 transition opacity-0 group-hover:opacity-100"
+                            title="Edit Class"
+                          >
+                            <Edit3 size={15}/>
+                          </button>}
                           {canManage && <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -1166,7 +1186,7 @@ export default function ClassesLive() {
       <ModalShell
         open={modal === 'grade'}
         onClose={() => setModal(null)}
-        title="Create New Class Level"
+        title={editingClassId ? "Edit Class Level" : "Create New Class Level"}
         icon={<GraduationCap size={18} />}
         palette={PALETTE.grade}
       >
@@ -1195,7 +1215,7 @@ export default function ClassesLive() {
             disabled={busy}
             className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 py-3 text-xs font-black text-white shadow-lg shadow-violet-500/25 hover:brightness-110 transition disabled:opacity-50"
           >
-            {busy ? 'Creating...' : 'Save Class'}
+            {busy ? 'Saving...' : editingClassId ? 'Update Class' : 'Save Class'}
           </button>
         </div>
       </ModalShell>
