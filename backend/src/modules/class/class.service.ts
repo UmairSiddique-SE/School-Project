@@ -86,6 +86,20 @@ export class ClassService {
     return this.prisma.class.create({ data: { name, numeric, schoolId, academicYearId } });
   }
 
+  async updateClass(id: string, schoolId: string, data: any) {
+    const existing = await this.prisma.class.findFirst({ where: { id, schoolId, deletedAt: null } });
+    if (!existing) throw new NotFoundException('Class not found');
+    const name = data.name !== undefined ? String(data.name).trim() : existing.name;
+    if (!name) throw new BadRequestException('Class name is required');
+    const duplicate = await this.prisma.class.findFirst({ where: { schoolId, name, deletedAt: null, id: { not: id } }, select: { id: true } });
+    if (duplicate) throw new ConflictException('A class with this name already exists');
+    let numeric: number | null | undefined = undefined;
+    if (data.numeric !== undefined) {
+      numeric = data.numeric === null || data.numeric === '' ? null : Number(data.numeric);
+      if (numeric !== null && (!Number.isInteger(numeric) || numeric < 0 || numeric > 100)) throw new BadRequestException('Class numeric value must be a whole number between 0 and 100');
+    }
+    return this.prisma.class.update({ where: { id }, data: { name, numeric } });
+  }
   async deleteClass(id: string, schoolId: string) {
     const schoolClass = await this.prisma.class.findFirst({ where: { id, schoolId, deletedAt: null } });
     if (!schoolClass) throw new NotFoundException('Class not found');
