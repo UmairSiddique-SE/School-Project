@@ -80,6 +80,13 @@ interface SchoolSubject {
   code?: string | null;
 }
 
+const generateEmployeeNo = () => {
+  const year = new Date().getFullYear();
+  const uniquePart = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+    : Math.random().toString(36).slice(2, 10).toUpperCase();
+  return `EMP-${year}-${uniquePart}`;
+};
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December'
@@ -359,7 +366,7 @@ export default function Teachers() {
     // The API assigns employee numbers globally across schools and staff.
     setForm({
       ...initialForm(),
-      employeeNo: '',
+      employeeNo: generateEmployeeNo(),
       password: generatedPass,
       email: '',
     });
@@ -412,6 +419,7 @@ export default function Teachers() {
     try {
       const payload: any = {
         name: form.name.trim(),
+        employeeNo: editing ? undefined : form.employeeNo.trim(),
         email: form.email.trim().toLowerCase() || undefined,
         phone: form.phone ? form.phone.replace(/\D/g, '') : undefined,
         gender: form.gender,
@@ -443,7 +451,10 @@ export default function Teachers() {
         if (createdTeacher && creds) {
           setLastRegistered({ teacher: createdTeacher, creds });
         }
-        toast.success(`✅ Teacher registered successfully — ${createdTeacher?.employeeNo || form.employeeNo}`);
+        if (!createdTeacher?.employeeNo) {
+          throw new Error('Teacher was saved but the server did not return an Employee ID. Refresh the teacher list and verify the record before retrying.');
+        }
+        toast.success(`✅ Teacher registered successfully — ${createdTeacher.employeeNo}`);
         setView('list');
       }
       await load();
@@ -760,7 +771,7 @@ export default function Teachers() {
                     <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" />
                     {editing ? 'UPDATE TEACHER PROFILE' : 'NEW TEACHER RECRUITMENT'}
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-muted-foreground font-semibold">Faculty ID: {editing ? form.employeeNo : 'Auto assigned after save'}</span>
+                  <span className="text-xs text-slate-500 dark:text-muted-foreground font-semibold">Faculty ID: {form.employeeNo || 'Generating…'}</span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-foreground">
                   {editing ? `Edit Faculty Record: ${editing.name}` : 'Teacher Registration & Portal Access'}
@@ -1028,7 +1039,7 @@ export default function Teachers() {
                       required={!!editing}
                       readOnly={!!editing}
                       className={`${inputStyle} font-mono font-bold text-cyan-600 dark:text-indigo-400`}
-                      placeholder={editing ? "Official employee number" : "Automatically assigned after save"}
+                      placeholder={editing ? "Official employee number" : "Auto-generated employee number"}
                       value={form.employeeNo}
                       onChange={(e) => setForm((prev) => ({ ...prev, employeeNo: e.target.value }))}
                     />
