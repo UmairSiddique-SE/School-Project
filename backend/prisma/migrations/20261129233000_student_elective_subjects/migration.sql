@@ -1,0 +1,2 @@
+ALTER TABLE "Student"
+ADD COLUMN IF NOT EXISTS "electiveSubjectIds" TEXT[] DEFAULT ARRAY[]::TEXT[];

@@ -1281,18 +1281,6 @@ export default function ClassesLive() {
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Subject Code</label>
-              <input
-                value={subjectCode}
-                onChange={e => setSubjectCode(e.target.value)}
-                placeholder="e.g. MTH-101"
-                className={inp}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
               <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Subject Category</label>
               <select
                 value={subjectType}
@@ -1303,26 +1291,6 @@ export default function ClassesLive() {
                 <option value="OPTIONAL">Optional (Elective)</option>
               </select>
             </div>
-            <div>
-              <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Credit Hours / Weight</label>
-              <input
-                type="number"
-                value={creditHours}
-                onChange={e => setCreditHours(e.target.value)}
-                placeholder="1"
-                className={inp}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Description / Notes</label>
-            <input
-              value={subjectDesc}
-              onChange={e => setSubjectDesc(e.target.value)}
-              placeholder="Brief course objectives or syllabus outline"
-              className={inp}
-            />
           </div>
 
           <div>

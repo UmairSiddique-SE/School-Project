@@ -75,19 +75,66 @@ export class PeopleController {
 
     const student = await this.prisma.student.findFirst({
       where: { schoolId: user.schoolId, email: account.email, deletedAt: null },
-      include: { section: { include: { class: true } } },
+      include: {
+        section: {
+          include: {
+            class: true,
+            teacher: { select: { id: true, name: true } },
+          },
+        },
+      },
     });
-    return student ? { ...student, account } : null;
+    if (!student) return null;
+
+    const electiveIds = new Set(student.electiveSubjectIds || []);
+    const classSubjects = student.section?.classId
+      ? await this.prisma.classSubject.findMany({
+          where: { classId: student.section.classId },
+          include: {
+            subject: true,
+            teacher: { select: { id: true, name: true, employeeNo: true } },
+          },
+        })
+      : [];
+    const subjects = classSubjects
+      .filter((cs: any) => cs.subject && !cs.subject.deletedAt)
+      .map((cs: any) => {
+        let isOptional = false;
+        let subjectType = 'COMPULSORY';
+        const rawDesc = cs.subject.description || '';
+        if (rawDesc.startsWith('{') && rawDesc.endsWith('}')) {
+          try {
+            const parsed = JSON.parse(rawDesc);
+            subjectType = parsed.type || (parsed.isOptional ? 'OPTIONAL' : 'COMPULSORY');
+            isOptional = subjectType === 'OPTIONAL' || Boolean(parsed.isOptional);
+          } catch {}
+        } else if (rawDesc.toUpperCase().includes('OPTIONAL')) {
+          isOptional = true;
+          subjectType = 'OPTIONAL';
+        }
+        return {
+          id: cs.subject.id,
+          name: cs.subject.name,
+          code: cs.subject.code,
+          isOptional,
+          subjectType,
+          teacherName: cs.teacher?.name || null,
+          isSelectedElective: isOptional ? electiveIds.has(cs.subject.id) : true,
+        };
+      })
+      .filter((s: any) => !s.isOptional || s.isSelectedElective);
+
+    return { ...student, account, subjects };
   }
 
   @Get('stats')
-  @Roles('SCHOOL_ADMIN', 'TEACHER')
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN')
   getStats(@CurrentUser() user: any) {
     return this.peopleService.getSchoolStats(user.schoolId);
   }
 
   @Get('student-facilities')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'RECEPTIONIST')
   async getStudentFacilities(@CurrentUser() user: any) {
     const [transportRoutes, hostels] = await Promise.all([
       this.prisma.transportRoute.count({ where: { schoolId: user.schoolId, isActive: true } }),
@@ -97,7 +144,7 @@ export class PeopleController {
   }
 
   @Get('teachers')
-  @Roles('SCHOOL_ADMIN', 'TEACHER')
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'HR_MANAGER')
   getTeachers(@CurrentUser() user: any) {
     return this.peopleService.getTeachers(
       user.schoolId,
@@ -357,18 +404,18 @@ export class PeopleController {
   }
 
   @Get('staff')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'IT_ADMIN')
   getStaff(@CurrentUser() user: any) { return this.peopleService.getStaff(user.schoolId); }
 
   @Post('staff')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER')
   async createStaff(@CurrentUser() user: any, @Body() dto: any) {
     await this.planLimitService.assertStaffCapacity(user.schoolId);
-    return this.peopleService.createStaff(user.schoolId, dto);
+    return this.peopleService.createStaff(user.schoolId, { ...dto, requestingUserId: user.id });
   }
 
   @Patch('staff/:id')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER')
   updateStaff(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
     return this.peopleService.updateStaff(id, user.schoolId, dto);
   }
@@ -377,6 +424,18 @@ export class PeopleController {
   @Roles('SCHOOL_ADMIN')
   deleteStaff(@CurrentUser() user: any, @Param('id') id: string) {
     return this.peopleService.deleteStaff(id, user.schoolId);
+  }
+
+  @Post('staff/:id/reset-password')
+  @Roles('SCHOOL_ADMIN', 'IT_ADMIN')
+  resetStaffPassword(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.peopleService.resetStaffPassword(id, user.schoolId, dto?.password, user.id);
+  }
+
+  @Patch('staff/:id/status')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'IT_ADMIN')
+  toggleStaffStatus(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.peopleService.toggleStaffStatus(id, user.schoolId, Boolean(dto?.isActive), user.id);
   }
 
   private validateStudentPayload(dto: any, creating: boolean) {

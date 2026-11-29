@@ -69,11 +69,13 @@ export class AuthService {
 
     let roleFilter: any = {};
     if (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') {
-      roleFilter = { role: { in: ['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN'] } };
+      roleFilter = { role: { in: ['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] } };
     } else if (requestedRole === 'TEACHER') {
       roleFilter = { role: 'TEACHER' };
     } else if (requestedRole === 'STUDENT') {
       roleFilter = { role: 'STUDENT' };
+    } else if (requestedRole === 'IT_ADMIN') {
+      roleFilter = { role: 'IT_ADMIN' };
     }
 
     let user: any = null;
@@ -114,10 +116,10 @@ export class AuthService {
     // Those values are not unique credentials and can cause ambiguous or cross-tenant
     // account resolution. Supported identifiers are exact email/login IDs, phone,
     // teacher employee numbers, and student admission/B-Form numbers.
-    if (!user && rawIdentifier && (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN' || !requestedRole)) {
+    if (!user && rawIdentifier && (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN' || requestedRole === 'IT_ADMIN' || !requestedRole)) {
       user = await this.prisma.user.findFirst({
         where: {
-          role: { in: ['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN'] },
+          role: { in: ['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
           deletedAt: null,
           OR: [{ email: { equals: rawIdentifier, mode: 'insensitive' } }, { loginId: { equals: rawIdentifier, mode: 'insensitive' } }, { phone: rawIdentifier }],
           ...(targetSchoolId ? { schoolId: targetSchoolId } : {}),
@@ -222,8 +224,11 @@ export class AuthService {
       if (requestedRole === 'STUDENT' && user.role !== 'STUDENT') {
         throw new UnauthorizedException('This LMS login is strictly for Students. For Teacher or School Admin access, please switch to the correct portal.');
       }
-      if ((requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') && !['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
-        throw new UnauthorizedException('This login is strictly for School Administrators. Teachers and Students must use their respective portals.');
+      if ((requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') && !['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role)) {
+        throw new UnauthorizedException('This login is strictly for School Staff and Administrators. Teachers and Students must use their respective portals.');
+      }
+      if (requestedRole === 'IT_ADMIN' && user.role !== 'IT_ADMIN') {
+        throw new UnauthorizedException('This login is strictly for IT Administrators.');
       }
     }
 
@@ -318,7 +323,7 @@ export class AuthService {
     const activationStatus = user.school
       ? subscription?.status === 'ACTIVE' && subscription.endDate > now
         ? 'ACTIVE'
-        : ['STUDENT', 'TEACHER'].includes(user.role) && user.school.isActive
+        : ['STUDENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role) && user.school.isActive
           ? 'ACTIVE'
           : 'PAYMENT_PENDING'
       : 'ACTIVE';

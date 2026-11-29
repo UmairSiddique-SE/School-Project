@@ -92,8 +92,8 @@ export default function LoginPage() {
         toast.error("Access Denied: This portal is strictly for Students. Please select the correct tab above.");
         return;
       }
-      if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN"].includes(user.role)) {
-        toast.error("Access Denied: This portal is strictly for School Administrators.");
+      if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) {
+        toast.error("Access Denied: This portal is strictly for School Staff and Administrators.");
         return;
       }
 
@@ -105,6 +105,12 @@ export default function LoginPage() {
         navigate(`/${slug}/student-portal`, { replace: true });
       } else if (user.role === "TEACHER") {
         navigate(`/${slug}/teacher/classes`, { replace: true });
+      } else if (user.role === "ACCOUNTANT") {
+        navigate(`/${slug}/finance`, { replace: true });
+      } else if (user.role === "HR_MANAGER") {
+        navigate(`/${slug}/staff`, { replace: true });
+      } else if (user.role === "RECEPTIONIST") {
+        navigate(`/${slug}/students`, { replace: true });
       } else if (user.activationStatus === "ACTIVE") {
         navigate(`/${slug}/dashboard`, { replace: true });
       } else {

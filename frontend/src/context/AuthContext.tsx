@@ -1,7 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import apiClient from "@/api/apiClient";
 
-export type UserRole = "SUPER_ADMIN" | "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" | "PARENT";
+export type UserRole =
+  | "SUPER_ADMIN"
+  | "SCHOOL_ADMIN"
+  | "IT_ADMIN"
+  | "ACCOUNTANT"
+  | "HR_MANAGER"
+  | "RECEPTIONIST"
+  | "TEACHER"
+  | "STUDENT"
+  | "LIBRARIAN"
+  | "PARENT";
 export type ActivationStatus = "ACTIVE" | "PAYMENT_REQUIRED" | "PAYMENT_PENDING" | "APPROVAL_PENDING" | "EXPIRED";
 
 export interface User {

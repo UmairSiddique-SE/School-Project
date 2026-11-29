@@ -31,6 +31,7 @@ type FormState = {
   admissionDate: string;
   sectionId: string;
   classId: string;
+  electiveSubjectIds: string[];
   session: string;
   previousSchool: string;
   previousClass: string;
@@ -161,6 +162,7 @@ const emptyForm = (): FormState => ({
   admissionDate: new Date().toISOString().slice(0, 10),
   classId: '',
   sectionId: '',
+  electiveSubjectIds: [],
   session: currentSession,
   previousSchool: '',
   previousClass: '',
@@ -242,6 +244,7 @@ export default function Students() {
   const [students, setStudents] = useState<Student[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
+  const [subjects, setSubjects] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [compressing, setCompressing] = useState(false);
@@ -375,15 +378,17 @@ export default function Students() {
   const load = async () => {
     setLoading(true);
     try {
-      const [studentRes, classRes, sectionRes, facilitiesRes] = await Promise.all([
+      const [studentRes, classRes, sectionRes, facilitiesRes, subjectRes] = await Promise.all([
         apiClient.get('/people/students'),
         apiClient.get('/classes').catch(() => ({ data: [] })),
         apiClient.get('/classes/sections').catch(() => ({ data: [] })),
         apiClient.get('/people/student-facilities').catch(() => ({ data: { transport: false, hostel: false } })),
+        apiClient.get('/classes/subjects').catch(() => ({ data: [] })),
       ]);
       setStudents(Array.isArray(studentRes.data) ? studentRes.data : []);
       setClasses(Array.isArray(classRes.data) ? classRes.data : []);
       setSections(Array.isArray(sectionRes.data) ? sectionRes.data : []);
+      setSubjects(Array.isArray(subjectRes.data) ? subjectRes.data : []);
       setFacilities({
         transport: Boolean(facilitiesRes.data?.transport),
         hostel: Boolean(facilitiesRes.data?.hostel),
@@ -506,6 +511,7 @@ export default function Students() {
       email: student.email || '',
       password: '',
       session: student.session || currentSession,
+      electiveSubjectIds: Array.isArray((student as any).electiveSubjectIds) ? (student as any).electiveSubjectIds : [],
       admissionType: student.admissionType === 'TRANSFER' ? 'TRANSFER' : 'NEW',
       admissionNo: student.admissionNo || '',
       admissionDate: student.admissionDate ? String(student.admissionDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
@@ -713,6 +719,7 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
         name: form.name.trim(),
         rollNo: form.rollNo.trim() || undefined,
         sectionId: form.sectionId,
+        electiveSubjectIds: form.electiveSubjectIds,
         admissionNo: form.admissionNo.trim() || undefined,
         gender: form.gender,
         bloodGroup: form.bloodGroup || undefined,
@@ -1630,6 +1637,7 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                         classId: newClassId,
                         sectionId: firstSecId,
                         rollNo: nextRoll,
+                        electiveSubjectIds: [],
                       }));
                     }}
                   >
@@ -1712,6 +1720,92 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                   />
                 </Field>
               </div>
+
+              {/* Class Compulsory & Elective Subject Selection */}
+              {form.classId && (() => {
+                const classSubs = subjects.filter((sub) =>
+                  sub.assignedClasses?.some((ac: any) => ac.classId === form.classId)
+                );
+                const electiveSubs = classSubs.filter((sub) => sub.isOptional || sub.subjectType === 'OPTIONAL');
+                const compulsorySubs = classSubs.filter((sub) => !sub.isOptional && sub.subjectType !== 'OPTIONAL');
+
+                if (classSubs.length === 0) return null;
+
+                return (
+                  <div className="rounded-2xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/50 dark:bg-indigo-500/5 p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                          Class Subjects & Elective Selection
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          Compulsory subjects are auto-assigned. Select any elective/optional subjects for this student.
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">
+                        {compulsorySubs.length} Compulsory · {electiveSubs.length} Elective
+                      </span>
+                    </div>
+
+                    {compulsorySubs.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {compulsorySubs.map((sub) => (
+                          <span
+                            key={sub.id}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-card border border-border text-[11px] font-semibold text-foreground"
+                          >
+                            <CheckCircle2 size={12} className="text-emerald-500" />
+                            {sub.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {electiveSubs.length > 0 && (
+                      <div className="pt-2 border-t border-indigo-200/60 dark:border-indigo-500/20 space-y-2">
+                        <p className="text-[11px] font-bold text-foreground">
+                          Select Elective / Optional Subjects:
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                          {electiveSubs.map((sub) => {
+                            const checked = form.electiveSubjectIds.includes(sub.id);
+                            return (
+                              <label
+                                key={sub.id}
+                                className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
+                                  checked
+                                    ? 'border-indigo-500 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300'
+                                    : 'border-border bg-white dark:bg-card hover:bg-muted/50 text-foreground'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      update('electiveSubjectIds', [...form.electiveSubjectIds, sub.id]);
+                                    } else {
+                                      update(
+                                        'electiveSubjectIds',
+                                        form.electiveSubjectIds.filter((id) => id !== sub.id)
+                                      );
+                                    }
+                                  }}
+                                  className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                />
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold truncate">{sub.name}</p>
+                                  <p className="text-[10px] text-muted-foreground">Elective Subject</p>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Classroom Section Live Capacity Card */}
               {currentSectionObj && (

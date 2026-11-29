@@ -443,6 +443,48 @@ export default function StudentPortalPremium() {
                 </div>
               </div>
 
+              {/* My Enrolled Subjects */}
+              <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-black uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                    <BookOpen size={16} className="text-indigo-500" /> My Enrolled Class Subjects
+                  </h3>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                    {Array.isArray(student.subjects) ? student.subjects.length : 0} Subjects
+                  </span>
+                </div>
+                {Array.isArray(student.subjects) && student.subjects.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    {student.subjects.map((sub: any) => (
+                      <div
+                        key={sub.id}
+                        className="flex items-center justify-between p-3.5 rounded-xl border border-border/80 bg-muted/30 hover:bg-muted/50 transition"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-foreground truncate">{sub.name}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">
+                            {sub.teacherName ? `Teacher: ${sub.teacherName}` : 'Subject Teacher Assigned'}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 ml-2 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider border ${
+                            sub.isOptional || sub.subjectType === 'OPTIONAL'
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                          }`}
+                        >
+                          {sub.isOptional || sub.subjectType === 'OPTIONAL' ? 'Elective' : 'Core'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground py-2">
+                    No subjects assigned to your class yet.
+                  </p>
+                )}
+              </div>
+
               {/* Latest Homework & Announcements */}
               <div className="grid gap-6 lg:grid-cols-2">
                 <Panel title="Recent Homework" icon={<BookOpen size={18} className="text-indigo-500" />}>

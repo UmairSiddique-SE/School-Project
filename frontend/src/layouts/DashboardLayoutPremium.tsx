@@ -13,14 +13,14 @@ interface NavGroup { label: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
   { label: 'Overview', items: [
-    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Overview', path: '/student-portal', icon: GraduationCap, roles: ['STUDENT'] },
   ] },
   { label: 'People', items: [
-    { label: 'Students', path: '/students', icon: GraduationCap, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Teachers', path: '/teachers', icon: UserRound, roles: ['SCHOOL_ADMIN'] },
-    { label: 'Parents', path: '/parents', icon: UsersRound, roles: ['SCHOOL_ADMIN'] },
-    { label: 'Staff', path: '/staff', icon: BriefcaseBusiness, roles: ['SCHOOL_ADMIN'] },
+    { label: 'Students', path: '/students', icon: GraduationCap, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'RECEPTIONIST'] },
+    { label: 'Teachers', path: '/teachers', icon: UserRound, roles: ['SCHOOL_ADMIN', 'IT_ADMIN', 'HR_MANAGER'] },
+    { label: 'Parents', path: '/parents', icon: UsersRound, roles: ['SCHOOL_ADMIN', 'RECEPTIONIST'] },
+    { label: 'Staff', path: '/staff', icon: BriefcaseBusiness, roles: ['SCHOOL_ADMIN', 'IT_ADMIN', 'HR_MANAGER', 'ACCOUNTANT'] },
   ] },
   { label: 'Academics', items: [
     { label: 'Classes & Subjects', path: '/classes', icon: BookOpen, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
@@ -34,17 +34,17 @@ const NAV: NavGroup[] = [
     { label: 'Results & Marks', path: '/student-portal/results', icon: Award, roles: ['STUDENT'] },
   ] },
   { label: 'Daily Operations', items: [
-    { label: 'Operations Hub', path: '/daily-operations', icon: Activity, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Attendance', path: '/attendance', icon: NotebookTabs, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Fees & Finance', path: '/finance', icon: WalletCards, roles: ['SCHOOL_ADMIN'] },
-    { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Transport', path: '/transport', icon: Bus, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Operations Hub', path: '/daily-operations', icon: Activity, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
+    { label: 'Attendance', path: '/attendance', icon: NotebookTabs, roles: ['SCHOOL_ADMIN', 'TEACHER', 'HR_MANAGER'] },
+    { label: 'Fees & Finance', path: '/finance', icon: WalletCards, roles: ['SCHOOL_ADMIN', 'ACCOUNTANT'] },
+    { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
+    { label: 'Transport', path: '/transport', icon: Bus, roles: ['SCHOOL_ADMIN', 'TEACHER', 'RECEPTIONIST'] },
     { label: 'Fee Portal', path: '/student-portal/fees', icon: WalletCards, roles: ['STUDENT'] },
     { label: 'Notices', path: '/student-portal/notices', icon: Megaphone, roles: ['STUDENT'] },
   ] },
   { label: 'Insights', items: [
-    { label: 'Reports', path: '/reports', icon: BarChart3, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Reports', path: '/reports', icon: BarChart3, roles: ['SCHOOL_ADMIN', 'TEACHER', 'ACCOUNTANT', 'HR_MANAGER'] },
+    { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Notifications', path: '/student-portal/notifications', icon: Bell, roles: ['STUDENT'] },
   ] },
   { label: 'Account', items: [

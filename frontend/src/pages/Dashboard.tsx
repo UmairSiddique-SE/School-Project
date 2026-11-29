@@ -47,6 +47,8 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Check,
+  Shield,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import apiClient from '@/api/apiClient';
@@ -97,6 +99,17 @@ type ClassRow = {
   name: string;
   sections?: Array<{ id: string; name: string; students?: Array<unknown> }>;
   subjects?: Array<{ id: string }>;
+};
+
+type KpiItem = {
+  icon: ComponentType<any>;
+  label: string;
+  value: string | number;
+  subtitle: string;
+  trend: string;
+  trendDir?: 'up' | 'down';
+  gradient: string;
+  path: string;
 };
 
 const emptyStats: Stats = {
@@ -208,8 +221,12 @@ export default function Dashboard() {
   const attendanceTotal = stats.presentToday + stats.absentToday;
 
   const isTeacher = role === 'TEACHER';
+  const isItAdmin = role === 'IT_ADMIN';
+  const isAccountant = role === 'ACCOUNTANT';
+  const isHr = role === 'HR_MANAGER';
+  const isReceptionist = role === 'RECEPTIONIST';
 
-  const kpis = useMemo(() => {
+  const kpis: KpiItem[] = useMemo(() => {
     if (isTeacher) {
       return [
         { icon: BookOpen, label: 'Classes', value: stats.classesCount, subtitle: 'Academic classes', trend: stats.classesCount ? 'Synced' : 'No classes yet', gradient: 'gradient-bg-primary', path: '/classes' },
@@ -221,6 +238,50 @@ export default function Dashboard() {
       ];
     }
 
+    if (isItAdmin) {
+      return [
+        { icon: Users, label: 'Staff Accounts', value: totalStaff, subtitle: 'Total staff in system', trend: 'Managed', gradient: 'gradient-bg-emerald', path: '/staff' },
+        { icon: GraduationCap, label: 'Student Accounts', value: stats.studentsCount, subtitle: 'Active student logins', trend: 'Synced', gradient: 'gradient-bg-blue', path: '/students' },
+        { icon: BookOpen, label: 'Active Classes', value: stats.classesCount, subtitle: 'Live class setups', trend: 'Active', gradient: 'gradient-bg-primary', path: '/classes' },
+        { icon: ClipboardCheck, label: 'Today Attendance', value: `${stats.todayAttendancePercentage}%`, subtitle: `${stats.presentToday} present`, trend: 'Live', gradient: 'gradient-bg-emerald', path: '/attendance' },
+        { icon: Shield, label: 'System Health', value: '100%', subtitle: 'Core services online', trend: 'Healthy', gradient: 'gradient-bg-violet', path: '/daily-operations' },
+        { icon: Bell, label: 'Announcements', value: stats.announcements.length, subtitle: 'Campus notices', trend: 'Published', gradient: 'gradient-bg-amber', path: '/notices' },
+      ];
+    }
+
+    if (isAccountant) {
+      return [
+        { icon: WalletCards, label: 'Fee Collection', value: money(stats.totalRevenue), subtitle: 'Recorded payments', trend: 'Live finance data', gradient: 'gradient-bg-rose', path: '/finance' },
+        { icon: AlertTriangle, label: 'Pending Fees', value: money(stats.pendingFees), subtitle: `${stats.pendingFeePaymentsCount} pending`, trend: 'Action required', gradient: 'gradient-bg-amber', path: '/finance' },
+        { icon: GraduationCap, label: 'Students Enrolled', value: stats.studentsCount, subtitle: 'Fee accounts', trend: 'Synced', gradient: 'gradient-bg-blue', path: '/students' },
+        { icon: Users, label: 'Staff Payroll', value: totalStaff, subtitle: 'Campus staff', trend: 'Payroll active', gradient: 'gradient-bg-emerald', path: '/staff' },
+        { icon: Receipt, label: 'Pending Invoices', value: stats.pendingFeePaymentsCount, subtitle: 'Awaiting clearance', trend: 'Finance queue', gradient: 'gradient-bg-primary', path: '/finance' },
+        { icon: Bell, label: 'Notice Board', value: stats.announcements.length, subtitle: 'School notices', trend: 'Live', gradient: 'gradient-bg-amber', path: '/notices' },
+      ];
+    }
+
+    if (isHr) {
+      return [
+        { icon: Users, label: 'Total Staff', value: stats.staffCount, subtitle: 'Administrative staff', trend: 'Managed', gradient: 'gradient-bg-emerald', path: '/staff' },
+        { icon: Users, label: 'Teaching Faculty', value: stats.teachersCount, subtitle: 'Educators', trend: 'Active', gradient: 'gradient-bg-primary', path: '/teachers' },
+        { icon: ClipboardCheck, label: 'Staff Attendance', value: `${stats.todayAttendancePercentage}%`, subtitle: 'Attendance rate', trend: 'Live', gradient: 'gradient-bg-emerald', path: '/attendance' },
+        { icon: GraduationCap, label: 'Total Students', value: stats.studentsCount, subtitle: 'Enrolled students', trend: 'Active', gradient: 'gradient-bg-blue', path: '/students' },
+        { icon: BookOpen, label: 'Total Classes', value: stats.classesCount, subtitle: 'Campus classes', trend: 'Active', gradient: 'gradient-bg-violet', path: '/classes' },
+        { icon: Bell, label: 'Announcements', value: stats.announcements.length, subtitle: 'Notices', trend: 'Published', gradient: 'gradient-bg-amber', path: '/notices' },
+      ];
+    }
+
+    if (isReceptionist) {
+      return [
+        { icon: GraduationCap, label: 'Total Students', value: stats.studentsCount, subtitle: 'Enrolled students', trend: 'Active', gradient: 'gradient-bg-blue', path: '/students' },
+        { icon: UserPlus, label: 'Recent Admissions', value: stats.recentAdmissions.length, subtitle: 'Latest admissions', trend: 'New', gradient: 'gradient-bg-primary', path: '/students' },
+        { icon: Users, label: 'Parents / Visitors', value: stats.parentsCount, subtitle: 'Guardian records', trend: 'Active', gradient: 'gradient-bg-violet', path: '/parents' },
+        { icon: ClipboardCheck, label: 'Today Attendance', value: `${stats.todayAttendancePercentage}%`, subtitle: 'Campus attendance', trend: 'Live', gradient: 'gradient-bg-emerald', path: '/attendance' },
+        { icon: Bell, label: 'Notice Board', value: stats.announcements.length, subtitle: 'School notices', trend: 'Published', gradient: 'gradient-bg-amber', path: '/notices' },
+        { icon: Users, label: 'Campus Personnel', value: totalStaff, subtitle: 'Staff and teachers', trend: 'Directory', gradient: 'gradient-bg-emerald', path: '/students' },
+      ];
+    }
+
     return [
       { icon: GraduationCap, label: 'Total Students', value: stats.studentsCount, subtitle: 'Live database count', trend: stats.studentsCount ? 'Synced' : 'No students yet', gradient: 'gradient-bg-blue', path: '/students' },
       { icon: Users, label: 'Total Staff', value: totalStaff, subtitle: `${stats.teachersCount} teachers · ${stats.staffCount} staff`, trend: totalStaff ? 'Synced' : 'No staff yet', gradient: 'gradient-bg-emerald', path: '/staff' },
@@ -229,7 +290,7 @@ export default function Dashboard() {
       { icon: WalletCards, label: 'Fee Collection', value: money(stats.totalRevenue), subtitle: 'Recorded payments', trend: stats.totalRevenue ? 'Live finance data' : 'No payments yet', gradient: 'gradient-bg-rose', path: '/finance' },
       { icon: AlertTriangle, label: 'Pending Fees', value: money(stats.pendingFees), subtitle: `${stats.pendingFeePaymentsCount} pending payments`, trend: stats.pendingFeePaymentsCount ? 'Action required' : 'All clear', trendDir: stats.pendingFeePaymentsCount ? 'down' as const : 'up' as const, gradient: 'gradient-bg-amber', path: '/finance' },
     ];
-  }, [isTeacher, stats, totalStaff, attendanceTotal]);
+  }, [isTeacher, isItAdmin, isAccountant, isHr, isReceptionist, stats, totalStaff, attendanceTotal]);
 
   const indicatorData = [
     { label: 'Students', value: stats.studentsCount },
@@ -272,6 +333,18 @@ export default function Dashboard() {
                 <button onClick={() => navigate(`${basePath}/homework`)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-foreground hover:bg-slate-50 dark:bg-slate-900 transition-colors"><FileText size={15} /> Homework</button>
                 <button onClick={() => navigate(`${basePath}/exams`)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-foreground hover:bg-slate-50 dark:bg-slate-900 transition-colors"><GraduationCap size={15} /> Exams & Marks</button>
                 <button onClick={() => navigate(`${basePath}/timetable`)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-foreground hover:bg-slate-50 dark:bg-slate-900 transition-colors"><CalendarDays size={15} /> Timetable</button>
+              </>
+            ) : isItAdmin ? (
+              <>
+                <button onClick={() => navigate(`${basePath}/staff`)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-90 transition-opacity"><Shield size={15} /> Staff Accounts</button>
+                <button onClick={() => navigate(`${basePath}/students`)} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold text-foreground hover:bg-muted transition-colors"><GraduationCap size={15} /> Students</button>
+                <button onClick={() => navigate(`${basePath}/notices`)} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold text-foreground hover:bg-muted transition-colors"><Megaphone size={15} /> Notices</button>
+              </>
+            ) : isAccountant ? (
+              <>
+                <button onClick={() => navigate(`${basePath}/finance`)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-90 transition-opacity"><WalletCards size={15} /> Fees & Finance</button>
+                <button onClick={() => navigate(`${basePath}/staff`)} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold text-foreground hover:bg-muted transition-colors"><Receipt size={15} /> Payroll & Slips</button>
+                <button onClick={() => navigate(`${basePath}/reports`)} className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold text-foreground hover:bg-muted transition-colors"><BarChart3 size={15} /> Reports</button>
               </>
             ) : (
               <>
