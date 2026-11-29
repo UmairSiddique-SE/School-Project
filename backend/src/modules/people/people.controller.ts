@@ -235,14 +235,21 @@ export class PeopleController {
   async updateStudent(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
     if (!id?.trim()) throw new BadRequestException('Student ID is required');
     this.validateStudentPayload(dto, false);
-    if (dto.admissionNo !== undefined) throw new BadRequestException('Admission No cannot be changed after admission');
-    if (dto.email !== undefined) throw new BadRequestException('Student login email cannot be changed after admission');
 
     const current = await this.prisma.student.findFirst({
       where: { id, schoolId: user.schoolId, deletedAt: null },
-      select: { sectionId: true },
+      select: { sectionId: true, admissionNo: true, email: true },
     });
     if (!current) throw new BadRequestException('Student not found');
+
+    // Admission identity and the linked login email are immutable after admission.
+    // Accept unchanged values from legacy/full-form clients, but reject actual changes.
+    if (dto.admissionNo !== undefined && String(dto.admissionNo).trim() !== current.admissionNo) {
+      throw new BadRequestException('Admission No cannot be changed after admission');
+    }
+    if (dto.email !== undefined && String(dto.email).trim().toLowerCase() !== String(current.email || '').trim().toLowerCase()) {
+      throw new BadRequestException('Student login email cannot be changed after admission');
+    }
 
     if (dto.bFormNumber) {
       const duplicate = await this.prisma.student.findFirst({
