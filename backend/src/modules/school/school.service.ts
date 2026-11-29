@@ -165,10 +165,18 @@ export class SchoolService {
         state: data.state ?? undefined, country: data.country ?? undefined, website: data.website ?? undefined,
         logoUrl: data.logoUrl ?? undefined,
         heroImageUrl: data.heroImageUrl ?? undefined,
+        headerImageUrl: data.headerImageUrl ?? undefined,
         mission: data.mission ?? undefined,
         vision: data.vision ?? undefined,
         principalName: data.principalName ?? undefined,
         principalMessage: data.principalMessage ?? undefined,
+        themeColor: data.themeColor ?? undefined,
+        accentColor: data.accentColor ?? undefined,
+        websiteTagline: data.websiteTagline ?? undefined,
+        newsText: data.newsText ?? undefined,
+        heroTitle: data.heroTitle ?? undefined,
+        heroSubtitle: data.heroSubtitle ?? undefined,
+        mapsUrl: data.mapsUrl ?? undefined,
         galleryUrls: Array.isArray(data.galleryUrls) ? data.galleryUrls.filter((url: unknown) => typeof url === 'string').slice(0, 8) : undefined,
       } });
       await this.log(this.prisma, actor, 'SCHOOL_UPDATED', id, id, `Updated school profile for ${updated.name}`);

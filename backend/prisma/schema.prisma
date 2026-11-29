@@ -23,10 +23,18 @@ model School {
   logoUrl            String?
   website            String?
   heroImageUrl       String?
+  headerImageUrl     String?
   mission            String?
   vision             String?
   principalName      String?
   principalMessage   String?
+  themeColor         String?             @default("#064e3b")
+  accentColor        String?             @default("#d6b36a")
+  websiteTagline     String?
+  newsText           String?
+  heroTitle          String?
+  heroSubtitle       String?
+  mapsUrl            String?
   galleryUrls        String[]            @default([])
   isActive           Boolean             @default(true)
   createdAt          DateTime            @default(now())
@@ -359,6 +367,7 @@ model Student {
   transportRequired      Boolean              @default(false)
   hostelRequired         Boolean              @default(false)
   remarks                String?
+  electiveSubjectIds     String[]             @default([])
   attendances            Attendance[]
   bookIssues             BookIssue[]
   documents              Document[]

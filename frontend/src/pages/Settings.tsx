@@ -33,6 +33,14 @@ export default function Settings() {
     website: '',
     logoUrl: '',
     heroImageUrl: '',
+    headerImageUrl: '',
+    themeColor: '#064e3b',
+    accentColor: '#d6b36a',
+    websiteTagline: '',
+    newsText: '',
+    heroTitle: '',
+    heroSubtitle: '',
+    mapsUrl: '',
     mission: '',
     vision: '',
     principalName: '',
@@ -43,6 +51,7 @@ export default function Settings() {
   const [savingSchool, setSavingSchool] = useState(false);
   const [loadingSchool, setLoadingSchool] = useState(false);
   const [heroUploading, setHeroUploading] = useState(false);
+  const [headerUploading, setHeaderUploading] = useState(false);
   const [galleryUploading, setGalleryUploading] = useState(false);
 
   useEffect(() => {
@@ -59,6 +68,14 @@ export default function Settings() {
             website: res.data.website || '',
             logoUrl: res.data.logoUrl || '',
             heroImageUrl: res.data.heroImageUrl || '',
+            headerImageUrl: res.data.headerImageUrl || '',
+            themeColor: res.data.themeColor || '#064e3b',
+            accentColor: res.data.accentColor || '#d6b36a',
+            websiteTagline: res.data.websiteTagline || '',
+            newsText: res.data.newsText || '',
+            heroTitle: res.data.heroTitle || '',
+            heroSubtitle: res.data.heroSubtitle || '',
+            mapsUrl: res.data.mapsUrl || '',
             mission: res.data.mission || '',
             vision: res.data.vision || '',
             principalName: res.data.principalName || '',
@@ -108,6 +125,14 @@ export default function Settings() {
         website: schoolData.website,
         logoUrl: schoolData.logoUrl,
         heroImageUrl: schoolData.heroImageUrl,
+        headerImageUrl: schoolData.headerImageUrl,
+        themeColor: schoolData.themeColor,
+        accentColor: schoolData.accentColor,
+        websiteTagline: schoolData.websiteTagline,
+        newsText: schoolData.newsText,
+        heroTitle: schoolData.heroTitle,
+        heroSubtitle: schoolData.heroSubtitle,
+        mapsUrl: schoolData.mapsUrl,
         mission: schoolData.mission,
         vision: schoolData.vision,
         principalName: schoolData.principalName,
@@ -134,6 +159,22 @@ export default function Settings() {
       toast.error(error?.response?.data?.message || error?.message || 'Unable to upload cover image.');
     } finally {
       setHeroUploading(false);
+      event.currentTarget.value = '';
+    }
+  };
+
+  const uploadPublicHeader = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setHeaderUploading(true);
+    try {
+      const result = await uploadImage(file, 'school-logo');
+      setSchoolData((current) => ({ ...current, headerImageUrl: result.url }));
+      toast.success('Header background image uploaded.');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'Unable to upload header image.');
+    } finally {
+      setHeaderUploading(false);
       event.currentTarget.value = '';
     }
   };
@@ -291,10 +332,90 @@ export default function Settings() {
                   className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
                 />
               </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Google Maps URL</label>
+                <input
+                  value={schoolData.mapsUrl}
+                  onChange={(e) => setSchoolData({ ...schoolData, mapsUrl: e.target.value })}
+                  placeholder="https://maps.google.com/?q=..."
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Website Tagline</label>
+                <input
+                  value={schoolData.websiteTagline}
+                  onChange={(e) => setSchoolData({ ...schoolData, websiteTagline: e.target.value })}
+                  placeholder="Knowledge • Character • Excellence"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Primary Brand Color</label>
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-background p-2">
+                  <input type="color" value={schoolData.themeColor || '#064e3b'} onChange={(e) => setSchoolData({ ...schoolData, themeColor: e.target.value })} className="h-9 w-12 cursor-pointer rounded-lg border-0 bg-transparent" />
+                  <input value={schoolData.themeColor} onChange={(e) => setSchoolData({ ...schoolData, themeColor: e.target.value })} className="min-w-0 flex-1 bg-transparent px-2 text-xs outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Accent / Gold Color</label>
+                <div className="flex items-center gap-2 rounded-xl border border-border bg-background p-2">
+                  <input type="color" value={schoolData.accentColor || '#d6b36a'} onChange={(e) => setSchoolData({ ...schoolData, accentColor: e.target.value })} className="h-9 w-12 cursor-pointer rounded-lg border-0 bg-transparent" />
+                  <input value={schoolData.accentColor} onChange={(e) => setSchoolData({ ...schoolData, accentColor: e.target.value })} className="min-w-0 flex-1 bg-transparent px-2 text-xs outline-none" />
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-foreground mb-1.5">News / Announcement Ticker</label>
+                <input
+                  value={schoolData.newsText}
+                  onChange={(e) => setSchoolData({ ...schoolData, newsText: e.target.value })}
+                  placeholder="Admissions Open 2026-27 • Campus visits available"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-foreground mb-1.5">Hero Heading</label>
+                <input
+                  value={schoolData.heroTitle}
+                  onChange={(e) => setSchoolData({ ...schoolData, heroTitle: e.target.value })}
+                  placeholder="Character. Knowledge. A brighter future."
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-foreground mb-1.5">Hero Introduction</label>
+                <textarea
+                  rows={3}
+                  value={schoolData.heroSubtitle}
+                  onChange={(e) => setSchoolData({ ...schoolData, heroSubtitle: e.target.value })}
+                  placeholder="A professional introduction to your school..."
+                  className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400"
+                />
+              </div>
             </div>
 
             <div className="grid gap-4 border-t border-border pt-5 lg:grid-cols-[260px_1fr]">
               <div>
+                <label className="block text-xs font-bold text-foreground mb-1.5">Sticky Header Background</label>
+                <label className="group relative mb-4 flex h-28 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-cyan-500/40 bg-cyan-500/5">
+                  {schoolData.headerImageUrl ? (
+                    <img src={schoolData.headerImageUrl} alt="Header background" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="text-center text-xs text-muted-foreground">
+                      <Upload size={20} className="mx-auto mb-1.5 text-cyan-400" />
+                      Upload header image
+                    </div>
+                  )}
+                  <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={uploadPublicHeader} disabled={headerUploading} />
+                  {headerUploading && <div className="absolute inset-0 grid place-items-center bg-black/60 text-xs font-bold text-white">Uploading...</div>}
+                </label>
                 <label className="block text-xs font-bold text-foreground mb-1.5">Campus Cover Image</label>
                 <label className="group relative flex h-36 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-dashed border-cyan-500/40 bg-cyan-500/5">
                   {schoolData.heroImageUrl ? (

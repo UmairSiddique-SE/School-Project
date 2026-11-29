@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight, Award, BookOpen, Building2, CheckCircle2, ChevronRight,
+  ChevronDown,
   GraduationCap, Library, Mail, MapPin, Menu, Phone, ShieldCheck,
   Sparkles, Users, X,
 } from "lucide-react";
@@ -15,6 +16,14 @@ interface SchoolPublicData {
   slug: string;
   logoUrl?: string;
   heroImageUrl?: string;
+  headerImageUrl?: string;
+  themeColor?: string;
+  accentColor?: string;
+  websiteTagline?: string;
+  newsText?: string;
+  heroTitle?: string;
+  heroSubtitle?: string;
+  mapsUrl?: string;
   mission?: string;
   vision?: string;
   principalName?: string;
@@ -38,6 +47,7 @@ export default function SchoolPublicLanding() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [enquirySent, setEnquirySent] = useState(false);
   const [enquiry, setEnquiry] = useState({ studentName: "", phone: "", grade: "", message: "" });
 
@@ -98,14 +108,18 @@ export default function SchoolPublicLanding() {
   const mission = school.mission || "To provide a safe, inclusive and inspiring environment where every learner develops knowledge, character and confidence.";
   const vision = school.vision || "To shape responsible, curious and successful citizens prepared to contribute positively to society.";
   const gallery = school.galleryUrls?.filter(Boolean).slice(0, 8) || [];
+  const themeColor = /^#[0-9a-f]{6}$/i.test(school.themeColor || "") ? school.themeColor! : "#064e3b";
+  const accentColor = /^#[0-9a-f]{6}$/i.test(school.accentColor || "") ? school.accentColor! : "#d6b36a";
+  const heroTitle = school.heroTitle || "Character. Knowledge. A brighter future.";
+  const heroSubtitle = school.heroSubtitle || `Welcome to ${school.name}, a distinguished learning community committed to excellence, discipline and purposeful growth.`;
   const nav = [
     ["About", "#about"], ["Academics", "#academics"], ["Campus", "#campus"],
     ["Admissions", "#admissions"], ["Gallery", "#gallery"], ["Contact", "#contact"],
   ];
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f8f7f2] text-[#17324d] selection:bg-[#d6b36a] selection:text-[#102a43]">
-      <div className="relative z-50 bg-[#064e3b] px-5 text-white sm:px-8">
+    <div className="min-h-screen overflow-x-hidden bg-[#f8f7f2] text-[#17324d] selection:text-[#102a43]" style={{ ["--school-theme" as string]: themeColor, ["--school-accent" as string]: accentColor }}>
+      <div className="relative z-50 px-5 text-white sm:px-8" style={{ backgroundColor: themeColor }}>
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-2 py-2 text-[11px] font-semibold">
           <div className="flex flex-wrap items-center gap-4">
             {school.phone && <span className="flex items-center gap-1.5"><Phone size={11} /> {school.phone}</span>}
@@ -116,10 +130,10 @@ export default function SchoolPublicLanding() {
           </div>
         </div>
       </div>
-      <div className="relative z-40 flex overflow-hidden bg-[#d6b36a] text-[11px] font-black text-[#102a43]">
-        <div className="shrink-0 bg-[#102a43] px-4 py-2.5 text-white">Admissions &amp; News</div>
+      <div className="relative z-40 flex overflow-hidden text-[11px] font-black text-[#102a43]" style={{ backgroundColor: accentColor }}>
+        <div className="shrink-0 px-4 py-2.5 text-white" style={{ backgroundColor: themeColor }}>Admissions &amp; News</div>
         <div className="min-w-full whitespace-nowrap py-2.5" style={{ animation: "school-news-ticker 18s linear infinite" }}>
-          <span className="mx-6">Admissions 2026 are open</span>
+          <span className="mx-6">{school.newsText || "Admissions 2026 are open"}</span>
           <span className="mx-6">•</span>
           <span className="mx-6">Visit the campus for a guided tour</span>
           <span className="mx-6">•</span>
@@ -132,9 +146,9 @@ export default function SchoolPublicLanding() {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 border-b border-[#dfe7e2] bg-white/95 shadow-[0_8px_30px_rgba(6,78,59,.08)] backdrop-blur-xl">
-        <div className="h-1.5 bg-gradient-to-r from-[#064e3b] via-[#047857] to-[#d6b36a]" />
-        <div className="mx-auto flex max-w-[1240px] items-center justify-between px-5 py-3.5 sm:px-8">
+      <header className="sticky top-0 z-40 overflow-visible border-b border-white/20 bg-white/95 shadow-[0_8px_30px_rgba(6,78,59,.12)] backdrop-blur-xl" style={school.headerImageUrl ? { backgroundImage: `linear-gradient(rgba(255,255,255,.90),rgba(255,255,255,.90)),url("${school.headerImageUrl}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
+        <div className="h-1.5" style={{ background: `linear-gradient(90deg, ${themeColor}, ${accentColor})` }} />
+        <div className="relative mx-auto flex max-w-[1240px] items-center justify-between px-5 py-3.5 sm:px-8">
           <Link to={`/school/${school.slug}`} className="flex min-w-0 items-center gap-3 text-[#102a43]">
             {school.logoUrl ? (
               <img src={school.logoUrl} alt="" className="h-14 w-14 rounded-full border-2 border-[#047857] bg-white object-cover shadow-md" />
@@ -142,9 +156,9 @@ export default function SchoolPublicLanding() {
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-4 border-[#d1fae5] bg-gradient-to-br from-[#047857] to-[#064e3b] font-black text-white shadow-md">{school.name[0]}</span>
             )}
             <span>
-              <b className="block max-w-[260px] truncate text-[16px] leading-tight text-[#064e3b] sm:text-xl">{school.name}</b>
+              <b className="block max-w-[260px] truncate text-[16px] leading-tight sm:text-xl" style={{ color: themeColor }}>{school.name}</b>
               <span className="mt-1 flex items-center gap-1 text-[9px] font-black uppercase tracking-[0.18em] text-[#b29350]">
-                <ShieldCheck size={10} /> Knowledge • Character • Excellence
+                <ShieldCheck size={10} /> {school.websiteTagline || "Knowledge • Character • Excellence"}
               </span>
             </span>
           </Link>
@@ -153,10 +167,28 @@ export default function SchoolPublicLanding() {
               <a key={href} href={href} className="border-b-2 border-transparent py-2 text-xs font-bold text-[#475569] transition hover:border-[#047857] hover:text-[#047857]">{label}</a>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
-            <Link to={`/${school.slug}/login`} className="hidden items-center gap-2 rounded-full bg-[#064e3b] px-5 py-3 text-xs font-black text-white shadow-lg shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:bg-[#047857] sm:flex">
-              <ShieldCheck size={14} /> Portal Login
-            </Link>
+          <div className="relative flex items-center gap-2">
+            <button type="button" onClick={() => setPortalMenuOpen((open) => !open)} className="hidden items-center gap-2 rounded-full px-5 py-3 text-xs font-black text-white shadow-lg transition hover:-translate-y-0.5 sm:flex" style={{ backgroundColor: themeColor }}>
+              <ShieldCheck size={14} /> Sign in <ChevronDown size={13} className={`transition ${portalMenuOpen ? "rotate-180" : ""}`} />
+            </button>
+            <AnimatePresence>
+              {portalMenuOpen && (
+                <motion.div initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.98 }} className="absolute right-0 top-[calc(100%+12px)] z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_18px_50px_rgba(15,23,42,.18)]">
+                  <p className="px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">Choose portal</p>
+                  {[
+                    ["View School Portal", "School Admin", `/${school.slug}/login?role=school_admin`, ShieldCheck],
+                    ["Teacher Portal", "Faculty access", `/${school.slug}/login?role=teacher`, Users],
+                    ["Student LMS", "Student access", `/${school.slug}/login?role=student`, GraduationCap],
+                  ].map(([label, copy, href, Icon]) => (
+                    <Link key={String(label)} to={String(href)} onClick={() => setPortalMenuOpen(false)} className="group flex items-center gap-3 rounded-xl px-3 py-3 transition hover:bg-slate-50">
+                      <span className="grid h-9 w-9 place-items-center rounded-xl text-white" style={{ backgroundColor: themeColor }}><Icon size={16} /></span>
+                      <span><b className="block text-xs text-slate-800">{String(label)}</b><small className="mt-0.5 block text-[10px] text-slate-500">{String(copy)}</small></span>
+                      <ChevronRight size={14} className="ml-auto text-slate-300 transition group-hover:translate-x-1" />
+                    </Link>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
             <button aria-label="Open menu" onClick={() => setMenuOpen((value) => !value)} className="grid h-10 w-10 place-items-center rounded-full border border-[#dfe7e2] text-[#064e3b] lg:hidden">
               {menuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
@@ -176,19 +208,19 @@ export default function SchoolPublicLanding() {
         {school.heroImageUrl ? (
           <img src={school.heroImageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_26%,rgba(214,179,106,.38),transparent_20%),linear-gradient(135deg,#064e3b_0%,#07583f_45%,#0f766e_100%)]" />
+          <div className="absolute inset-0" style={{ background: `radial-gradient(circle at 78% 26%, ${accentColor}66, transparent 22%), linear-gradient(135deg, ${themeColor} 0%, ${themeColor} 48%, #0f766e 100%)` }} />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#064e3b]/96 via-[#064e3b]/72 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-transparent" />
         <div className="relative mx-auto flex min-h-[650px] max-w-[1240px] items-center px-5 pb-16 pt-16 sm:px-8">
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }} className="max-w-[680px]">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#d6b36a]/40 bg-[#102a43]/50 px-4 py-2 text-[10px] font-black uppercase tracking-[0.2em] text-[#ecd79f] backdrop-blur-md">
               <Sparkles size={13} /> Admissions now open
             </div>
             <h1 className="text-[48px] font-black leading-[1.02] tracking-[-0.04em] text-white sm:text-[72px]">
-              Character. Knowledge.<br /><span className="text-[#d6b36a]">A brighter future.</span>
+              {heroTitle}
             </h1>
             <p className="mt-6 max-w-xl text-base leading-8 text-slate-100/85 sm:text-lg">
-              Welcome to {school.name}, a distinguished learning community committed to excellence, discipline and purposeful growth.
+              {heroSubtitle}
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <a href="#admissions" className="inline-flex items-center gap-2 rounded-full bg-[#d6b36a] px-7 py-4 text-sm font-black text-[#102a43] shadow-xl shadow-black/10 transition hover:-translate-y-0.5 hover:bg-[#e3c886]">
@@ -352,7 +384,11 @@ export default function SchoolPublicLanding() {
             <p className="text-xs font-black uppercase tracking-[0.22em] text-[#a68a4a]">Get in touch</p>
             <h2 className="mt-3 text-4xl font-black text-[#102a43]">Visit our campus</h2>
             <div className="mt-7 space-y-4 text-sm text-slate-600">
-              <p className="flex items-start gap-3"><MapPin size={18} className="mt-0.5 shrink-0 text-[#b29350]" />{location}</p>
+              {school.mapsUrl ? (
+                <a href={school.mapsUrl} target="_blank" rel="noreferrer" className="flex items-start gap-3 transition hover:text-slate-900"><MapPin size={18} className="mt-0.5 shrink-0" />{location}<span className="ml-1 text-xs font-bold" style={{ color: themeColor }}>Open map</span></a>
+              ) : (
+                <p className="flex items-start gap-3"><MapPin size={18} className="mt-0.5 shrink-0" />{location}</p>
+              )}
               {school.phone && <p className="flex items-center gap-3"><Phone size={18} className="text-[#b29350]" />{school.phone}</p>}
               {school.email && <p className="flex items-center gap-3"><Mail size={18} className="text-[#b29350]" />{school.email}</p>}
             </div>
