@@ -12,7 +12,7 @@ function addDays(d: Date, days: number): Date { return new Date(d.getTime() + da
 
 const DEFAULT_PLANS = [
   { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, currency: 'PKR', period: '3 days', maxStudents: 20, maxTeachers: 15, storageMb: 1024, supportTier: 'Email', features: JSON.stringify(['Up to 20 students', 'Up to 15 staff', '1 campus', 'Core features', 'Email support']) },
-  { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 500, maxTeachers: 999999, storageMb: 10240, supportTier: 'Email + Chat', features: JSON.stringify(['Up to 500 students', 'Unlimited staff', 'Full reports', 'Fee management', 'Email + Chat support']) },
+  { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 999999, maxTeachers: 999999, storageMb: 10240, supportTier: 'Email + Chat', features: JSON.stringify(['Unlimited students', 'Unlimited staff', 'Full reports', 'Fee management', 'Email + Chat support']) },
   { planKey: 'PREMIUM', name: 'Premium', price: 5000, currency: 'PKR', period: 'per month', maxStudents: 999999, maxTeachers: 999999, storageMb: 512000, supportTier: 'Dedicated', features: JSON.stringify(['Unlimited students', 'Unlimited staff', 'Unlimited platform features', '500 GB storage', 'Dedicated support']) },
 ];
 
