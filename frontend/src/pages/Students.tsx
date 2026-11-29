@@ -758,6 +758,9 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
         if (form.password && form.password.trim().length >= 6) {
           payload.password = form.password.trim();
         }
+        // Admission number and portal email cannot be changed after admission.
+        delete payload.admissionNo;
+        delete payload.email;
         await apiClient.patch(`/people/students/${editing.id}`, payload);
         toast.success('Student profile updated successfully!');
         setView('list');
