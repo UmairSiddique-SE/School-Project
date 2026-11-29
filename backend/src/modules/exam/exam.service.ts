@@ -125,9 +125,39 @@ export class ExamService {
     if (data.description !== undefined) updateData.description = data.description?.trim() || null;
     if (data.startDate) updateData.startDate = new Date(data.startDate);
     if (data.endDate) updateData.endDate = new Date(data.endDate);
+    if (updateData.startDate && Number.isNaN(updateData.startDate.getTime())) {
+      throw new BadRequestException('Valid exam start date is required');
+    }
+    if (updateData.endDate && Number.isNaN(updateData.endDate.getTime())) {
+      throw new BadRequestException('Valid exam end date is required');
+    }
+    const effectiveStartDate = updateData.startDate || exam.startDate;
+    const effectiveEndDate = updateData.endDate || exam.endDate;
+    if (effectiveEndDate < effectiveStartDate) {
+      throw new BadRequestException('Exam end date cannot be before start date');
+    }
+
     if (data.totalMarks !== undefined) updateData.totalMarks = Number(data.totalMarks);
     if (data.passingMarks !== undefined) updateData.passingMarks = Number(data.passingMarks);
-    if (data.sectionId !== undefined) updateData.sectionId = data.sectionId || null;
+    const effectiveTotalMarks = updateData.totalMarks ?? exam.totalMarks;
+    const effectivePassingMarks = updateData.passingMarks ?? exam.passingMarks;
+    if (!Number.isFinite(effectiveTotalMarks) || effectiveTotalMarks <= 0) {
+      throw new BadRequestException('Total marks must be greater than 0');
+    }
+    if (!Number.isFinite(effectivePassingMarks) || effectivePassingMarks < 0 || effectivePassingMarks > effectiveTotalMarks) {
+      throw new BadRequestException('Passing marks must be between 0 and total marks');
+    }
+
+    if (data.sectionId !== undefined) {
+      if (data.sectionId) {
+        const section = await this.prisma.section.findFirst({
+          where: { id: data.sectionId, class: { schoolId }, deletedAt: null },
+          select: { id: true },
+        });
+        if (!section) throw new NotFoundException('Section not found');
+      }
+      updateData.sectionId = data.sectionId || null;
+    }
     if (data.academicYearId !== undefined) updateData.academicYearId = data.academicYearId || null;
 
     return this.prisma.exam.update({
