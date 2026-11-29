@@ -712,12 +712,15 @@ export default function ClassesLive() {
 
                         <div className="flex items-center gap-1 shrink-0">
                           {canManage && <button
+                            type="button"
                             onClick={(e) => { e.stopPropagation(); openEditClass(item); }}
-                            className="rounded-lg p-2 text-slate-500 dark:text-muted-foreground hover:bg-violet-500/10 hover:text-violet-500 transition opacity-0 group-hover:opacity-100"
-                            title="Edit Class"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-bold text-violet-600 dark:text-violet-300 hover:bg-violet-500/20 hover:border-violet-500/50 transition"
+                            title="Edit this class"
+                            aria-label={`Edit ${item.name}`}
                           >
-                            <Edit3 size={15}/>
-                          </button>}
+                            <Edit3 size={14}/>
+                            <span>Edit</span>
+                          </button>
                           {canManage && <button
                             onClick={(e) => {
                               e.stopPropagation();
