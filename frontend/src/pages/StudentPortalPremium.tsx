@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Award,
@@ -136,18 +137,7 @@ type Notification = {
 
 type Tab = 'overview' | 'attendance' | 'homework' | 'timetable' | 'exams' | 'results' | 'fees' | 'notices' | 'notifications' | 'profile';
 
-const tabs: { id: Tab; label: string; icon: any }[] = [
-  { id: 'overview', label: 'Overview', icon: GraduationCap },
-  { id: 'attendance', label: 'Attendance', icon: CheckCircle2 },
-  { id: 'homework', label: 'Homework', icon: BookOpen },
-  { id: 'timetable', label: 'Timetable', icon: CalendarDays },
-  { id: 'exams', label: 'Exams', icon: Award },
-  { id: 'results', label: 'Results & Marks', icon: Award },
-  { id: 'fees', label: 'Fee Portal', icon: WalletCards },
-  { id: 'notices', label: 'Notices', icon: Megaphone },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
-  { id: 'profile', label: 'My Profile', icon: UserRound },
-];
+const VALID_TABS: Tab[] = ['overview', 'attendance', 'homework', 'timetable', 'exams', 'results', 'fees', 'notices', 'notifications', 'profile'];
 
 const dateText = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -166,7 +156,8 @@ function CalculateGrade(percentage: number): { grade: string; color: string } {
 
 export default function StudentPortalPremium() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>('overview');
+  const { section } = useParams<{ section?: string }>();
+  const tab: Tab = VALID_TABS.includes(section as Tab) ? (section as Tab) : 'overview';
   const [student, setStudent] = useState<Student | null>(null);
   const [homework, setHomework] = useState<Homework[]>([]);
   const [timetable, setTimetable] = useState<Timetable[]>([]);
@@ -402,37 +393,7 @@ export default function StudentPortalPremium() {
         </div>
       </section>
 
-      {/* Left Sidebar Sections + Main Content */}
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
-        <aside className="lg:sticky lg:top-4 rounded-2xl border border-border/80 bg-card/95 p-2 shadow-sm backdrop-blur-xl">
-          <p className="hidden lg:block px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">
-            Student Sections
-          </p>
-          <nav className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible scrollbar-thin">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`relative inline-flex shrink-0 lg:w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-black transition ${
-                  tab === id
-                    ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2.5">
-                  <Icon size={15} />
-                  {label}
-                </span>
-                {id === 'notifications' && unread > 0 ? (
-                  <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-black text-white">{unread}</span>
-                ) : null}
-              </button>
-            ))}
-          </nav>
-        </aside>
-
-        <div className="min-w-0 space-y-6">
-          {/* TAB CONTENT: OVERVIEW */}
+      {/* TAB CONTENT: OVERVIEW */}
       {tab === 'overview' && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
           {/* Top Metric Cards */}
@@ -876,8 +837,6 @@ export default function StudentPortalPremium() {
           </div>
         </motion.div>
       )}
-        </div>
-      </div>
 
       {/* --- MODALS --- */}
 

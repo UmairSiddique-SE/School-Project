@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Activity, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText } from 'lucide-react';
+import { Activity, Award, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import apiClient from '@/api/apiClient';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -14,7 +14,7 @@ interface NavGroup { label: string; items: NavItem[] }
 const NAV: NavGroup[] = [
   { label: 'Overview', items: [
     { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Student Portal', path: '/student-portal', icon: LayoutDashboard, roles: ['STUDENT'] },
+    { label: 'Overview', path: '/student-portal', icon: GraduationCap, roles: ['STUDENT'] },
   ] },
   { label: 'People', items: [
     { label: 'Students', path: '/students', icon: GraduationCap, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
@@ -27,17 +27,28 @@ const NAV: NavGroup[] = [
     { label: 'Homework', path: '/homework', icon: FileText, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Exams & Results', path: '/exams', icon: ClipboardCheck, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable', icon: CalendarDays, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Attendance', path: '/student-portal/attendance', icon: CheckCircle2, roles: ['STUDENT'] },
+    { label: 'Homework', path: '/student-portal/homework', icon: BookOpen, roles: ['STUDENT'] },
+    { label: 'Timetable', path: '/student-portal/timetable', icon: CalendarDays, roles: ['STUDENT'] },
+    { label: 'Exams', path: '/student-portal/exams', icon: Award, roles: ['STUDENT'] },
+    { label: 'Results & Marks', path: '/student-portal/results', icon: Award, roles: ['STUDENT'] },
   ] },
   { label: 'Daily Operations', items: [
     { label: 'Operations Hub', path: '/daily-operations', icon: Activity, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Attendance', path: '/attendance', icon: NotebookTabs, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Fees & Finance', path: '/finance', icon: WalletCards, roles: ['SCHOOL_ADMIN'] },
-    { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'STUDENT'] },
+    { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Transport', path: '/transport', icon: Bus, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Fee Portal', path: '/student-portal/fees', icon: WalletCards, roles: ['STUDENT'] },
+    { label: 'Notices', path: '/student-portal/notices', icon: Megaphone, roles: ['STUDENT'] },
   ] },
   { label: 'Insights', items: [
     { label: 'Reports', path: '/reports', icon: BarChart3, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
-    { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'STUDENT'] },
+    { label: 'Notifications', path: '/notifications', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Notifications', path: '/student-portal/notifications', icon: Bell, roles: ['STUDENT'] },
+  ] },
+  { label: 'Account', items: [
+    { label: 'My Profile', path: '/student-portal/profile', icon: UserRound, roles: ['STUDENT'] },
   ] },
   { label: 'Administration', items: [
     { label: 'Subscription', path: '/subscription', icon: CreditCard, roles: ['SCHOOL_ADMIN'] },
@@ -101,7 +112,7 @@ export const DashboardLayoutPremium: React.FC = () => {
         <button onClick={() => setMobileOpen(false)} className="rounded-lg p-2 hover:bg-accent md:hidden"><X size={18} /></button>
       </div>
       <nav className="scrollbar-thin flex-1 overflow-y-auto px-2.5 py-4">
-        {groups.length === 0 ? <p className="px-3 py-5 text-center text-xs text-muted-foreground">No modules match “{search}”.</p> : groups.map((group) => <section key={group.label} className="mb-5"><p className={`mb-1.5 px-3 text-[9px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70 ${collapsed ? 'sr-only' : ''}`}>{group.label}</p><div className="space-y-1">{group.items.map((item) => { const target = `${base}${item.path}`; const active = location.pathname === target || (item.path !== '/dashboard' && location.pathname.startsWith(`${target}/`)); const locked = pending && !freeRoutes.includes(item.path); const Icon = item.icon; return <NavLink key={item.path} to={target} onClick={(event) => { if (locked) event.preventDefault(); }} title={collapsed ? item.label : undefined} className={`group relative flex h-10 items-center rounded-xl transition-all ${collapsed ? 'justify-center' : 'gap-3 px-3'} ${active && !locked ? 'border border-cyan-300 bg-cyan-50 text-cyan-700 font-bold shadow-sm dark:border-cyan-900 dark:bg-cyan-950/60 dark:text-cyan-300' : locked ? 'cursor-not-allowed text-slate-300 dark:text-slate-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'}`}><Icon size={17} strokeWidth={active ? 2.5 : 2} />{!collapsed && <span className="truncate text-[13px] font-semibold">{item.label}</span>}{!collapsed && locked && <LockKeyhole size={13} className="ml-auto" />}{collapsed && <span className="sidebar-tooltip">{item.label}{locked ? ' · Activate plan' : ''}</span>}</NavLink>; })}</div></section>)}
+        {groups.length === 0 ? <p className="px-3 py-5 text-center text-xs text-muted-foreground">No modules match “{search}”.</p> : groups.map((group) => <section key={group.label} className="mb-5"><p className={`mb-1.5 px-3 text-[9px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70 ${collapsed ? 'sr-only' : ''}`}>{group.label}</p><div className="space-y-1">{group.items.map((item) => { const target = `${base}${item.path}`; const active = location.pathname === target || (item.path !== '/dashboard' && item.path !== '/student-portal' && location.pathname.startsWith(`${target}/`)); const locked = pending && !freeRoutes.includes(item.path); const Icon = item.icon; return <NavLink key={item.path} to={target} onClick={(event) => { if (locked) event.preventDefault(); }} title={collapsed ? item.label : undefined} className={`group relative flex h-10 items-center rounded-xl transition-all ${collapsed ? 'justify-center' : 'gap-3 px-3'} ${active && !locked ? 'border border-cyan-300 bg-cyan-50 text-cyan-700 font-bold shadow-sm dark:border-cyan-900 dark:bg-cyan-950/60 dark:text-cyan-300' : locked ? 'cursor-not-allowed text-slate-300 dark:text-slate-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'}`}><Icon size={17} strokeWidth={active ? 2.5 : 2} />{!collapsed && <span className="truncate text-[13px] font-semibold">{item.label}</span>}{!collapsed && locked && <LockKeyhole size={13} className="ml-auto" />}{collapsed && <span className="sidebar-tooltip">{item.label}{locked ? ' · Activate plan' : ''}</span>}</NavLink>; })}</div></section>)}
       </nav>
       <div className="shrink-0 border-t border-slate-100 p-2.5 dark:border-slate-800"><div className="rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900">{collapsed ? <button onClick={signOut} className="flex h-9 w-full items-center justify-center rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"><LogOut size={17} /></button> : <div className="flex items-center gap-2.5"><div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 text-[11px] font-bold text-white">{initials}</div><div className="min-w-0 flex-1"><p className="truncate text-[12px] font-bold">{user?.name || 'User'}</p><p className="truncate text-[10px] text-muted-foreground">{roleLabel(role)}</p></div><button onClick={signOut} className="rounded-lg p-1.5 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500"><LogOut size={15} /></button></div>}</div></div>
     </motion.aside>
