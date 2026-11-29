@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Globe2, MapPin, Search, School, ShieldCheck, Users, GraduationCap } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
@@ -23,6 +23,7 @@ const getLoginPath = (slug: string, role?: string) =>
 
 export default function SchoolLogin() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const rawRole = searchParams.get("role")?.toUpperCase();
   const [portalRole, setPortalRole] = useState<PortalRole>(() => {
     if (rawRole === "TEACHER") return "TEACHER";
@@ -203,13 +204,20 @@ export default function SchoolLogin() {
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filteredSchools.map((school) => (
-              <Link
+              <article
                 key={school.id || school.slug}
-                to={school.slug ? getLoginPath(school.slug, portalRole.toLowerCase()) : "#"}
-                onClick={(event) => {
-                  if (!school.slug) event.preventDefault();
+                role={school.slug ? "link" : undefined}
+                tabIndex={school.slug ? 0 : -1}
+                onClick={() => {
+                  if (school.slug) navigate(`/school/${school.slug}`);
                 }}
-                className={`group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl ${roleMeta.cardBorder}`}
+                onKeyDown={(event) => {
+                  if (school.slug && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    navigate(`/school/${school.slug}`);
+                  }
+                }}
+                className={`group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl ${roleMeta.cardBorder}`}
               >
                 <div className="relative flex items-center gap-4">
                   {school.logoUrl ? (
@@ -231,17 +239,28 @@ export default function SchoolLogin() {
                 </div>
 
                 <div className="relative mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <span className={`text-xs font-black ${roleMeta.btnText}`}>{roleMeta.cta}</span>
-                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${roleMeta.btnBg} ${roleMeta.btnText} transition group-hover:translate-x-1`}>
+                  <Link
+                    to={school.slug ? getLoginPath(school.slug, portalRole.toLowerCase()) : "#"}
+                    onClick={(event) => event.stopPropagation()}
+                    className={`inline-flex items-center gap-2 text-xs font-black ${roleMeta.btnText}`}
+                  >
+                    {roleMeta.cta}
+                  </Link>
+                  <Link
+                    to={`/school/${school.slug}`}
+                    onClick={(event) => event.stopPropagation()}
+                    aria-label={`View ${school.name} landing page`}
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl ${roleMeta.btnBg} ${roleMeta.btnText} transition group-hover:translate-x-1`}
+                  >
                     <ArrowRight size={16} />
-                  </span>
+                  </Link>
                 </div>
                 {(!school.isActive || school.status === "PENDING_APPROVAL") && (
                   <p className="mt-2 text-[11px] leading-4 text-amber-600 font-medium">
                     Login may remain available, but portal modules unlock after approval.
                   </p>
                 )}
-              </Link>
+              </article>
             ))}
           </div>
         </div>
