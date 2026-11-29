@@ -149,6 +149,8 @@ export default function ClassesLive() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // Classes are the primary data for this page. Do not silently turn an API
+      // failure into an empty list; that makes existing school records look deleted.
       const [cr, sr, tr, ar, mr] = await Promise.allSettled([
         apiClient.get('/classes'),
         apiClient.get('/classes/subjects'),
@@ -157,11 +159,32 @@ export default function ClassesLive() {
         apiClient.get('/classes/teacher-mapping'),
       ]);
 
-      const cls: ClassItem[] = cr.status === 'fulfilled' && Array.isArray(cr.value.data) ? cr.value.data : [];
-      const sub: Subject[]   = sr.status === 'fulfilled' && Array.isArray(sr.value.data) ? sr.value.data : [];
-      const tch: Teacher[]   = tr.status === 'fulfilled' && Array.isArray(tr.value.data) ? tr.value.data : [];
+      if (cr.status === 'rejected') {
+        throw cr.reason;
+      }
+
+      const classData = cr.value.data;
+      const cls: ClassItem[] = Array.isArray(classData)
+        ? classData
+        : Array.isArray(classData?.classes)
+          ? classData.classes
+          : Array.isArray(classData?.data)
+            ? classData.data
+            : [];
+
+      if (!Array.isArray(classData) && !Array.isArray(classData?.classes) && !Array.isArray(classData?.data)) {
+        throw new Error('Classes API returned an unexpected response. Please refresh or contact support.');
+      }
+
+      const sub: Subject[] = sr.status === 'fulfilled' && Array.isArray(sr.value.data) ? sr.value.data : [];
+      const tch: Teacher[] = tr.status === 'fulfilled' && Array.isArray(tr.value.data) ? tr.value.data : [];
       const ay: AcademicYear[] = ar.status === 'fulfilled' && Array.isArray(ar.value.data) ? ar.value.data : [];
       const tm = mr.status === 'fulfilled' && mr.value.data?.teachers ? mr.value.data.teachers : [];
+
+      if (sr.status === 'rejected') console.warn('Classes page: subjects failed to load', sr.reason);
+      if (tr.status === 'rejected') console.warn('Classes page: teachers failed to load', tr.reason);
+      if (ar.status === 'rejected') console.warn('Classes page: academic years failed to load', ar.reason);
+      if (mr.status === 'rejected') console.warn('Classes page: teacher mapping failed to load', mr.reason);
 
       setClasses(cls);
       setSubjects(sub);
@@ -178,7 +201,9 @@ export default function ClassesLive() {
         setAssignSubjectId(p => p || sub[0].id);
       }
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Failed to load academic data');
+      const status = e?.response?.status;
+      const message = e?.response?.data?.message || e?.message || 'Failed to load classes from the school database';
+      toast.error(status ? `Classes could not load (HTTP ${status}): ${message}` : message);
     } finally {
       setLoading(false);
     }
