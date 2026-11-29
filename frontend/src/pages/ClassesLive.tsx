@@ -318,7 +318,7 @@ export default function ClassesLive() {
   };
 
   const archiveClass = async (id: string, name: string) => {
-    if (!confirm(`Archive class "${name}" and all its sections?`)) return;
+    if (!confirm(`Archive class "${name}"? Its students and all academic records will be retained and will not be deleted.`)) return;
     try {
       await apiClient.delete(`/classes/${id}`);
       toast.success('Class archived');
@@ -770,7 +770,7 @@ export default function ClassesLive() {
                               void archiveClass(item.id, item.name);
                             }}
                             className="rounded-lg p-2 text-slate-500 dark:text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition opacity-0 group-hover:opacity-100"
-                            title="Delete Class"
+                            title="Archive Class"
                           >
                             <Trash2 size={15}/>
                           </button>}
@@ -853,7 +853,7 @@ export default function ClassesLive() {
                               {canManage && <button
                                 onClick={() => void archiveSection(sec.id, sec.name)}
                                 className="rounded-lg p-1.5 text-slate-500 dark:text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition"
-                                title="Delete Section"
+                                title="Archive Section"
                               >
                                 <Trash2 size={14} />
                               </button>}
