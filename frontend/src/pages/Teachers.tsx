@@ -354,19 +354,12 @@ export default function Teachers() {
   // Open Create in Full Screen
   const openCreate = () => {
     setEditing(null);
-    const currentYear = new Date().getFullYear();
-    const highestNum = teachers.reduce((max, t) => {
-      const match = String(t.employeeNo || '').match(/(\d+)/g);
-      const num = match ? parseInt(match[match.length - 1], 10) : 0;
-      return Math.max(max, isNaN(num) ? 0 : num);
-    }, 0);
-    const nextNum = highestNum + 1;
-    const nextEmployeeNo = `EMP-${currentYear}-${String(nextNum).padStart(3, '0')}`;
     const generatedPass = generate8CharPassword();
 
+    // The API assigns employee numbers globally across schools and staff.
     setForm({
       ...initialForm(),
-      employeeNo: nextEmployeeNo,
+      employeeNo: '',
       password: generatedPass,
       email: '',
     });
@@ -419,7 +412,6 @@ export default function Teachers() {
     try {
       const payload: any = {
         name: form.name.trim(),
-        employeeNo: form.employeeNo.trim() || undefined,
         email: form.email.trim().toLowerCase() || undefined,
         phone: form.phone ? form.phone.replace(/\D/g, '') : undefined,
         gender: form.gender,
@@ -768,7 +760,7 @@ export default function Teachers() {
                     <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 animate-pulse" />
                     {editing ? 'UPDATE TEACHER PROFILE' : 'NEW TEACHER RECRUITMENT'}
                   </span>
-                  <span className="text-xs text-slate-500 dark:text-muted-foreground font-semibold">Faculty ID: {form.employeeNo || 'EMP-2026-001'}</span>
+                  <span className="text-xs text-slate-500 dark:text-muted-foreground font-semibold">Faculty ID: {editing ? form.employeeNo : 'Auto assigned after save'}</span>
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-foreground">
                   {editing ? `Edit Faculty Record: ${editing.name}` : 'Teacher Registration & Portal Access'}
@@ -851,20 +843,7 @@ export default function Teachers() {
                       value={form.name}
                       onChange={(e) => {
                         const nameVal = e.target.value;
-                        const firstName = nameVal.trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
-                        setForm((prev) => {
-                          const isCustomGmail = Boolean(prev.email && prev.email.includes('@') && !prev.email.endsWith('@school.edu.pk'));
-                          let newEmail = prev.email;
-                          if (!isCustomGmail && !editing) {
-                            const regNum = prev.employeeNo.match(/(\d+)$/)?.[1] || prev.employeeNo.replace(/\D/g, '').slice(-3) || '001';
-                            newEmail = firstName ? `${firstName}${regNum}@school.edu.pk` : '';
-                          }
-                          return {
-                            ...prev,
-                            name: nameVal,
-                            email: newEmail,
-                          };
-                        });
+                        setForm((prev) => ({ ...prev, name: nameVal }));
                       }}
                     />
                   </Field>
@@ -1043,12 +1022,13 @@ export default function Teachers() {
               
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                 
-                <Field label="Employee Code / No" required>
+                <Field label="Employee Code / No">
                   <div className="relative">
                     <input
-                      required
+                      required={!!editing}
+                      readOnly={!!editing}
                       className={`${inputStyle} font-mono font-bold text-cyan-600 dark:text-indigo-400`}
-                      placeholder="e.g. EMP-2026-001"
+                      placeholder={editing ? "Official employee number" : "Automatically assigned after save"}
                       value={form.employeeNo}
                       onChange={(e) => setForm((prev) => ({ ...prev, employeeNo: e.target.value }))}
                     />
@@ -1062,26 +1042,24 @@ export default function Teachers() {
                   <div className="space-y-1.5">
                     <div className="relative">
                       <input
-                        required
+                        required={!!editing}
                         className={`${inputStyle} font-mono font-bold text-cyan-600 dark:text-cyan-400`}
-                        placeholder="apna Gmail ya name+digits (e.g. ali001)"
+                        placeholder={editing ? "Teacher login email" : "Optional — leave blank for automatic login ID"}
                         value={form.email}
                         onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const fName = form.name.trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'teacher';
-                          const regNum = form.employeeNo.match(/(\d+)$/)?.[1] || form.employeeNo.replace(/\D/g, '').slice(-3) || '001';
-                          const generated = `${fName}${regNum}@school.edu.pk`;
-                          setForm((prev) => ({ ...prev, email: generated }));
-                          toast.info(`Auto Generated: ${fName}${regNum}`);
-                        }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 px-2.5 py-1 rounded-lg transition"
-                        title="Auto-generate from first name + numbers"
-                      >
-                        Auto Name+No
-                      </button>
+                      {!editing && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({ ...prev, email: '' }));
+                            toast.info('Login ID will be generated automatically after saving');
+                          }}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 px-2.5 py-1 rounded-lg transition"
+                        >
+                          Auto ID
+                        </button>
+                      )}
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-muted-foreground">
                       💡 Teacher ka apna <strong>Gmail</strong> ho to wahi login ID ban jayega, nahi to first name + registration digits (jaise <code>ali001</code>) se auto-generate ho jayega.
