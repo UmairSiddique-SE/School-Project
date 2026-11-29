@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import {
   LockKeyhole, Mail, Phone, Save, ShieldCheck,
   UserRound, Building2, KeyRound, Sparkles, Check, CheckCircle2,
-  Globe, MapPin, Upload, ExternalLink, School
+  Globe, MapPin, Upload, ExternalLink, School, X
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
@@ -43,6 +43,7 @@ export default function Settings() {
   const [savingSchool, setSavingSchool] = useState(false);
   const [loadingSchool, setLoadingSchool] = useState(false);
   const [heroUploading, setHeroUploading] = useState(false);
+  const [galleryUploading, setGalleryUploading] = useState(false);
 
   useEffect(() => {
     if (isSchoolAdmin) {
@@ -133,6 +134,25 @@ export default function Settings() {
       toast.error(error?.response?.data?.message || error?.message || 'Unable to upload cover image.');
     } finally {
       setHeroUploading(false);
+      event.currentTarget.value = '';
+    }
+  };
+
+  const uploadGalleryPhoto = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setGalleryUploading(true);
+    try {
+      const result = await uploadImage(file, 'school-logo');
+      setSchoolData((current) => ({
+        ...current,
+        galleryUrls: [...current.galleryUrls, result.url].slice(0, 8),
+      }));
+      toast.success('Campus gallery photo uploaded.');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || error?.message || 'Unable to upload gallery photo.');
+    } finally {
+      setGalleryUploading(false);
       event.currentTarget.value = '';
     }
   };
@@ -307,6 +327,33 @@ export default function Settings() {
                   <textarea rows={3} value={schoolData.vision} onChange={(e) => setSchoolData({ ...schoolData, vision: e.target.value })} placeholder="Our vision..." className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-cyan-400" />
                 </div>
               </div>
+            </div>
+
+            <div className="border-t border-border pt-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-foreground">Campus Gallery</p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">Upload up to 8 professional campus photos.</p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs font-bold text-cyan-400">
+                  <Upload size={13} /> {galleryUploading ? 'Uploading...' : 'Add photo'}
+                  <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={uploadGalleryPhoto} disabled={galleryUploading || schoolData.galleryUrls.length >= 8} />
+                </label>
+              </div>
+              {schoolData.galleryUrls.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {schoolData.galleryUrls.map((url, index) => (
+                    <div key={`${url}-${index}`} className="group relative h-24 overflow-hidden rounded-xl border border-border">
+                      <img src={url} alt={`Campus gallery ${index + 1}`} className="h-full w-full object-cover" />
+                      <button type="button" onClick={() => setSchoolData((current) => ({ ...current, galleryUrls: current.galleryUrls.filter((_, itemIndex) => itemIndex !== index) }))} className="absolute right-2 top-2 rounded-lg bg-black/70 p-1.5 text-white opacity-0 transition group-hover:opacity-100" aria-label="Remove gallery photo">
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-border py-6 text-center text-[11px] text-muted-foreground">No gallery photos yet.</div>
+              )}
             </div>
 
             <div className="pt-2 flex justify-end">

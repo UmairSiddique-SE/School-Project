@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   UserRound,
   WalletCards,
-  Printer,
   Download,
   Search,
   FileCheck,
@@ -26,7 +25,6 @@ import {
   ChevronRight,
   ExternalLink,
   Sparkles,
-  QrCode,
   Check,
   Info
 } from 'lucide-react';
@@ -157,20 +155,6 @@ const dateText = (value?: string | null) =>
 const dayName = (value: number) =>
   ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][value] || `Day ${value}`;
 
-function Barcode({ value }: { value: string }) {
-  const digits = Array.from(value || 'EDUSPHERE').map((char, index) => ((char.charCodeAt(0) + index * 17) % 5) + 1);
-  return (
-    <div className="w-full rounded-xl border border-border/80 bg-background p-2">
-      <svg viewBox={`0 0 ${digits.length * 8 + 10} 38`} className="h-10 w-full">
-        {digits.map((width, index) => (
-          <rect key={index} x={5 + index * 8} y={2} width={width} height={34} rx="0.5" className="fill-foreground" />
-        ))}
-      </svg>
-      <p className="mt-1 text-center font-mono text-[9px] tracking-[0.25em] text-muted-foreground">{value}</p>
-    </div>
-  );
-}
-
 function CalculateGrade(percentage: number): { grade: string; color: string } {
   if (percentage >= 90) return { grade: 'A+', color: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20' };
   if (percentage >= 80) return { grade: 'A', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
@@ -197,8 +181,6 @@ export default function StudentPortalPremium() {
   const [loadError, setLoadError] = useState<'profile_not_found' | 'load_failed' | null>(null);
 
   // Modals state
-  const [showIdModal, setShowIdModal] = useState(false);
-  const [showReportCardModal, setShowReportCardModal] = useState(false);
   const [showPayModal, setShowPayModal] = useState(false);
   const [submitHomeworkItem, setSubmitHomeworkItem] = useState<Homework | null>(null);
   const [submissionNote, setSubmissionNote] = useState('');
@@ -317,10 +299,6 @@ export default function StudentPortalPremium() {
     }, 600);
   };
 
-  const handlePrintIdCard = () => {
-    window.print();
-  };
-
   const filteredHomework = useMemo(() => {
     if (!homeworkSearch.trim()) return homework;
     return homework.filter(
@@ -386,17 +364,14 @@ export default function StudentPortalPremium() {
 
         <div className="relative flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-4 md:gap-6">
-            <div className="relative group cursor-pointer" onClick={() => setShowIdModal(true)}>
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/30 bg-primary/15 text-2xl font-black text-primary shadow-xl transition group-hover:scale-105">
+            <div className="relative">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/30 bg-primary/15 text-2xl font-black text-primary shadow-xl">
                 {student.avatarUrl ? (
                   <img src={student.avatarUrl} alt={student.name} className="h-full w-full object-cover" />
                 ) : (
                   initials
                 )}
               </div>
-              <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px] shadow">
-                <QrCode size={12} />
-              </span>
             </div>
 
             <div>
@@ -418,22 +393,6 @@ export default function StudentPortalPremium() {
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
-              onClick={() => setShowIdModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-4 py-2.5 text-xs font-bold text-primary transition hover:bg-primary/20 shadow-sm"
-            >
-              <QrCode size={15} /> Digital Student ID
-            </button>
-
-            {results.length > 0 && (
-              <button
-                onClick={() => setShowReportCardModal(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-xs font-bold transition hover:bg-muted shadow-sm"
-              >
-                <Printer size={15} /> Report Card
-              </button>
-            )}
-
-            <button
               onClick={() => void load(true)}
               className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 text-xs font-bold transition hover:bg-muted shadow-sm"
             >
@@ -443,30 +402,37 @@ export default function StudentPortalPremium() {
         </div>
       </section>
 
-      {/* Navigation Tabs */}
-      <nav className="sticky top-2 z-30 overflow-x-auto rounded-2xl border border-border/80 bg-card/95 p-1.5 shadow-lg backdrop-blur-xl scrollbar-thin">
-        <div className="flex min-w-max gap-1">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              className={`relative inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black transition ${
-                tab === id
-                  ? 'bg-primary text-primary-foreground shadow-md'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-              }`}
-            >
-              <Icon size={15} />
-              {label}
-              {id === 'notifications' && unread > 0 ? (
-                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-black text-white">{unread}</span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-      </nav>
+      {/* Left Sidebar Sections + Main Content */}
+      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
+        <aside className="lg:sticky lg:top-4 rounded-2xl border border-border/80 bg-card/95 p-2 shadow-sm backdrop-blur-xl">
+          <p className="hidden lg:block px-3 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground">
+            Student Sections
+          </p>
+          <nav className="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible scrollbar-thin">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                onClick={() => setTab(id)}
+                className={`relative inline-flex shrink-0 lg:w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs font-black transition ${
+                  tab === id
+                    ? 'bg-primary text-primary-foreground shadow-md'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Icon size={15} />
+                  {label}
+                </span>
+                {id === 'notifications' && unread > 0 ? (
+                  <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-black text-white">{unread}</span>
+                ) : null}
+              </button>
+            ))}
+          </nav>
+        </aside>
 
-      {/* TAB CONTENT: OVERVIEW */}
+        <div className="min-w-0 space-y-6">
+          {/* TAB CONTENT: OVERVIEW */}
       {tab === 'overview' && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
           {/* Top Metric Cards */}
@@ -504,8 +470,7 @@ export default function StudentPortalPremium() {
             />
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_380px]">
-            <div className="space-y-6">
+          <div className="space-y-6">
               {/* Quick Info & Class Teacher Banner */}
               <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
                 <h3 className="text-sm font-black uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
@@ -540,23 +505,9 @@ export default function StudentPortalPremium() {
               <Panel
                 title="Latest Published Results"
                 icon={<Award size={18} className="text-amber-500" />}
-                action={
-                  results.length > 0 ? (
-                    <button
-                      onClick={() => setShowReportCardModal(true)}
-                      className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1"
-                    >
-                      <Printer size={13} /> View Full Report
-                    </button>
-                  ) : undefined
-                }
               >
                 <ResultList items={results.slice(0, 5)} />
               </Panel>
-            </div>
-
-            {/* Sidebar Digital Student ID Card */}
-            <DigitalIdSidebar student={student} schoolName={schoolName} onOpenModal={() => setShowIdModal(true)} />
           </div>
         </motion.div>
       )}
@@ -731,16 +682,6 @@ export default function StudentPortalPremium() {
           <Panel
             title="Published Exam Results & Transcripts"
             icon={<Award size={18} className="text-violet-500" />}
-            action={
-              results.length > 0 ? (
-                <button
-                  onClick={() => setShowReportCardModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary hover:bg-primary/20 transition"
-                >
-                  <Printer size={14} /> Generate Official Report Card
-                </button>
-              ) : undefined
-            }
           >
             {/* Result Summary Strip */}
             <div className="mb-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -784,7 +725,7 @@ export default function StudentPortalPremium() {
                   onClick={() => setShowPayModal(true)}
                   className="rounded-xl bg-emerald-600 text-white px-5 py-2.5 text-xs font-bold shadow hover:bg-emerald-700 transition shrink-0"
                 >
-                  Pay Online / Print Voucher
+                  Pay Online
                 </button>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 px-3.5 py-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
@@ -893,7 +834,7 @@ export default function StudentPortalPremium() {
       {/* TAB CONTENT: PROFILE */}
       {tab === 'profile' && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="space-y-6">
             <Panel title="Complete Student Information" icon={<UserRound size={18} className="text-primary" />}>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {[
@@ -932,80 +873,13 @@ export default function StudentPortalPremium() {
                 </div>
               </div>
             </Panel>
-
-            <DigitalIdSidebar student={student} schoolName={schoolName} onOpenModal={() => setShowIdModal(true)} />
           </div>
         </motion.div>
       )}
+        </div>
+      </div>
 
       {/* --- MODALS --- */}
-
-      {/* DIGITAL STUDENT ID MODAL */}
-      <AnimatePresence>
-        {showIdModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="relative w-full max-w-md overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-2xl"
-            >
-              <button
-                onClick={() => setShowIdModal(false)}
-                className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X size={18} />
-              </button>
-
-              <div className="text-center pb-4 border-b border-border">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Official Student ID Card</p>
-                <h2 className="text-xl font-black text-foreground mt-0.5">{schoolName}</h2>
-              </div>
-
-              <div className="my-6 flex items-center gap-4 rounded-2xl border border-border bg-muted/30 p-4">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/30 bg-primary/10 text-2xl font-black text-primary">
-                  {student.avatarUrl ? <img src={student.avatarUrl} alt={student.name} className="h-full w-full object-cover" /> : initials}
-                </div>
-                <div className="min-w-0 text-left">
-                  <p className="truncate text-lg font-black text-foreground">{student.name}</p>
-                  <p className="text-xs text-muted-foreground font-semibold">
-                    {student.section?.class?.name || 'Class'} / {student.section?.name || 'Section'}
-                  </p>
-                  <p className="mt-1 text-xs text-primary font-bold">Roll No: {student.rollNo || '—'}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs mb-4">
-                <div className="rounded-xl border border-border bg-background p-2.5">
-                  <p className="text-[10px] uppercase font-bold text-muted-foreground">Admission No</p>
-                  <p className="font-mono font-bold mt-0.5">{student.admissionNo}</p>
-                </div>
-                <div className="rounded-xl border border-border bg-background p-2.5">
-                  <p className="text-[10px] uppercase font-bold text-muted-foreground">Session</p>
-                  <p className="font-bold mt-0.5">{student.session || '2025-2026'}</p>
-                </div>
-              </div>
-
-              <Barcode value={student.admissionNo} />
-
-              <div className="mt-6 flex gap-2">
-                <button
-                  onClick={handlePrintIdCard}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground py-2.5 text-xs font-bold shadow hover:opacity-90 transition"
-                >
-                  <Printer size={14} /> Print ID Card
-                </button>
-                <button
-                  onClick={() => setShowIdModal(false)}
-                  className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold hover:bg-muted transition"
-                >
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
 
       {/* HOMEWORK SUBMISSION MODAL */}
       <AnimatePresence>
@@ -1064,116 +938,6 @@ export default function StudentPortalPremium() {
         )}
       </AnimatePresence>
 
-      {/* OFFICIAL REPORT CARD TRANSCRIPT MODAL */}
-      <AnimatePresence>
-        {showReportCardModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-border bg-card p-8 shadow-2xl my-8"
-            >
-              <button
-                onClick={() => setShowReportCardModal(false)}
-                className="absolute right-4 top-4 rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground print:hidden"
-              >
-                <X size={18} />
-              </button>
-
-              <div className="text-center border-b border-border pb-6 mb-6">
-                <div className="inline-flex items-center gap-2 text-primary font-black text-xs uppercase tracking-widest mb-1">
-                  <GraduationCap size={18} /> Official Academic Progress Report
-                </div>
-                <h2 className="text-2xl font-black text-foreground">{schoolName}</h2>
-                <p className="text-xs text-muted-foreground mt-1">Student Performance Transcript & Grade Sheet</p>
-              </div>
-
-              {/* Student Header */}
-              <div className="grid grid-cols-2 gap-4 rounded-2xl border border-border bg-muted/20 p-4 mb-6 text-xs">
-                <div>
-                  <p className="text-muted-foreground">Student Name</p>
-                  <p className="font-bold text-foreground text-sm">{student.name}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Class & Section</p>
-                  <p className="font-bold text-foreground text-sm">{student.section?.class?.name || '—'} ({student.section?.name || '—'})</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Admission No</p>
-                  <p className="font-mono font-bold text-foreground">{student.admissionNo}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Roll Number</p>
-                  <p className="font-bold text-foreground">{student.rollNo || '—'}</p>
-                </div>
-              </div>
-
-              {/* Marks Table */}
-              <div className="overflow-x-auto mb-6">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 font-bold text-muted-foreground">
-                      <th className="py-2.5 px-3">Subject Name</th>
-                      <th className="py-2.5 px-3">Exam Name</th>
-                      <th className="py-2.5 px-3 text-center">Marks</th>
-                      <th className="py-2.5 px-3 text-center">Total</th>
-                      <th className="py-2.5 px-3 text-center">Grade</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {results.map(r => {
-                      const perc = r.totalMarks ? Math.round((r.marksObtained / r.totalMarks) * 100) : 0;
-                      const g = CalculateGrade(perc);
-                      return (
-                        <tr key={r.id} className="border-b border-border/60">
-                          <td className="py-3 px-3 font-bold text-foreground">{r.subjectName}</td>
-                          <td className="py-3 px-3 text-muted-foreground">{r.examName}</td>
-                          <td className="py-3 px-3 text-center font-bold">{r.isAbsent ? 'ABS' : r.marksObtained}</td>
-                          <td className="py-3 px-3 text-center text-muted-foreground">{r.totalMarks}</td>
-                          <td className="py-3 px-3 text-center">
-                            <span className={`px-2 py-0.5 rounded text-[11px] font-black border ${g.color}`}>
-                              {r.isAbsent ? 'F' : r.grade || g.grade}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Summary Footer */}
-              <div className="flex justify-between items-center rounded-2xl border border-primary/20 bg-primary/5 p-4 mb-6">
-                <div>
-                  <p className="text-xs text-muted-foreground">Aggregate Percentage</p>
-                  <p className="text-xl font-black text-primary">{resultStats.percentage}%</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Grade Point Average (GPA)</p>
-                  <p className="text-xl font-black text-emerald-500">{resultStats.gpa} / 4.0</p>
-                </div>
-              </div>
-
-              <div className="flex gap-2 justify-end print:hidden">
-                <button
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-2.5 text-xs font-bold shadow hover:opacity-90 transition"
-                >
-                  <Printer size={14} /> Print Report Sheet
-                </button>
-                <button
-                  onClick={() => setShowReportCardModal(false)}
-                  className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold hover:bg-muted"
-                >
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* ONLINE FEE PAYMENT MODAL */}
       <AnimatePresence>
         {showPayModal && (
@@ -1192,7 +956,7 @@ export default function StudentPortalPremium() {
               </button>
 
               <h2 className="text-xl font-black text-foreground mb-1">Fee Payment Portal</h2>
-              <p className="text-xs text-muted-foreground mb-4">Pay student dues online or generate printable bank challenger</p>
+              <p className="text-xs text-muted-foreground mb-4">Pay student dues online</p>
 
               <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 mb-5">
                 <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Total Outstanding Dues</p>
@@ -1202,7 +966,7 @@ export default function StudentPortalPremium() {
               <div className="space-y-3 mb-6">
                 <p className="text-xs font-bold text-foreground">Select Payment Method</p>
                 <div className="grid grid-cols-2 gap-2">
-                  {['JazzCash / EasyPaisa', 'Bank Transfer (IBFT)', 'Credit / Debit Card', 'Print Bank Slip'].map((method, idx) => (
+                  {['JazzCash / EasyPaisa', 'Bank Transfer (IBFT)', 'Credit / Debit Card', 'Bank Counter Deposit'].map((method, idx) => (
                     <button
                       key={method}
                       onClick={() => {
@@ -1220,12 +984,10 @@ export default function StudentPortalPremium() {
 
               <div className="flex gap-2">
                 <button
-                  onClick={() => {
-                    window.print();
-                  }}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-xs font-bold hover:bg-muted"
+                  onClick={() => setShowPayModal(false)}
+                  className="rounded-xl border border-border px-4 py-2.5 text-xs font-bold hover:bg-muted"
                 >
-                  <Printer size={14} /> Print Fee Voucher
+                  Close
                 </button>
                 <button
                   onClick={() => {
@@ -1246,65 +1008,6 @@ export default function StudentPortalPremium() {
 }
 
 /* Helper Components */
-
-function DigitalIdSidebar({ student, schoolName, onOpenModal }: { student: Student; schoolName: string; onOpenModal: () => void }) {
-  const initials = student.name
-    .split(/\s+/)
-    .map(part => part.charAt(0))
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-  return (
-    <aside className="self-start xl:sticky xl:top-20 rounded-[32px] border border-border bg-card p-5 shadow-xl">
-      <div className="rounded-[24px] border border-border bg-muted/20 p-5">
-        <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.2em] text-primary">Official Digital Student ID</p>
-            <p className="mt-0.5 text-base font-black text-foreground">{schoolName}</p>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary text-base font-black">
-            E
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center gap-4">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/25 bg-primary/10 text-xl font-black text-primary">
-            {student.avatarUrl ? <img src={student.avatarUrl} alt={student.name} className="h-full w-full object-cover" /> : initials}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-lg font-black text-foreground">{student.name}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground font-semibold">
-              {student.section?.class?.name || 'Class'} / {student.section?.name || 'Section'}
-            </p>
-            <p className="mt-1 text-xs font-bold text-primary">Roll No: {student.rollNo || '—'}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-border bg-background p-2.5">
-            <p className="text-[9px] uppercase tracking-wider text-muted-foreground font-bold">Admission No</p>
-            <p className="mt-0.5 truncate text-xs font-mono font-bold text-foreground">{student.admissionNo}</p>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-2.5">
-            <p className="text-[9px] uppercase tracking-wider text-muted-foreground font-bold">Session</p>
-            <p className="mt-0.5 truncate text-xs font-bold text-foreground">{student.session || '2025-2026'}</p>
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <Barcode value={student.admissionNo} />
-        </div>
-
-        <button
-          onClick={onOpenModal}
-          className="mt-4 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-primary/30 bg-primary/10 py-2.5 text-xs font-bold text-primary hover:bg-primary/20 transition"
-        >
-          <Printer size={14} /> Full ID Badge & Print
-        </button>
-      </div>
-    </aside>
-  );
-}
 
 function MetricCard({
   icon,
