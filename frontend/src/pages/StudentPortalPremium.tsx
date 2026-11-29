@@ -33,6 +33,7 @@ type Student = {
   id: string;
   admissionNo: string;
   name: string;
+  subjects?: any[];
   email?: string;
   phone?: string;
   rollNo?: string;
