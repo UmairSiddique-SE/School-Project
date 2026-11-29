@@ -147,23 +147,65 @@ export default function Finance() {
     setLoading(true);
     setError('');
     try {
-      const requests: Promise<any>[] = [
+      // Keep finance data independent from the student/class roster request.
+      // A roster failure must not blank the whole Fee Management screen.
+      const [paymentRes, structureRes] = await Promise.all([
         apiClient.get('/finance/payments'),
         apiClient.get('/finance/structures'),
-      ];
-      if (isAdmin) {
-        requests.push(apiClient.get('/people/students'));
-        requests.push(apiClient.get('/academic/classes').catch(() => ({ data: [] })));
-      }
-      const [paymentRes, structureRes, studentRes, classRes] = await Promise.all(requests);
+      ]);
+
       setPayments(Array.isArray(paymentRes.data) ? paymentRes.data : []);
       setStructures(Array.isArray(structureRes.data) ? structureRes.data : []);
-      setStudents(isAdmin && Array.isArray(studentRes?.data) ? studentRes.data : []);
-      setClasses(isAdmin && Array.isArray(classRes?.data) ? classRes.data : []);
+
+      if (isAdmin) {
+        const [studentResult, classResult] = await Promise.allSettled([
+          apiClient.get('/people/students'),
+          apiClient.get('/academic/classes'),
+        ]);
+
+        if (studentResult.status === 'fulfilled') {
+          const raw = studentResult.value?.data;
+          // Accept both the normal array response and a wrapped
+          // { students: [...] } response so the fee selector cannot
+          // silently become empty because of response-shape changes.
+          const roster = Array.isArray(raw)
+            ? raw
+            : Array.isArray(raw?.students)
+              ? raw.students
+              : [];
+          setStudents(roster);
+          if (!roster.length) {
+            setError('No active students were returned for this school. Please check the Students section and refresh.');
+          }
+        } else {
+          setStudents([]);
+          setError(
+            studentResult.reason?.response?.data?.message ||
+            'Unable to load the student roster for Fee Management. Please try again.'
+          );
+        }
+
+        if (classResult.status === 'fulfilled') {
+          const raw = classResult.value?.data;
+          setClasses(
+            Array.isArray(raw)
+              ? raw
+              : Array.isArray(raw?.classes)
+                ? raw.classes
+                : []
+          );
+        } else {
+          setClasses([]);
+        }
+      } else {
+        setStudents([]);
+        setClasses([]);
+      }
     } catch (err: any) {
       setPayments([]);
       setStructures([]);
       setStudents([]);
+      setClasses([]);
       setError(err?.response?.data?.message || 'Unable to load finance data. Please try again.');
     } finally {
       setLoading(false);
