@@ -92,6 +92,7 @@ export default function ExamsLive() {
 
   // Modals
   const [showCreate, setShowCreate] = useState(false);
+  const [showUploadResult, setShowUploadResult] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [analyticsData, setAnalyticsData] = useState<any>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
@@ -680,7 +681,16 @@ export default function ExamsLive() {
                 onClick={() => setShowCreate(true)}
                 className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/20 hover:brightness-110 transition"
               >
-                <Plus size={16} /> + Schedule New Exam
+                <Plus size={16} /> Create Exam
+              </button>
+            )}
+
+            {canRecordMarks && (
+              <button
+                onClick={() => setShowUploadResult(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/20 hover:brightness-110 transition"
+              >
+                <Upload size={16} /> Upload Result
               </button>
             )}
 
@@ -715,7 +725,7 @@ export default function ExamsLive() {
 
           {filteredExams.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-slate-500 dark:text-muted-foreground">
-              No exams found. Click "+ Schedule New Exam" to create one.
+              No exams found. Click "Create Exam" to add the first examination.
             </div>
           ) : (
             <div className="space-y-2.5 max-h-[70vh] overflow-y-auto pr-1">
@@ -788,13 +798,55 @@ export default function ExamsLive() {
           )}
         </div>
 
-        {/* Right Col: Marks Entry & Results Sheet */}
+        {/* Right Col: Create Exam / Upload Result workspace */}
         <div className="lg:col-span-8 space-y-4">
-          {selectedExam ? (
+          {!showUploadResult ? (
+            <div className="rounded-3xl border border-border/80 bg-card p-8 shadow-sm">
+              <div className="mx-auto max-w-2xl text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-600">
+                  <FileText size={30} />
+                </div>
+                <h2 className="text-xl font-black text-foreground">Exam Management</h2>
+                <p className="mt-2 text-sm text-slate-500 dark:text-muted-foreground">
+                  Create and schedule examinations separately from result entry. Select an exam from the left, then use <span className="font-bold text-emerald-600">Upload Result</span> when you are ready to enter student marks.
+                </p>
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+                  {canManage && (
+                    <button onClick={() => setShowCreate(true)} className="rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-5 text-left hover:border-indigo-500/50 hover:bg-indigo-500/10 transition">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center"><Plus size={18} /></div>
+                        <div>
+                          <p className="font-black text-sm text-foreground">Create Exam</p>
+                          <p className="text-[11px] text-slate-500 dark:text-muted-foreground">Set title, dates, class, marks and exam type.</p>
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                  {canRecordMarks && (
+                    <button onClick={() => setShowUploadResult(true)} className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-left hover:border-emerald-500/50 hover:bg-emerald-500/10 transition">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center"><Upload size={18} /></div>
+                        <div>
+                          <p className="font-black text-sm text-foreground">Upload Result</p>
+                          <p className="text-[11px] text-slate-500 dark:text-muted-foreground">Select exam, subject and enter student marks.</p>
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : selectedExam ? (
             <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/60 pb-4">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      onClick={() => setShowUploadResult(false)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/30 px-2.5 py-1.5 text-[10px] font-bold text-muted-foreground hover:bg-muted transition"
+                    >
+                      ← Back
+                    </button>
                     <h2 className="text-xl font-black text-slate-900 dark:text-foreground">{selectedExam.name}</h2>
                     <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
                       selectedExam.isPublished ? 'bg-emerald-500 text-white' : 'bg-amber-500 text-white'
@@ -1013,7 +1065,7 @@ export default function ExamsLive() {
             </div>
           ) : (
             <div className="rounded-3xl border border-dashed border-border p-16 text-center text-slate-500 dark:text-muted-foreground">
-              Select an examination from the left list to record marks and view results.
+              Select an examination from the left list, then click Upload Result.
             </div>
           )}
         </div>
@@ -1031,7 +1083,7 @@ export default function ExamsLive() {
                 <div className="h-9 w-9 rounded-xl bg-cyan-500/10 text-cyan-600 flex items-center justify-center font-bold">
                   <Award size={18} />
                 </div>
-                <h2 className="font-black text-base text-slate-900 dark:text-foreground">Schedule Examination</h2>
+                <h2 className="font-black text-base text-slate-900 dark:text-foreground" >Create Examination</h2>
               </div>
               <button onClick={() => setShowCreate(false)} className="rounded-xl p-1.5 text-slate-500 dark:text-muted-foreground hover:bg-muted">
                 <X size={18} />
