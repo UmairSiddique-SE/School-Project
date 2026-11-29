@@ -30,6 +30,11 @@ export class ClassController {
     return this.classService.createClass(user.schoolId, dto);
   }
 
+  @Patch(':id')
+  @Roles('SCHOOL_ADMIN')
+  updateClass(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.classService.updateClass(id, user.schoolId, dto);
+  }
   @Delete(':id')
   @Roles('SCHOOL_ADMIN')
   deleteClass(@CurrentUser() user: any, @Param('id') id: string) {
