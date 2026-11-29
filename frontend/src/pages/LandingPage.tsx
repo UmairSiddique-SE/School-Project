@@ -63,7 +63,7 @@ const faqs = [
   { question: "How does a school get started?", answer: "A school submits its registration application and selects a plan. The SchoolOS Super Admin reviews the application before the school workspace is activated." },
   { question: "Can different people have different access?", answer: "Yes. SchoolOS is designed around role-based workflows so administrators, teachers, students and parents can access the areas intended for them, where enabled." },
   { question: "Are the dashboard figures on this page real?", answer: "No. Dashboard visuals are illustrative product previews. They do not represent live customer counts, school records or database totals." },
-  { question: "Can we see the plans before registering?", answer: "Yes. SchoolOS offers one straightforward Professional subscription. Review the included features and continue to the school registration flow." },
+  { question: "Can we see the plans before registering?", answer: "Yes. SchoolOS offers one straightforward subscription with unlimited student capacity. Review the included features and submit your school for approval." },
 ];
 
 const colorStyles: Record<string, { light: string; dark: string }> = {
@@ -116,7 +116,7 @@ export default function LandingPage() {
       name: "Professional",
       price: 3000,
       period: "per month",
-      maxStudents: 500,
+      maxStudents: 999999,
       maxTeachers: 0,
       storageMb: 10240,
       supportTier: "Email + Chat",
@@ -217,9 +217,9 @@ export default function LandingPage() {
         <section className="relative px-4 pb-24 pt-14 sm:px-7 sm:pt-20 lg:px-10 lg:pb-32 lg:pt-24">
           <div className="mx-auto grid max-w-[1440px] items-center gap-14 xl:grid-cols-[.83fr_1.17fr]">
             <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7 }} className="relative z-10 text-center xl:text-left">
-              <div className={`mx-auto mb-7 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-extrabold uppercase tracking-[.16em] backdrop-blur xl:mx-0 ${dark ? "border-blue-300/20 bg-blue-400/10 text-blue-200" : "border-blue-200 bg-white text-blue-700 shadow-sm"}`}><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-400" /></span> A simple system for running your school</div>
-              <h1 className={`text-[43px] font-black leading-[1.02] tracking-[-.065em] sm:text-6xl lg:text-[72px] 2xl:text-[82px] ${c.heading}`}>Run your school<br/><span className="bg-gradient-to-r from-cyan-300 via-teal-300 to-emerald-300 bg-clip-text text-transparent">from one simple place.</span></h1>
-              <p className={`mx-auto mt-7 max-w-[590px] text-base leading-8 sm:text-lg xl:mx-0 ${c.body}`}>Manage students, teachers, attendance, fees, exams and daily school work in one place. SchoolOS helps your team stay organised, save time and work with less paperwork.</p>
+              <div className={`mx-auto mb-7 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[10px] font-extrabold uppercase tracking-[.16em] backdrop-blur xl:mx-0 ${dark ? "border-blue-300/20 bg-blue-400/10 text-blue-200" : "border-blue-200 bg-white text-blue-700 shadow-sm"}`}><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-60" /><span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-400" /></span> A smarter way to run your school</div>
+              <h1 className={`text-[43px] font-black leading-[1.02] tracking-[-.065em] sm:text-6xl lg:text-[72px] 2xl:text-[82px] ${c.heading}`}>Less paperwork.<br/><span className="bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 bg-clip-text text-transparent">More focus on every student.</span></h1>
+              <p className={`mx-auto mt-7 max-w-[590px] text-base leading-8 sm:text-lg xl:mx-0 ${c.body}`}>Bring admissions, student records, teachers, attendance, fees and examinations into one connected workspace. SchoolOS helps your team spend less time managing registers and more time supporting students.</p>
               <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row xl:justify-start">
                 <Link to="/register-school/plans" className={primary}>Register your school <ArrowRight size={17} /></Link>
                 <a href="#tour" className={secondary}><Play size={15} /> See the product</a>
@@ -313,7 +313,7 @@ export default function LandingPage() {
                   <School size={13} /> Active Institutions
                 </span>
                 <h2 className={`mt-4 text-3xl font-black tracking-[-.05em] sm:text-4xl ${c.heading}`}>
-                  Trusted by Forward-Thinking <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">Campuses</span>
+                  Designed for Forward-Thinking <span className="bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">Schools</span>
                 </h2>
                 <p className={`mt-3 text-sm max-w-xl ${c.muted}`}>
                   Explore live school portals and public web addresses hosted on the SchoolOS multi-tenant cloud.
@@ -407,9 +407,9 @@ export default function LandingPage() {
                     <div>
                       <p className={`text-sm font-extrabold uppercase tracking-[.14em] ${c.muted}`}>One complete subscription</p>
                       <h3 className={`mt-3 text-4xl font-black tracking-tight sm:text-5xl ${c.heading}`}>PKR 3,000<span className={`text-sm font-bold ${c.muted}`}> / month</span></h3>
-                      <p className={`mt-4 text-sm leading-7 ${c.muted}`}>Everything currently included in SchoolOS for a school with up to 500 students. No Free/Premium tier confusion.</p>
+                      <p className={`mt-4 text-sm leading-7 ${c.muted}`}>One straightforward subscription for your school, with unlimited student and staff capacity. No confusing plan tiers.</p>
                       <div className="mt-5 space-y-2.5">
-                        {["500 students", "Unlimited staff", "2 campuses", "Full reports", "Email + Chat support"].map((item) => (
+                        {["Unlimited students", "Unlimited staff", "School-wide workflows", "Reports & insights", "Email + Chat support"].map((item) => (
                           <div key={item} className={`flex items-center gap-2 text-xs font-bold ${c.body}`}><Check size={14} className="text-emerald-500" />{item}</div>
                         ))}
                       </div>
