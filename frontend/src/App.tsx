@@ -57,7 +57,6 @@ const ADMIN_TEACHER = ["SCHOOL_ADMIN", "TEACHER"];
 const ADMIN_ONLY = ["SCHOOL_ADMIN"];
 const STUDENT_ONLY = ["STUDENT"];
 const PARENT_ONLY = ["PARENT"];
-const ACADEMIC_READ = ["SCHOOL_ADMIN", "TEACHER"];
 
 export default function App() {
   return (
