@@ -107,7 +107,10 @@ export class PeopleController {
             const parsed = JSON.parse(rawDesc);
             subjectType = parsed.type || (parsed.isOptional ? 'OPTIONAL' : 'COMPULSORY');
             isOptional = subjectType === 'OPTIONAL' || Boolean(parsed.isOptional);
-          } catch {}
+          } catch {
+            subjectType = 'COMPULSORY';
+            isOptional = false;
+          }
         } else if (rawDesc.toUpperCase().includes('OPTIONAL')) {
           isOptional = true;
           subjectType = 'OPTIONAL';

@@ -74,13 +74,11 @@ export class PeopleService {
 
     let email = '';
     let loginId = '';
-    let isCustomEmail = false;
     let customShortId = '';
 
     if (rawEmail) {
       if (rawEmail.includes('@')) {
         email = rawEmail;
-        isCustomEmail = !rawEmail.endsWith('@school.edu.pk');
       } else {
         customShortId = rawEmail.replace(/[^a-z0-9_-]/g, '');
         email = `${customShortId}@school.edu.pk`;
@@ -451,7 +449,6 @@ export class PeopleService {
     const regDigits = admissionNo.replace(/\D/g, '');
     const lastNumSeq = parseInt(admissionNo.split('-').pop() || '', 10);
     const shortSeq = isNaN(lastNumSeq) ? regDigits.slice(-3) : String(lastNumSeq);
-    const friendlyLoginId = `${firstName}${shortSeq}`; // e.g. "umair1", "ali20", "ammar100"
 
     const suppliedPassword = data.password ? String(data.password).trim() : '';
     if (suppliedPassword && suppliedPassword.length < 8) {

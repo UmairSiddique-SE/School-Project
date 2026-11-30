@@ -26,7 +26,15 @@ export async function bootstrapApp() {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  const corsOrigins = configuredOrigins.length ? configuredOrigins : '*';
+  if (process.env.NODE_ENV === 'production' && configuredOrigins.length === 0) {
+    throw new Error(
+      'CORS_ORIGINS must contain explicit frontend origins in production.',
+    );
+  }
+
+  const corsOrigins = configuredOrigins.length
+    ? configuredOrigins
+    : ['http://localhost:5173', 'http://127.0.0.1:5173'];
 
   app.enableCors({
     origin: corsOrigins,

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
 import {
@@ -33,6 +33,7 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [queuedCount, setQueuedCount] = useState<number>(0);
   const [pendingQueue, setPendingQueue] = useState<QueuedOperation[]>([]);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const isSyncingRef = useRef(false);
 
   // Refresh current queue state from IndexedDB
   const refreshQueue = useCallback(async () => {
@@ -43,46 +44,53 @@ export const SyncProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Process and sync all queued operations to the cloud
   const syncNow = useCallback(async () => {
-    if (!navigator.onLine || isSyncing) return;
-    const ops = (await getQueuedOperations()).filter((op) => !op.permanentlyFailed);
-    if (ops.length === 0) return;
+    if (!navigator.onLine || isSyncingRef.current) return;
 
+    isSyncingRef.current = true;
     setIsSyncing(true);
-    let successCount = 0;
-    let failCount = 0;
+    try {
+      const ops = (await getQueuedOperations()).filter((op) => !op.permanentlyFailed);
+      if (ops.length === 0) return;
 
-    for (const op of ops) {
-      try {
-        await apiClient({
-          method: op.method,
-          url: op.url,
-          data: op.payload,
-          headers: { "X-Idempotency-Key": op.idempotencyKey },
-        });
-        await markOperationAttempt(op.id, false);
-        await removeQueuedOperation(op.id);
-        successCount++;
-      } catch (err: any) {
-        console.error(`[OfflineSync] Failed to sync ${op.label}:`, err);
-        await markOperationAttempt(op.id, true);
-        failCount++;
+      let successCount = 0;
+      let failCount = 0;
+
+      for (const op of ops) {
+        try {
+          await apiClient({
+            method: op.method,
+            url: op.url,
+            data: op.payload,
+            headers: { "X-Idempotency-Key": op.idempotencyKey },
+          });
+          await markOperationAttempt(op.id, false);
+          await removeQueuedOperation(op.id);
+          successCount++;
+        } catch (err: any) {
+          console.error(`[OfflineSync] Failed to sync ${op.label}:`, err);
+          await markOperationAttempt(op.id, true);
+          failCount++;
+        }
       }
-    }
 
-    await refreshQueue();
-    setIsSyncing(false);
+      await refreshQueue();
 
-    if (successCount > 0) {
-      toast.success(
-        `✓ ${successCount} offline operation${successCount > 1 ? 's' : ''} synced to cloud!`
-      );
+      if (successCount > 0) {
+        toast.success(
+          `✓ ${successCount} offline operation${successCount > 1 ? 's' : ''} synced to cloud!`
+        );
+      }
+      if (failCount > 0) {
+        toast.error(
+          `${failCount} operation${failCount > 1 ? 's' : ''} could not sync yet. Will retry automatically.`
+        );
+      }
+    } finally {
+      isSyncingRef.current = false;
+      setIsSyncing(false);
+      await refreshQueue();
     }
-    if (failCount > 0) {
-      toast.error(
-        `${failCount} operation${failCount > 1 ? 's' : ''} could not sync yet. Will retry automatically.`
-      );
-    }
-  }, [isSyncing, refreshQueue]);
+  }, [refreshQueue]);
 
   // Listen to network status changes
   useEffect(() => {
