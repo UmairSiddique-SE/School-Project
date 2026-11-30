@@ -144,9 +144,9 @@ export class OnboardingPaymentDto {
 }
 
 export class RefreshTokenDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  refreshToken: string;
+  refreshToken?: string;
 }
 
 export class UpdateProfileDto {

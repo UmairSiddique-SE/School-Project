@@ -1,4 +1,5 @@
-import { Controller, Post, Body, Get, Patch, UseGuards, HttpCode, HttpStatus, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Body, Get, Patch, UseGuards, HttpCode, HttpStatus, ForbiddenException, BadRequestException, Req, Res } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterSchoolDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, RefreshTokenDto, OnboardingPaymentDto, UpdateProfileDto, ChangePasswordDto } from './dto/auth.dto';
@@ -11,6 +12,36 @@ import { Throttle } from '@nestjs/throttler';
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
+  private readonly refreshCookieName = 'schoolos_refresh';
+
+  private setRefreshCookie(response: Response, refreshToken: string) {
+    response.cookie(this.refreshCookieName, refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/api/auth',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+  }
+
+  private clearRefreshCookie(response: Response) {
+    response.clearCookie(this.refreshCookieName, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/api/auth',
+    });
+  }
+
+  private readRefreshCookie(request: Request) {
+    const cookies = String(request.headers.cookie || '');
+    const match = cookies
+      .split(';')
+      .map((item) => item.trim())
+      .find((item) => item.startsWith(`${this.refreshCookieName}=`));
+    return match ? decodeURIComponent(match.slice(match.indexOf('=') + 1)) : undefined;
+  }
+
   constructor(
     private readonly authService: AuthService,
     private readonly pendingSchoolRegistrationService: PendingSchoolRegistrationService,
@@ -21,13 +52,40 @@ export class AuthController {
   registerSchool(@Body() dto: RegisterSchoolDto) { return this.schoolRegistrationService.register(dto); }
 
   @Post('login') @Throttle({ default: { limit: 10, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
-  login(@Body() dto: LoginDto) { return this.authService.login(dto); }
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.authService.login(dto);
+    if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
+    const { refreshToken: _refreshToken, ...safeResult } = result;
+    void _refreshToken;
+    return safeResult;
+  }
 
   @Post('refresh') @HttpCode(HttpStatus.OK)
-  refresh(@Body() dto: RefreshTokenDto) { return this.authService.refreshToken(dto.refreshToken); }
+  async refresh(
+    @Body() dto: RefreshTokenDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const refreshToken = this.readRefreshCookie(request) || dto.refreshToken;
+    if (!refreshToken) throw new ForbiddenException('Refresh session is missing');
+    const result = await this.authService.refreshToken(refreshToken);
+    if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
+    const { refreshToken: _refreshToken, ...safeResult } = result;
+    void _refreshToken;
+    return safeResult;
+  }
 
   @Post('logout') @HttpCode(HttpStatus.OK)
-  logout(@Body() dto: RefreshTokenDto) { return this.authService.logout(dto.refreshToken); }
+  async logout(
+    @Body() dto: RefreshTokenDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const refreshToken = this.readRefreshCookie(request) || dto.refreshToken;
+    if (refreshToken) await this.authService.logout(refreshToken);
+    this.clearRefreshCookie(response);
+    return { message: 'Logged out successfully' };
+  }
 
   @Post('forgot-password') @Throttle({ default: { limit: 5, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
   forgotPassword(@Body() dto: ForgotPasswordDto) { return this.authService.forgotPassword(dto); }
@@ -36,15 +94,21 @@ export class AuthController {
   resetPassword(@Body() dto: ResetPasswordDto) { return this.authService.resetPassword(dto); }
 
   @Post('verify-email') @Throttle({ default: { limit: 8, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
-  async verifyEmail(@Body() dto: VerifyEmailDto) {
+  async verifyEmail(
+    @Body() dto: VerifyEmailDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
     const result = await this.pendingSchoolRegistrationService.verify(dto.userId, dto.otp);
     if (!result) {
       throw new BadRequestException('Registration session not found. Please register again.');
     }
-    if (result.user?.role === 'SCHOOL_ADMIN' && result.user.activationStatus !== 'ACTIVE') {
-      return { ...result, message: 'Email verified successfully. Continue onboarding; school portal access remains locked until Super Admin approval.', verificationRequired: false, approvalRequired: true };
+    if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
+    const { refreshToken: _refreshToken, ...safeResult } = result;
+    void _refreshToken;
+    if (safeResult.user?.role === 'SCHOOL_ADMIN' && safeResult.user.activationStatus !== 'ACTIVE') {
+      return { ...safeResult, message: 'Email verified successfully. Continue onboarding; school portal access remains locked until Super Admin approval.', verificationRequired: false, approvalRequired: true };
     }
-    return result;
+    return safeResult;
   }
 
   @Post('resend-otp') @Throttle({ default: { limit: 3, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)

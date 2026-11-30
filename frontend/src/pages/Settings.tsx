@@ -13,7 +13,7 @@ import apiClient from '@/api/apiClient';
 import { uploadImage } from '@/api/media';
 
 export default function Settings() {
-  const { user, login } = useAuth();
+  const { user, login, token } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
@@ -97,12 +97,8 @@ export default function Settings() {
     try {
       const { data } = await apiClient.patch('/auth/profile', { name, phone });
       const updated = { ...user, ...data };
-      if (user && localStorage.getItem('auth_token')) {
-        login(
-          localStorage.getItem('auth_token')!,
-          updated as any,
-          localStorage.getItem('auth_refresh_token') || undefined
-        );
+      if (user && token) {
+        login(token, updated as any);
       }
       toast.success('Profile updated successfully');
     } catch (error: any) {

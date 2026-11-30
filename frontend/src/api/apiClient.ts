@@ -3,10 +3,18 @@ import { queueOfflineOperation, type QueuedOperation } from "@/services/offlineQ
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api",
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
-const getStoredToken = () => typeof window === "undefined" ? null : window.localStorage.getItem("auth_token");
-const getStoredRefreshToken = () => typeof window === "undefined" ? null : window.localStorage.getItem("auth_refresh_token");
+let accessToken: string | null = null;
+
+export const setAccessToken = (token: string | null) => {
+  accessToken = token;
+};
+
+export const clearAccessToken = () => {
+  accessToken = null;
+};
 
 const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
@@ -33,10 +41,9 @@ const normalizePublicPlans = (data: unknown) => {
 };
 
 apiClient.interceptors.request.use((config) => {
-  const token = getStoredToken();
-  if (token) {
+  if (accessToken) {
     config.headers = config.headers ?? {};
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
 
   if (typeof window !== "undefined" && String(config.url || "").replace(/^\//, "").startsWith("auth/register-school")) {
@@ -63,17 +70,13 @@ const queueCategoryFor = (url: string): QueuedOperation["category"] => {
 let refreshPromise: Promise<string | null> | null = null;
 
 const refreshAccessToken = async (): Promise<string | null> => {
-  const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) return null;
   if (!refreshPromise) {
     refreshPromise = axios
-      .post(`${apiClient.defaults.baseURL}/auth/refresh`, { refreshToken })
+      .post(`${apiClient.defaults.baseURL}/auth/refresh`, {}, { withCredentials: true })
       .then((response) => {
         const nextAccessToken = response.data?.accessToken as string | undefined;
-        const nextRefreshToken = response.data?.refreshToken as string | undefined;
         if (!nextAccessToken) return null;
-        localStorage.setItem("auth_token", nextAccessToken);
-        if (nextRefreshToken) localStorage.setItem("auth_refresh_token", nextRefreshToken);
+        setAccessToken(nextAccessToken);
         return nextAccessToken;
       })
       .catch(() => null)
@@ -130,8 +133,7 @@ apiClient.interceptors.response.use(
         original.headers.Authorization = `Bearer ${nextToken}`;
         return apiClient(original);
       }
-      localStorage.removeItem("auth_token");
-      localStorage.removeItem("auth_refresh_token");
+      clearAccessToken();
       localStorage.removeItem("auth_user");
       window.dispatchEvent(new Event("edusphere:session-expired"));
     }
