@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 import { CheckCircle2, Clock3, CreditCard, FileImage, Loader2, LogOut, RefreshCw, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ const fileToDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 });
 
 export default function Onboarding() {
-  const { user, login, logout, token, refreshToken } = useAuth();
+  const { user, login, logout, token } = useAuth();
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -32,22 +32,25 @@ export default function Onboarding() {
   const [proof, setProof] = useState("");
   const [proofName, setProofName] = useState("");
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const response = await apiClient.get<OnboardingData>("/auth/onboarding/status");
       setData(response.data);
       if (response.data.onboardingStatus === "ACTIVE" && user && token) {
-        login(token, { ...user, activationStatus: "ACTIVE", plan: response.data.plan?.planKey || user.plan }, refreshToken || undefined);
+        const plan = response.data.plan?.planKey || user.plan;
+        if (user.activationStatus !== "ACTIVE" || user.plan !== plan) {
+          login(token, { ...user, activationStatus: "ACTIVE", plan });
+        }
       }
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Unable to load onboarding status.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [login, token, user]);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const handleProof = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Database, Search, RefreshCw, Trash2, AlertTriangle, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
@@ -18,9 +18,9 @@ export default function DatabaseManagement(){
   const limit=25;
   const loadEntities=async()=>{const r=await apiClient.get('/admin/database/entities');setEntities(r.data||[]);};
   const loadSchools=async()=>{const r=await apiClient.get('/admin/schools');setSchools(r.data||[]);};
-  const load=async()=>{setLoading(true);try{const r=await apiClient.get('/admin/database/'+entity,{params:{schoolId:schoolId||undefined,search:search||undefined,page,limit}});setRows(r.data?.data||[]);setTotal(Number(r.data?.total||0));}catch{toast.error('Failed to load database records')}finally{setLoading(false)}};
+  const load=useCallback(async()=>{setLoading(true);try{const r=await apiClient.get('/admin/database/'+entity,{params:{schoolId:schoolId||undefined,search:search||undefined,page,limit}});setRows(r.data?.data||[]);setTotal(Number(r.data?.total||0));}catch{toast.error('Failed to load database records')}finally{setLoading(false)}},[entity,schoolId,search,page,limit]);
   useEffect(()=>{Promise.all([loadEntities(),loadSchools()]).catch(()=>toast.error('Failed to load database metadata'))},[]);
-  useEffect(()=>{load()},[entity,schoolId,page,search]);
+  useEffect(()=>{void load()},[load]);
   const columns=useMemo(()=>{const set=new Set<string>();rows.slice(0,10).forEach(r=>Object.keys(r).forEach(k=>set.add(k)));return Array.from(set).filter(k=>!['passwordHash','token','otp','before','after'].includes(k)).slice(0,9)},[rows]);
   const remove=async(id:string)=>{if(!window.confirm('Delete this record? Soft delete is used where supported. Permanent delete is irreversible.'))return;setDeleting(id);try{await apiClient.delete('/admin/database/'+entity+'/'+id,{params:{permanent:true}});toast.success('Record deleted');load()}catch{toast.error('Delete failed — related records may need to be removed first')}finally{setDeleting(null)}};
   const totalPages=Math.max(1,Math.ceil(total/limit));

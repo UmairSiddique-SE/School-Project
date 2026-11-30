@@ -16,6 +16,8 @@ export const clearAccessToken = () => {
   accessToken = null;
 };
 
+export const getAccessToken = () => accessToken;
+
 const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
   const fallbackPrices: Record<string, number> = {

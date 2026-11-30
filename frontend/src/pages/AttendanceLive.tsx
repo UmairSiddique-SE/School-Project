@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Loader2, RefreshCw, Save, Users, Calendar, CheckSquare, Clock3, AlertCircle } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
@@ -9,9 +9,9 @@ const statuses=['PRESENT','ABSENT','LATE','LEAVE'] as const;
 
 export default function AttendanceLive(){
  const [sections,setSections]=useState<Section[]>([]),[sectionId,setSectionId]=useState(''),[date,setDate]=useState(new Date().toISOString().slice(0,10)),[rows,setRows]=useState<Row[]>([]),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);
- const loadSections=async()=>{try{const {data}=await apiClient.get('/classes/sections');const list=Array.isArray(data)?data:[];setSections(list);if(!sectionId&&list[0])setSectionId(list[0].id)}catch(e:any){toast.error(e?.response?.data?.message||'Unable to load sections')}finally{setLoading(false)}};
- const load=async()=>{if(!sectionId)return;try{setLoading(true);const {data}=await apiClient.get('/attendance',{params:{sectionId,date}});setRows(Array.isArray(data?.students)?data.students.map((student:Row)=>({...student,status:data.records?.find((record:any)=>record.studentId===student.studentId)?.status||student.status,remarks:data.records?.find((record:any)=>record.studentId===student.studentId)?.remarks||student.remarks||''})):[])}catch(e:any){toast.error(e?.response?.data?.message||'Unable to load attendance');setRows([])}finally{setLoading(false)}};
- useEffect(()=>{loadSections()},[]); useEffect(()=>{if(sectionId)load()},[sectionId,date]);
+ const loadSections=useCallback(async()=>{try{const {data}=await apiClient.get('/classes/sections');const list=Array.isArray(data)?data:[];setSections(list);setSectionId(current=>current||list[0]?.id||'')}catch(e:any){toast.error(e?.response?.data?.message||'Unable to load sections')}finally{setLoading(false)}},[]);
+ const load=useCallback(async()=>{if(!sectionId)return;try{setLoading(true);const {data}=await apiClient.get('/attendance',{params:{sectionId,date}});setRows(Array.isArray(data?.students)?data.students.map((student:Row)=>({...student,status:data.records?.find((record:any)=>record.studentId===student.studentId)?.status||student.status,remarks:data.records?.find((record:any)=>record.studentId===student.studentId)?.remarks||student.remarks||''})):[])}catch(e:any){toast.error(e?.response?.data?.message||'Unable to load attendance');setRows([])}finally{setLoading(false)}},[sectionId,date]);
+ useEffect(()=>{void loadSections()},[loadSections]); useEffect(()=>{if(sectionId)void load()},[load,sectionId]);
  const setAll=(status:Row['status'])=>setRows(r=>r.map(x=>({...x,status})));
  const save=async()=>{if(!sectionId||!rows.length)return;setSaving(true);try{await apiClient.post('/attendance',{sectionId,date,records:rows.map(r=>({studentId:r.studentId,status:r.status,remarks:r.remarks||''}))});toast.success('Attendance saved successfully')}catch(e:any){toast.error(e?.response?.data?.message||'Failed to save attendance')}finally{setSaving(false)}};
  const counts=useMemo(()=>({present:rows.filter(r=>r.status==='PRESENT').length,absent:rows.filter(r=>r.status==='ABSENT').length,late:rows.filter(r=>r.status==='LATE').length,leave:rows.filter(r=>r.status==='LEAVE').length}),[rows]);

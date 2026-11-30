@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -160,7 +160,7 @@ export default function SchoolOfflinePage() {
   const [schoolData, setSchoolData] = useState<SchoolOfflineData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchSchoolStatus = async (isRefresh = false) => {
+  const fetchSchoolStatus = useCallback(async (isRefresh = false) => {
     if (!schoolSlug) return;
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -180,11 +180,11 @@ export default function SchoolOfflinePage() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [navigate, schoolSlug]);
 
   useEffect(() => {
-    fetchSchoolStatus();
-  }, [schoolSlug]);
+    void fetchSchoolStatus();
+  }, [fetchSchoolStatus]);
 
   const notice = schoolData?.offlineNotice;
   const noticeType = (notice?.type || searchParams.get("type") || "MAINTENANCE").toUpperCase();

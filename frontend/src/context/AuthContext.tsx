@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
-import apiClient, { clearAccessToken, setAccessToken } from "@/api/apiClient";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import apiClient, { clearAccessToken, getAccessToken, setAccessToken } from "@/api/apiClient";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -33,11 +33,10 @@ export interface User {
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  refreshToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   previewRole: UserRole | null;
-  login: (token: string, user: User, refreshToken?: string) => void;
+  login: (token: string, user: User) => void;
   logout: () => void;
   setPreviewRole: (role: UserRole | null) => void;
 }
@@ -47,12 +46,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [previewRole, setPreviewRole] = useState<UserRole | null>(null);
 
   useEffect(() => {
     let active = true;
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("auth_refresh_token");
     const storedUser = localStorage.getItem("auth_user");
 
     const clearSession = () => {
@@ -60,7 +60,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearAccessToken();
       if (active) {
         setToken(null);
-        setRefreshToken(null);
         setUser(null);
         setPreviewRole(null);
       }
@@ -86,7 +85,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setUser(mergedUser);
             localStorage.setItem("auth_user", JSON.stringify(mergedUser));
           }
-          if (active) setToken("restored");
+          const restoredToken = getAccessToken();
+          if (active && restoredToken) setToken(restoredToken);
         } catch (error: any) {
           // Do not keep rendering a stale local session when the server has
           // rejected the current account/token. This prevents a locked/expired
@@ -114,31 +114,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const login = (newToken: string, newUser: User, newRefreshToken?: string) => {
-    void newRefreshToken;
+  const login = useCallback((newToken: string, newUser: User) => {
     setAccessToken(newToken);
     setToken(newToken);
-    setRefreshToken(null);
     setUser(newUser);
     setPreviewRole(null);
     localStorage.setItem("auth_user", JSON.stringify(newUser));
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     // Revoke the server-side refresh token before discarding local state.
     void apiClient.post('/auth/logout', {}).catch(() => undefined);
     clearAccessToken();
     setToken(null);
-    setRefreshToken(null);
     setUser(null);
     setPreviewRole(null);
     localStorage.removeItem("auth_user");
-  };
+  }, []);
 
   const isAuthenticated = !!user && !!token;
   return (
     <AuthContext.Provider
-      value={{ user, token, refreshToken, isAuthenticated, isLoading, previewRole, login, logout, setPreviewRole }}
+      value={{ user, token, isAuthenticated, isLoading, previewRole, login, logout, setPreviewRole }}
     >
       {children}
     </AuthContext.Provider>

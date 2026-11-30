@@ -25,12 +25,12 @@ export default function AdminLogin() {
         email: email.trim().toLowerCase(),
         password,
       });
-      const { user, accessToken, refreshToken } = res.data;
+      const { user, accessToken } = res.data;
       if (user.role !== "SUPER_ADMIN") {
         toast.error("Access denied. Super Admin account required.");
         return;
       }
-      login(accessToken, user, refreshToken);
+      login(accessToken, user);
       toast.success(`Welcome, ${user.name}!`);
       navigate("/super-admin", { replace: true });
     } catch (err: any) {

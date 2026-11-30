@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Shield, Edit2, Trash2, User, Settings, LogIn, LogOut,
@@ -97,18 +97,19 @@ export default function AuditLogs() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [limit] = useState(15);
 
-  const fetchLogs = (action = actionFilter, searchTerm = search, page = currentPage) => {
+  const fetchLogs = useCallback(() => {
     setLoading(true);
     const params = new URLSearchParams();
-    if (action && action !== 'ALL') params.set('action', action);
-    if (searchTerm) params.set('search', searchTerm);
-    params.set('page', page.toString());
+    if (actionFilter && actionFilter !== 'ALL') params.set('action', actionFilter);
+    if (submittedSearch) params.set('search', submittedSearch);
+    params.set('page', currentPage.toString());
     params.set('limit', limit.toString());
 
     apiClient.get(`/admin/audit-logs?${params.toString()}`)
@@ -125,19 +126,18 @@ export default function AuditLogs() {
       })
       .catch(() => toast.error('Failed to load audit logs'))
       .finally(() => setLoading(false));
-  };
+  }, [actionFilter, currentPage, limit, submittedSearch]);
 
-  useEffect(() => { fetchLogs(); }, [currentPage]);
+  useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
   const handleFilterChange = (action: string) => {
     setActionFilter(action);
     setCurrentPage(1);
-    fetchLogs(action, search, 1);
   };
 
   const handleSearch = () => {
+    setSubmittedSearch(search);
     setCurrentPage(1);
-    fetchLogs(actionFilter, search, 1);
   };
 
   const handlePageChange = (p: number) => {
@@ -160,7 +160,7 @@ export default function AuditLogs() {
             </span>
           )}
           <button
-            onClick={() => fetchLogs(actionFilter, search)}
+            onClick={fetchLogs}
             className="p-2.5 rounded-xl border border-border text-muted-foreground hover:bg-accent hover:text-foreground hover:border-violet-500/30 transition-all"
             title="Refresh"
           >

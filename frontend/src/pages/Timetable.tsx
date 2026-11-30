@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays, Clock, Edit2, Loader2, Plus, Printer, RefreshCw,
   Sparkles, Trash2, UserCheck, Users, X, BookOpen, AlertCircle, CheckCircle2,
@@ -87,7 +87,7 @@ export default function Timetable() {
     teacherId: '',
   });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const [tRes, classRes, sectionRes, subRes, trRes] = await Promise.all([
         apiClient.get('/academics/timetables'),
@@ -105,18 +105,16 @@ export default function Timetable() {
       const allTeachers = Array.isArray(trRes.data) ? trRes.data : [];
       setTeachers(allTeachers);
 
-      if (!selectedSection && allSections.length > 0) {
-        setSelectedSection(allSections[0].id);
-        setForm(f => ({ ...f, sectionId: allSections[0].id }));
-      }
-      if (!selectedTeacher && allTeachers.length > 0) {
-        setSelectedTeacher(allTeachers[0].id);
+      if (allSections.length > 0) {
+        setSelectedSection((current) => current || allSections[0].id);
+        setForm((current) => ({ ...current, sectionId: current.sectionId || allSections[0].id }));
       }
       if (allTeachers.length > 0) {
-        setForm(f => ({ ...f, teacherId: allTeachers[0].id }));
+        setSelectedTeacher((current) => current || allTeachers[0].id);
+        setForm((current) => ({ ...current, teacherId: current.teacherId || allTeachers[0].id }));
       }
       if (Array.isArray(subRes.data) && subRes.data.length > 0) {
-        setForm(f => ({ ...f, subjectId: subRes.data[0].id }));
+        setForm((current) => ({ ...current, subjectId: current.subjectId || subRes.data[0].id }));
       }
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Unable to load timetable database');
@@ -124,11 +122,11 @@ export default function Timetable() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   // Filtered slots for current view
   const visibleSlots = useMemo(() => {

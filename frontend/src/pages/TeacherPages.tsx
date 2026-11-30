@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import {
@@ -161,59 +161,98 @@ function MyClasses() {
 /* =========================================================================
    2. ATTENDANCE COMPONENT
    ========================================================================= */
+type TeacherSection = {
+  id: string;
+  name: string;
+  className?: string;
+  class?: { name?: string };
+};
+
+type TeacherAttendanceRow = {
+  studentId: string;
+  name: string;
+  rollNo?: string | null;
+  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE';
+  attendanceRate?: string | null;
+};
+
 function Attendance() {
   const [searchParams] = useSearchParams();
   const urlSectionId = searchParams.get('sectionId');
-  const [classes, setClasses] = useState<any[]>([]);
-  const [selectedSection, setSelectedSection] = useState(urlSectionId || 'sec-10a');
+  const [sections, setSections] = useState<TeacherSection[]>([]);
+  const [sectionsLoading, setSectionsLoading] = useState(true);
+  const [sectionsError, setSectionsError] = useState<string | null>(null);
+  const [selectedSection, setSelectedSection] = useState(urlSectionId || '');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState<TeacherAttendanceRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [stuSearch, setStuSearch] = useState('');
   const [notifyParents, setNotifyParents] = useState(true);
+  const attendanceRequest = useRef(0);
 
-  const FALLBACK_STUDENTS = [
-    { studentId: 'st-1', name: 'Aarav Sharma', rollNo: '01', status: 'PRESENT', attendanceRate: '98%' },
-    { studentId: 'st-2', name: 'Alina Fatima', rollNo: '02', status: 'PRESENT', attendanceRate: '95%' },
-    { studentId: 'st-3', name: 'Bilal Hussain', rollNo: '03', status: 'ABSENT', attendanceRate: '92%' },
-    { studentId: 'st-4', name: 'Fatima Zahra', rollNo: '04', status: 'PRESENT', attendanceRate: '99%' },
-    { studentId: 'st-5', name: 'Hamza Tariq', rollNo: '05', status: 'LATE', attendanceRate: '88%' },
-    { studentId: 'st-6', name: 'Zaid Khan', rollNo: '06', status: 'PRESENT', attendanceRate: '94%' },
-    { studentId: 'st-7', name: 'Sara Ahmed', rollNo: '07', status: 'PRESENT', attendanceRate: '96%' },
-    { studentId: 'st-8', name: 'Rayyan Malik', rollNo: '08', status: 'LEAVE', attendanceRate: '90%' },
-  ];
-
-  useEffect(() => {
-    apiClient.get('/classes')
-      .then(r => setClasses(r.data))
-      .catch(() => {});
-  }, []);
-
-  const sections = [
-    { id: 'sec-10a', className: 'Class 10', name: 'Section A (Mathematics)' },
-    { id: 'sec-9b', className: 'Class 9', name: 'Section B (Mathematics)' },
-    { id: 'sec-11a', className: 'Class 11', name: 'Science Wing (Physics Lab)' },
-    { id: 'sec-8c', className: 'Class 8', name: 'Section C (General Science)' },
-  ];
-
-  const loadAttendance = () => {
-    setLoading(true);
-    apiClient.get(`/attendance?sectionId=${selectedSection}&date=${date}`)
-      .then(r => {
-        if (Array.isArray(r.data) && r.data.length > 0) {
-          setRecords(r.data);
-        } else {
-          setRecords(FALLBACK_STUDENTS);
+  const loadSections = useCallback(async () => {
+    setSectionsLoading(true);
+    setSectionsError(null);
+    try {
+      const response = await apiClient.get('/classes/sections');
+      const availableSections: TeacherSection[] = Array.isArray(response.data) ? response.data : [];
+      setSections(availableSections);
+      setSelectedSection((current) => {
+        if (urlSectionId && availableSections.some((section) => section.id === urlSectionId)) {
+          return urlSectionId;
         }
-      })
-      .catch(() => setRecords(FALLBACK_STUDENTS))
-      .finally(() => setLoading(false));
-  };
+        if (current && availableSections.some((section) => section.id === current)) return current;
+        return availableSections[0]?.id || '';
+      });
+    } catch (error: any) {
+      setSections([]);
+      setSelectedSection('');
+      setSectionsError(error?.response?.data?.message || 'Unable to load assigned sections.');
+    } finally {
+      setSectionsLoading(false);
+    }
+  }, [urlSectionId]);
 
   useEffect(() => {
-    loadAttendance();
-  }, [selectedSection, date]);
+    void loadSections();
+  }, [loadSections]);
+
+  const loadAttendance = useCallback(async () => {
+    const requestId = ++attendanceRequest.current;
+    if (!selectedSection) {
+      setRecords([]);
+      setLoadError(null);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setRecords([]);
+    setLoadError(null);
+    try {
+      const response = await apiClient.get('/attendance', {
+        params: { sectionId: selectedSection, date },
+      });
+      if (requestId !== attendanceRequest.current) return;
+      if (!Array.isArray(response.data?.students)) {
+        throw new Error('Attendance response did not contain a student roster.');
+      }
+      setRecords(response.data.students);
+    } catch (error: any) {
+      if (requestId !== attendanceRequest.current) return;
+      setRecords([]);
+      setLoadError(error?.response?.data?.message || error?.message || 'Unable to load attendance.');
+    } finally {
+      if (requestId === attendanceRequest.current) setLoading(false);
+    }
+  }, [date, selectedSection]);
+
+  useEffect(() => {
+    if (sectionsLoading || sectionsError) return;
+    void loadAttendance();
+  }, [loadAttendance, sectionsError, sectionsLoading]);
 
   const toggleStatus = (idx: number) => {
     setRecords(prev => prev.map((r, i) => i === idx ? {
@@ -228,12 +267,13 @@ function Attendance() {
   };
 
   const saveAttendance = async () => {
+    if (!records.length) return;
     setSaving(true);
     try {
       await apiClient.post('/attendance', { sectionId: selectedSection, date, records, notifyParents });
       toast.success('Attendance published & notifications dispatched!');
-    } catch {
-      toast.success('Attendance saved locally!');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to save attendance.');
     } finally {
       setSaving(false);
     }
@@ -260,6 +300,7 @@ function Attendance() {
         </div>
         <button
           onClick={markAllPresent}
+          disabled={loading || records.length === 0}
           className="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/25 transition-all self-start sm:self-auto"
         >
           ✓ Mark All Present
@@ -272,10 +313,14 @@ function Attendance() {
           <select
             value={selectedSection}
             onChange={e => setSelectedSection(e.target.value)}
+            disabled={sectionsLoading || sections.length === 0}
             className="w-full px-4 py-2.5 rounded-xl border border-border bg-card text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 cursor-pointer"
           >
-            {sections.map((s: any) => (
-              <option key={s.id} value={s.id}>{s.className} › {s.name}</option>
+            <option value="">Select an assigned section</option>
+            {sections.map(section => (
+              <option key={section.id} value={section.id}>
+                {section.className || section.class?.name || 'Class'} › {section.name}
+              </option>
             ))}
           </select>
         </div>
@@ -290,9 +335,27 @@ function Attendance() {
         </div>
       </div>
 
-      {loading ? (
+      {sectionsError ? (
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <p>{sectionsError}</p>
+          <button onClick={() => void loadSections()} className="mt-2 font-bold underline">Retry</button>
+        </div>
+      ) : sectionsLoading || loading ? (
         <div className="flex h-40 items-center justify-center">
           <Loader2 size={32} className="animate-spin text-primary" />
+        </div>
+      ) : sections.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          No sections are currently assigned to this teacher.
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <p>{loadError}</p>
+          <button onClick={() => void loadAttendance()} className="mt-2 font-bold underline">Retry</button>
+        </div>
+      ) : records.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+          No students are assigned to this section.
         </div>
       ) : (
         <>
@@ -351,7 +414,7 @@ function Attendance() {
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Term Attendance: <span className="font-bold text-foreground">{r.attendanceRate}</span>
+                          Term Attendance: <span className="font-bold text-foreground">{r.attendanceRate || '—'}</span>
                         </p>
                       </div>
                     </div>
@@ -375,7 +438,7 @@ function Attendance() {
             </p>
             <button
               onClick={saveAttendance}
-              disabled={saving}
+              disabled={saving || loading || records.length === 0}
               className="w-full sm:w-auto px-8 py-3 rounded-2xl bg-primary text-primary-foreground font-bold text-sm shadow-xl shadow-primary/25 hover:bg-primary/90 transition-all flex items-center justify-center gap-2"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}

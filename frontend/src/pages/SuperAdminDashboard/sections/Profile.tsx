@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { User, Mail, Phone, Lock, Check, Loader2, Shield, School, Activity, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -32,7 +32,7 @@ export default function Profile() {
   const [profileSaved, setProfileSaved] = useState(false);
   const [passwords, setPasswords] = useState({ current: "", new: "", confirm: "" });
 
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     setLoading(true);
     try {
       const [meResponse, overviewResponse] = await Promise.all([
@@ -56,11 +56,11 @@ export default function Profile() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     void loadProfile();
-  }, []);
+  }, [loadProfile]);
 
   const initials = useMemo(() => {
     const name = profile?.name?.trim() || user?.name?.trim() || "Super Admin";

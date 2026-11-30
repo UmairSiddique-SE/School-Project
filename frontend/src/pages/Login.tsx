@@ -81,7 +81,7 @@ export default function LoginPage() {
         portalRole: activeRole,
       });
 
-      const { user, accessToken, refreshToken } = res.data;
+      const { user, accessToken } = res.data;
 
       // Strict role check on frontend
       if (activeRole === "TEACHER" && user.role !== "TEACHER") {
@@ -97,7 +97,7 @@ export default function LoginPage() {
         return;
       }
 
-      login(accessToken, user, refreshToken);
+      login(accessToken, user);
       toast.success(`Welcome back, ${user.name}!`);
       const slug = user.schoolSlug || urlSchoolSlug || "school";
 

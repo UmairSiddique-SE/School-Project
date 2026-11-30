@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -92,7 +92,7 @@ export default function Attendance() {
   const rosterRequest = useRef(0);
 
   // Fetch real classes from API
-  const fetchClasses = async () => {
+  const fetchClasses = useCallback(async () => {
     setClassesLoading(true);
     try {
       const res = await apiClient.get('/classes/sections');
@@ -123,13 +123,13 @@ export default function Attendance() {
     } finally {
       setClassesLoading(false);
     }
-  };
+  }, [sectionIdParam]);
 
   useEffect(() => {
     void fetchClasses();
-  }, [sectionIdParam]);
+  }, [fetchClasses]);
 
-  const loadStudentsForClass = async (sectionId: string) => {
+  const loadStudentsForClass = useCallback(async (sectionId: string) => {
     if (!sectionId) return;
     const requestId = ++rosterRequest.current;
     setLoading(true);
@@ -157,13 +157,13 @@ export default function Attendance() {
     } finally {
       if (requestId === rosterRequest.current) setLoading(false);
     }
-  };
+  }, [selectedDate]);
 
   useEffect(() => {
     if (selectedClass) {
       void loadStudentsForClass(selectedClass);
     }
-  }, [selectedClass, selectedDate]);
+  }, [selectedClass, loadStudentsForClass]);
 
   const handleStatusChange = (studentId: string, status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE') => {
     setAttendance((prev) => ({

@@ -1,5 +1,5 @@
 import { Controller, Post, Body, Get, Patch, UseGuards, HttpCode, HttpStatus, ForbiddenException, BadRequestException, Req, Res } from '@nestjs/common';
-import { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto, RegisterSchoolDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, RefreshTokenDto, OnboardingPaymentDto, UpdateProfileDto, ChangePasswordDto } from './dto/auth.dto';
@@ -8,19 +8,62 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PendingSchoolRegistrationService } from './pending-school-registration.service';
 import { SchoolRegistrationService } from './school-registration.service';
 import { Throttle } from '@nestjs/throttler';
+import { parseDurationMs } from '../../config/env.config';
 
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
   private readonly refreshCookieName = 'schoolos_refresh';
 
+  private getRefreshCookiePath() {
+    const apiPrefix = (process.env.API_PREFIX || 'api').replace(/^\/+|\/+$/g, '');
+    return `/${apiPrefix}/auth`;
+  }
+
+  private getAllowedOrigins() {
+    const configuredOrigins = (process.env.CORS_ORIGINS || '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+    return configuredOrigins.length
+      ? configuredOrigins
+      : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+  }
+
+  private assertCookieRequestOrigin(request: Request) {
+    const origin = request.get('origin');
+    const referer = request.get('referer');
+    let requestOrigin = origin;
+    if (!requestOrigin && referer) {
+      try {
+        requestOrigin = new URL(referer).origin;
+      } catch {
+        requestOrigin = undefined;
+      }
+    }
+    const allowedOrigins = this.getAllowedOrigins().map((allowedOrigin) => {
+      try {
+        return new URL(allowedOrigin).origin;
+      } catch {
+        return '';
+      }
+    });
+
+    if (!requestOrigin || !allowedOrigins.includes(requestOrigin)) {
+      throw new ForbiddenException('Refresh cookie request origin is not allowed');
+    }
+  }
+
   private setRefreshCookie(response: Response, refreshToken: string) {
     response.cookie(this.refreshCookieName, refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-      path: '/api/auth',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: this.getRefreshCookiePath(),
+      maxAge: parseDurationMs(
+        process.env.JWT_REFRESH_EXPIRATION,
+        '7d',
+      ),
     });
   }
 
@@ -29,7 +72,7 @@ export class AuthController {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-      path: '/api/auth',
+      path: this.getRefreshCookiePath(),
     });
   }
 
@@ -66,7 +109,9 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const refreshToken = this.readRefreshCookie(request) || dto.refreshToken;
+    const cookieToken = this.readRefreshCookie(request);
+    if (cookieToken) this.assertCookieRequestOrigin(request);
+    const refreshToken = cookieToken || dto.refreshToken;
     if (!refreshToken) throw new ForbiddenException('Refresh session is missing');
     const result = await this.authService.refreshToken(refreshToken);
     if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
@@ -81,7 +126,9 @@ export class AuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const refreshToken = this.readRefreshCookie(request) || dto.refreshToken;
+    const cookieToken = this.readRefreshCookie(request);
+    if (cookieToken) this.assertCookieRequestOrigin(request);
+    const refreshToken = cookieToken || dto.refreshToken;
     if (refreshToken) await this.authService.logout(refreshToken);
     this.clearRefreshCookie(response);
     return { message: 'Logged out successfully' };

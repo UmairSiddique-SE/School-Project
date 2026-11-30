@@ -221,12 +221,12 @@ export default function RegisterSchoolPremium() {
         userId: verificationUserId,
         otp: otp.trim(),
       });
-      const { accessToken, refreshToken, user } = response.data;
+      const { accessToken, user } = response.data;
       sessionStorage.removeItem('schoolos_pending_school_registration');
       sessionStorage.removeItem('edusphere_pending_school_registration');
       sessionStorage.removeItem('schoolos_registration_draft');
       sessionStorage.removeItem('edusphere_registration_draft');
-      login(accessToken, user, refreshToken);
+      login(accessToken, user);
       toast.success('Email verified! Continue to payment and school approval.');
       navigate('/onboarding', { replace: true });
     } catch (err: any) {

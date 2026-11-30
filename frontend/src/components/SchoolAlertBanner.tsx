@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -34,7 +34,7 @@ export const SchoolAlertBanner: React.FC = () => {
   const [alerts, setAlerts] = useState<SchoolAlert[]>([]);
   const [dismissingId, setDismissingId] = useState<string | null>(null);
 
-  const fetchAlerts = async () => {
+  const fetchAlerts = useCallback(async () => {
     if (!user || user.role === "SUPER_ADMIN") return;
     try {
       const res = await apiClient.get("/my-school/alerts");
@@ -44,14 +44,14 @@ export const SchoolAlertBanner: React.FC = () => {
     } catch {
       // silently ignore if failed
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchAlerts();
     // Poll every 60 seconds for urgent administrative alerts
     const interval = setInterval(fetchAlerts, 60000);
     return () => clearInterval(interval);
-  }, [user]);
+  }, [fetchAlerts]);
 
   const handleDismiss = async (alertId: string, e: React.MouseEvent) => {
     e.stopPropagation();

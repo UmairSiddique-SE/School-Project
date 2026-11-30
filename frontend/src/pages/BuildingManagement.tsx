@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2, Plus, Edit2, Trash2, ShieldCheck, CheckCircle2, XCircle,
@@ -134,26 +134,25 @@ export default function BuildingManagement() {
   });
   const [roomSubmitting, setRoomSubmitting] = useState(false);
 
-  const fetchBuildings = async () => {
+  const fetchBuildings = useCallback(async () => {
     try {
       setLoading(true);
       const res = await apiClient.get('/buildings');
       setBuildings(res.data || []);
-      if (selectedBuilding) {
-        const updated = (res.data || []).find((b: BuildingData) => b.id === selectedBuilding.id);
-        setSelectedBuilding(updated || null);
-      }
+      setSelectedBuilding((current) => current
+        ? (res.data || []).find((building: BuildingData) => building.id === current.id) || null
+        : null);
     } catch (err: any) {
       console.error(err);
       toast.error('Failed to load buildings data');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchBuildings();
-  }, []);
+    void fetchBuildings();
+  }, [fetchBuildings]);
 
   const openCreateModal = () => {
     setModalMode('create');

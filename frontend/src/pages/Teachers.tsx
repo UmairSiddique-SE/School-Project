@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft, Award, BookOpen, Briefcase, Camera, Check, CheckCircle,
   Clock, DollarSign, Eye, EyeOff, FileText, Fingerprint,
@@ -287,7 +287,7 @@ export default function Teachers() {
   const currentMonth = new Date().getMonth() + 1;
   const currentYear = new Date().getFullYear();
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [teachersRes, classesRes, subjectsRes] = await Promise.all([
@@ -299,24 +299,23 @@ export default function Teachers() {
       setClasses(Array.isArray(classesRes.data) ? classesRes.data : []);
       setSubjects(Array.isArray(subjectsRes.data) ? subjectsRes.data : []);
 
-      if (selectedTeacher) {
-        const fresh = (teachersRes.data || []).find((t: Teacher) => t.id === selectedTeacher.id);
-        if (fresh) setSelectedTeacher(fresh);
-      }
+      setSelectedTeacher((current) => current
+        ? (teachersRes.data || []).find((teacher: Teacher) => teacher.id === current.id) || null
+        : null);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Unable to load teachers database');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
-  const isPaidThisMonth = (t: Teacher) => {
+  const isPaidThisMonth = useCallback((t: Teacher) => {
     return (t.payrolls || []).some((p) => p.month === currentMonth && p.year === currentYear && p.isPaid);
-  };
+  }, [currentMonth, currentYear]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -345,10 +344,10 @@ export default function Teachers() {
 
       return matchesSearch && matchesStatus && matchesSalary;
     });
-  }, [teachers, query, filterStatus, filterSalary]);
+  }, [teachers, query, filterStatus, filterSalary, isPaidThisMonth]);
 
   const inchargeCount = useMemo(() => teachers.filter((t) => (t.sectionTeacher?.length || 0) > 0).length, [teachers]);
-  const paidCount = useMemo(() => teachers.filter((t) => isPaidThisMonth(t)).length, [teachers]);
+  const paidCount = useMemo(() => teachers.filter((t) => isPaidThisMonth(t)).length, [teachers, isPaidThisMonth]);
   const totalPayroll = useMemo(() => teachers.reduce((sum, t) => sum + (t.salary || 0), 0), [teachers]);
 
   // Open Create in Full Screen

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle, CheckCircle2, Clock, CreditCard, DollarSign, Download, Eye,
@@ -156,7 +156,7 @@ export default function Finance() {
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
   const [structureForm, setStructureForm] = useState(emptyStructure);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -186,11 +186,11 @@ export default function Finance() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [isAdmin]);
 
   useEffect(() => {
     void fetchData();
-  }, [isAdmin]);
+  }, [fetchData]);
 
   const filteredPayments = useMemo(() => {
     return payments.filter((p) => {

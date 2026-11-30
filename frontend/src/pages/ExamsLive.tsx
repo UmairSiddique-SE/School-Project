@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award, Calendar, CheckCircle, CheckCircle2, Clock, FileText,
   Layers3, Loader2, Plus, RefreshCw, Search, Upload, Users, X,
@@ -111,7 +111,7 @@ export default function ExamsLive() {
     description: '',
   });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const [eRes, secRes, subRes, stRes] = await Promise.all([
         apiClient.get('/exams'),
@@ -126,32 +126,29 @@ export default function ExamsLive() {
       setSubjects(subList);
       setStudents(Array.isArray(stRes.data) ? stRes.data : []);
 
-      if (examList.length > 0 && !selectedExam) {
-        setSelectedExam(examList[0]);
-      }
-      if (subList.length > 0 && !selectedSubjectId) {
-        setSelectedSubjectId(subList[0].id);
-      }
+      if (examList.length > 0) setSelectedExam((current) => current || examList[0]);
+      if (subList.length > 0) setSelectedSubjectId((current) => current || subList[0].id);
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Unable to load exam records');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [load]);
 
   // Fetch results when selectedExam or selectedSubjectId changes
+  const selectedExamId = selectedExam?.id;
   useEffect(() => {
-    if (!selectedExam || !selectedSubjectId) return;
+    if (!selectedExamId || !selectedSubjectId) return;
     const fetchResults = async () => {
       setLoadingResults(true);
       try {
         const { data } = await apiClient.get('/exams/results', {
-          params: { examId: selectedExam.id, subjectId: selectedSubjectId },
+          params: { examId: selectedExamId, subjectId: selectedSubjectId },
         });
         const map: Record<string, { marks: string; isAbsent: boolean; remarks: string }> = {};
         if (Array.isArray(data)) {
@@ -171,7 +168,7 @@ export default function ExamsLive() {
       }
     };
     void fetchResults();
-  }, [selectedExam?.id, selectedSubjectId]);
+  }, [selectedExamId, selectedSubjectId]);
 
   const filteredExams = useMemo(() => {
     const q = search.toLowerCase();
