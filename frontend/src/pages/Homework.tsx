@@ -87,7 +87,7 @@ export default function Homework() {
     title: '',
     description: '',
     dueDate: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-    sectionId: '',
+    sectionIds: [] as string[],
     subjectId: '',
     attachmentUrl: '',
   });
@@ -148,8 +148,8 @@ export default function Homework() {
 
   const createHomework = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.dueDate || !form.sectionId || !form.subjectId) {
-      toast.error('Title, due date, section and subject are required');
+    if (!form.title.trim() || !form.dueDate || !form.sectionIds.length || !form.subjectId) {
+      toast.error('Title, due date, at least one section and subject are required');
       return;
     }
     setSaving(true);
@@ -158,16 +158,16 @@ export default function Homework() {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         dueDate: form.dueDate,
-        sectionId: form.sectionId,
+        sectionIds: form.sectionIds,
         subjectId: form.subjectId,
         attachmentUrl: form.attachmentUrl.trim() || undefined,
       });
-      toast.success('Homework assigned successfully');
+      toast.success('Homework assigned to selected sections successfully');
       setForm({
         title: '',
         description: '',
         dueDate: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-        sectionId: '',
+        sectionIds: [],
         subjectId: '',
         attachmentUrl: '',
       });
@@ -486,20 +486,27 @@ export default function Homework() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">Target Section *</label>
-              <select
-                required
-                value={form.sectionId}
-                onChange={(e) => setForm({ ...form, sectionId: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background text-xs text-foreground outline-none focus:border-primary"
-              >
-                <option value="">-- Choose Section --</option>
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.className} — {s.name}
-                  </option>
+              <label className="block text-xs font-bold text-foreground mb-1">Target Sections * <span className="font-normal text-muted-foreground">(select one or more)</span></label>
+              <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 dark:border-border p-2">
+                {sections.map((section) => (
+                  <label key={section.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-accent">
+                    <input
+                      type="checkbox"
+                      checked={form.sectionIds.includes(section.id)}
+                      onChange={(e) => setForm((prev) => ({
+                        ...prev,
+                        sectionIds: e.target.checked
+                          ? [...prev.sectionIds, section.id]
+                          : prev.sectionIds.filter((id) => id !== section.id),
+                      }))}
+                      className="rounded border-border"
+                    />
+                    <span>{section.className || section.class?.name || 'Class'} — {section.name}</span>
+                  </label>
                 ))}
-              </select>
+                {sections.length === 0 && <p className="p-2 text-xs text-muted-foreground">No class sections available.</p>}
+              </div>
+              <p className="mt-1 text-[10px] text-muted-foreground">{form.sectionIds.length} section(s) selected. The same homework will be created separately for each selected section.</p>
             </div>
 
             <div>
