@@ -8,8 +8,15 @@ export function assertTenantAccess(
   role: string,
   authenticatedSchoolSlug: string | undefined,
   requestedTenantSlug: string | undefined,
+  requireTenantContext = false,
 ): void {
-  if (role === 'SUPER_ADMIN' || !requestedTenantSlug) return;
+  if (role === 'SUPER_ADMIN') return;
+  if (!requestedTenantSlug) {
+    if (requireTenantContext) {
+      throw new ForbiddenException('A school portal URL is required for this account');
+    }
+    return;
+  }
 
   const requested = requestedTenantSlug.trim().toLowerCase();
   const authenticated = authenticatedSchoolSlug?.trim().toLowerCase();
