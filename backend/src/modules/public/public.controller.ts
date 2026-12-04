@@ -44,4 +44,21 @@ export class PublicController {
   submitContact(@Body() body: { name: string; email: string; message: string; schoolName?: string }) {
     return this.publicService.submitContact(body);
   }
+
+  @Post('tenant/slug/:slug/inquiry')
+  submitSchoolInquiry(
+    @Param('slug') slug: string,
+    @Body()
+    body: {
+      parentName: string;
+      studentName?: string;
+      phone: string;
+      email?: string;
+      grade?: string;
+      message?: string;
+      type?: 'ADMISSION' | 'CONTACT';
+    },
+  ) {
+    return this.publicService.submitSchoolInquiry(slug, body);
+  }
 }
