@@ -875,6 +875,7 @@ model HomeworkSubmission {
   id          String   @id @default(uuid())
   fileUrl     String?
   remarks     String?
+  feedback    String?
   submittedAt DateTime @default(now())
   grade       String?
   status      String   @default("PENDING")
