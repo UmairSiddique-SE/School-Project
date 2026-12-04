@@ -54,7 +54,7 @@ export class SchoolApprovalService {
     const now = new Date();
     const result = await this.prisma.$transaction(async (tx) => {
       const subscription = await tx.subscription.findUnique({ where: { schoolId: existingSchool.id } });
-      const planKey = request.requestedPlan || subscription?.plan || 'FREE_TRIAL';
+      const planKey = request.requestedPlan || subscription?.plan || 'PROFESSIONAL';
       const plan = await tx.platformPlan.findUnique({ where: { planKey } });
       if (!plan || !plan.isActive) throw new BadRequestException('The selected subscription plan is unavailable');
 
