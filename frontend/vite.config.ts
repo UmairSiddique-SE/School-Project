@@ -14,16 +14,22 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, './src'),
+        '@': path.resolve(import.meta.dirname, './src'),
       },
     },
     server: {
+      host: '0.0.0.0',
+      allowedHosts: true,
       proxy: {
         '/api': {
           target: apiTarget,
           changeOrigin: true,
         },
       },
+    },
+    preview: {
+      host: '0.0.0.0',
+      allowedHosts: true,
     },
   }
 })
