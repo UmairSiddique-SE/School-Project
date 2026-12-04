@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  BookOpen, Calendar, Clock, RefreshCw, Search, Trash2, Plus,
+  BookOpen, Calendar, Clock, RefreshCw, Search, Trash2, Plus, ExternalLink,
   Loader2, ShieldCheck, Download, Paperclip, CheckCircle2,
   AlertCircle, UserCheck, ChevronRight, FileText, X, CheckSquare, MessageSquareShare
 } from 'lucide-react';
@@ -19,6 +19,8 @@ type HomeworkItem = {
   section?: { id: string; name: string; class?: { id: string; name: string } } | null;
   subject?: { id: string; name: string } | null;
   teacher?: { id: string; name: string } | null;
+  googleClassroomUrl?: string | null;
+  googleSyncStatus?: string | null;
   createdAt?: string;
 };
 
@@ -441,6 +443,16 @@ export default function Homework() {
                       className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
                     >
                       <Paperclip size={13} /> View Attached Material
+                    </a>
+                  )}
+                  {h.googleSyncStatus && (
+                    <div className={`text-[10px] font-semibold ${h.googleSyncStatus === 'PUBLISHED' ? 'text-emerald-600' : h.googleSyncStatus === 'FAILED' ? 'text-rose-600' : 'text-amber-600'}`}>
+                      Google Classroom: {h.googleSyncStatus.replaceAll('_', ' ').toLowerCase()}
+                    </div>
+                  )}
+                  {h.googleClassroomUrl && (
+                    <a href={h.googleClassroomUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline">
+                      <ExternalLink size={13} /> Open Google Classroom
                     </a>
                   )}
 
