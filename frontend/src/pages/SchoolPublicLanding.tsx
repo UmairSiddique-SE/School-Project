@@ -3,9 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Award, BookOpen, Building2, Calendar,
-  ChevronDown, ChevronLeft, ChevronRight, Compass, ExternalLink,
-  GraduationCap, Mail, MapPin, Menu, Phone, ShieldCheck, Sparkles,
-  Users, X, ZoomIn,
+  CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Compass,
+  ExternalLink, GraduationCap, Mail, MapPin, Menu, Phone,
+  ShieldCheck, Sparkles, Users, X, ZoomIn,
 } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
@@ -167,6 +167,35 @@ export default function SchoolPublicLanding() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-teal-600 selection:text-white">
+      {/* Top Utility Bar */}
+      <div className="bg-slate-900 text-slate-200 text-[11px] py-2 px-4 hidden sm:block">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center gap-5">
+            {contactPhone && (
+              <span className="inline-flex items-center gap-1.5">
+                <Phone size={12} className="text-teal-400" /> {contactPhone}
+              </span>
+            )}
+            {contactEmail && (
+              <span className="inline-flex items-center gap-1.5">
+                <Mail size={12} className="text-sky-400" /> {contactEmail}
+              </span>
+            )}
+            {school.city && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin size={12} className="text-amber-400" /> {school.city}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3 font-bold">
+            <span className="inline-flex items-center gap-1.5 text-emerald-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Admissions Open 2026–2027
+            </span>
+          </div>
+        </div>
+      </div>
+
       {/* Top Announcement Bar */}
       {school.newsText && (
         <div
@@ -204,9 +233,11 @@ export default function SchoolPublicLanding() {
           </a>
 
           {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-7 text-xs font-bold uppercase tracking-wider text-slate-600">
+          <nav className="hidden md:flex items-center gap-6 text-xs font-bold uppercase tracking-wider text-slate-600">
+            <a href="#why-us" className="hover:text-slate-950 transition">Why Us</a>
             <a href="#about" className="hover:text-slate-950 transition">About</a>
             <a href="#academics" className="hover:text-slate-950 transition">Academics</a>
+            <a href="#admissions" className="hover:text-slate-950 transition">Admissions</a>
             {gallery.length > 0 && <a href="#gallery" className="hover:text-slate-950 transition">Gallery</a>}
             <a href="#contact" className="hover:text-slate-950 transition">Contact</a>
           </nav>
@@ -331,21 +362,21 @@ export default function SchoolPublicLanding() {
               </p>
 
               <div className="flex flex-wrap items-center gap-3.5 pt-2">
-                <Link
-                  to={`${loginBase}?portal=STUDENT`}
+                <a
+                  href="#admissions"
                   className="inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-xs sm:text-sm font-black text-white shadow-lg hover:brightness-110 transition"
                   style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
                 >
-                  <span>Access Student Portal</span>
+                  <span>Admissions 2026–2027</span>
                   <ArrowRight size={16} />
-                </Link>
-                <a
-                  href="#academics"
+                </a>
+                <Link
+                  to={`${loginBase}?portal=STUDENT`}
                   className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3.5 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition shadow-xs"
                 >
-                  <BookOpen size={16} />
-                  <span>Explore Academics</span>
-                </a>
+                  <GraduationCap size={16} />
+                  <span>Student / Parent Portal</span>
+                </Link>
               </div>
             </motion.div>
 
@@ -394,6 +425,30 @@ export default function SchoolPublicLanding() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Why Choose Us Pillars */}
+      <section id="why-us" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
+        <div className="text-center max-w-2xl mx-auto space-y-2 mb-10">
+          <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>Why Choose {school.name}</p>
+          <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">Built for Academic &amp; Character Excellence</h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[
+            { title: "Qualified Faculty", desc: "Dedicated subject specialists focused on conceptual clarity and mentorship.", icon: Users },
+            { title: "Modern Campus", desc: "Well-equipped classrooms, science & computer labs, and safe learning spaces.", icon: Building2 },
+            { title: "Digital Parent Connect", desc: "Real-time attendance, exam results, homework, and fee updates via SchoolOS.", icon: ShieldCheck },
+            { title: "Holistic Growth", desc: "Balanced focus on academics, discipline, leadership, and co-curriculars.", icon: Award },
+          ].map((item) => (
+            <div key={item.title} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs hover:shadow-md transition space-y-3">
+              <div className="h-11 w-11 rounded-2xl flex items-center justify-center text-white" style={{ backgroundColor: primary }}>
+                <item.icon size={20} />
+              </div>
+              <h3 className="text-base font-black text-slate-900">{item.title}</h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -519,6 +574,41 @@ export default function SchoolPublicLanding() {
               ) : (
                 <p className="text-sm text-slate-500">Dedicated classrooms, science &amp; computer labs, and student activity areas.</p>
               )}
+            </div>
+          </div>
+
+          {/* Admissions Process Roadmap */}
+          <div id="admissions" className="rounded-3xl border border-slate-200 bg-slate-50 p-6 sm:p-10 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>Admissions 2026–2027</p>
+                <h3 className="text-xl sm:text-2xl font-black text-slate-900">Simple 3-Step Admission Process</h3>
+              </div>
+              {contactPhone && (
+                <a
+                  href={`tel:${contactPhone}`}
+                  className="inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-xs font-black text-white shadow-md hover:brightness-110 transition self-start sm:self-auto"
+                  style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
+                >
+                  <Phone size={14} /> Call Admission Office
+                </a>
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {[
+                { step: "01", title: "Inquiry & Form", desc: "Visit the campus admission office or contact us to collect the registration form." },
+                { step: "02", title: "Assessment & Interview", desc: "A friendly placement check and parent-principal interaction for grade readiness." },
+                { step: "03", title: "Enrollment & Portal", desc: "Receive your official Admission Slip, Student ID, and SchoolOS Portal credentials." },
+              ].map((s) => (
+                <div key={s.step} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black px-2.5 py-1 rounded-lg text-white" style={{ backgroundColor: primary }}>Step {s.step}</span>
+                    <CheckCircle2 size={16} className="text-emerald-500" />
+                  </div>
+                  <h4 className="text-sm font-black text-slate-900 pt-1">{s.title}</h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">{s.desc}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
