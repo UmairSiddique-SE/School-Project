@@ -58,7 +58,7 @@ async function bootstrap() {
     .replace(/^\.+|\.+$/g, '');
 
   app.enableCors({
-    origin: (origin, callback) => {
+    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
       // Non-browser clients and same-origin requests do not send Origin.
       if (!origin) return callback(null, true);
       return callback(null, isAllowedOrigin(origin, corsOrigins, rootDomain));
