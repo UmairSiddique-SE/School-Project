@@ -9,7 +9,7 @@ export class AcademicsService {
   async getHomework(schoolId: string, user?: any) {
     const where: any = { schoolId };
     if (user?.role === 'STUDENT') {
-      const student = await this.prisma.student.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { sectionId: true } });
+      const student = await this.prisma.student.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true, sectionId: true } });
       if (!student?.sectionId) return [];
       where.sectionId = student.sectionId;
     } else if (user?.role === 'TEACHER') {
@@ -20,7 +20,7 @@ export class AcademicsService {
       if (!teacher) throw new NotFoundException('Teacher profile not found');
       where.teacherId = teacher.id;
     }
-    return this.prisma.homework.findMany({ where, include: { section: { include: { class: true } }, subject: true, teacher: true }, orderBy: { createdAt: 'desc' } });
+    return this.prisma.homework.findMany({ where, include: { section: { include: { class: true } }, subject: true, teacher: true, submissions: { ...(user?.role === 'STUDENT' ? { where: { studentId: (await this.prisma.student.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } }))?.id || '__none__' } } : {}), include: { student: { select: { id: true, name: true, rollNo: true } } }, orderBy: { submittedAt: 'desc' } } }, orderBy: { createdAt: 'desc' } });
   }
 
   async createHomework(schoolId: string, teacherEmail: string | null, data: any, creatorUser?: any) {
@@ -80,6 +80,54 @@ export class AcademicsService {
       ? await Promise.all(created.map((homework) => this.googleClassroom.publishHomework(creatorUser, homework)))
       : created;
     return { createdCount: synced.length, homework: synced };
+  }
+
+  async syncHomeworkSubmissions(id: string, schoolId: string, user: any) {
+    const homework = await this.prisma.homework.findFirst({ where: { id, schoolId } });
+    if (!homework) throw new NotFoundException('Homework not found');
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: { equals: user.email, mode: 'insensitive' }, deletedAt: null, isActive: true }, select: { id: true } });
+      if (!teacher || homework.teacherId !== teacher.id) throw new ForbiddenException('You can only sync submissions for your own homework');
+    }
+    return this.googleClassroom.syncHomeworkSubmissions(user, id);
+  }
+
+  async saveHomeworkSubmissions(id: string, schoolId: string, user: any, data: any) {
+    const homework = await this.prisma.homework.findFirst({ where: { id, schoolId } });
+    if (!homework) throw new NotFoundException('Homework not found');
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: { equals: user.email, mode: 'insensitive' }, deletedAt: null, isActive: true }, select: { id: true } });
+      if (!teacher || homework.teacherId !== teacher.id) throw new ForbiddenException('You can only evaluate your own homework');
+    }
+    if (!Array.isArray(data.submissions)) throw new BadRequestException('Submissions must be an array');
+    const studentIds = [...new Set<string>(data.submissions.map((item: any) => String(item.studentId || '')).filter((id: string) => id.length > 0))];
+    const students = await this.prisma.student.findMany({ where: { id: { in: studentIds }, schoolId, sectionId: homework.sectionId, deletedAt: null }, select: { id: true } });
+    const validIds = new Set(students.map((student) => student.id));
+    if (validIds.size !== studentIds.length) throw new BadRequestException('One or more students do not belong to this homework section');
+
+    let googleSynced = 0;
+    let googleSyncFailed = 0;
+    for (const item of data.submissions) {
+      const studentId = String(item.studentId);
+      const status = ['PENDING', 'SUBMITTED', 'CHECKED'].includes(item.status) ? item.status : 'PENDING';
+      const grade = item.grade === null || item.grade === undefined || String(item.grade).trim() === '' ? null : String(item.grade).trim();
+      const feedback = item.feedback === null || item.feedback === undefined ? null : String(item.feedback).trim();
+      const saved = await this.prisma.homeworkSubmission.upsert({
+        where: { homeworkId_studentId: { homeworkId: id, studentId } },
+        create: { homeworkId: id, studentId, status, grade, feedback },
+        update: { status, grade, feedback },
+        select: { googleSubmissionId: true },
+      });
+      if (saved.googleSubmissionId && grade && /^\d+(\.\d+)?$/.test(grade)) {
+        try {
+          const result = await this.googleClassroom.updateClassroomSubmissionGrade(user, id, saved.googleSubmissionId, Number(grade));
+          if (result.synced) googleSynced++;
+        } catch {
+          googleSyncFailed++;
+        }
+      }
+    }
+    return { saved: data.submissions.length, googleSynced, googleSyncFailed };
   }
 
   async deleteHomework(id: string, schoolId: string, teacherEmail?: string) {
