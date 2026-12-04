@@ -345,6 +345,54 @@ export class GoogleClassroomService {
     return { synced: true };
   }
 
+  async getOverview(user: any) {
+    const [courses, homeworks, teacherConnections] = await Promise.all([
+      this.prisma.googleClassroomCourse.findMany({
+        where: { schoolId: user.schoolId },
+        include: { section: { include: { class: true, students: { where: { deletedAt: null, isActive: true }, select: { id: true } } } } },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.homework.findMany({
+        where: { schoolId: user.schoolId },
+        include: { section: { include: { class: true, students: { where: { deletedAt: null, isActive: true }, select: { id: true } } } }, submissions: { select: { studentId: true, status: true } } },
+      }),
+      this.prisma.googleClassroomConnection.count({ where: { schoolId: user.schoolId, role: 'TEACHER' } }),
+    ]);
+    const published = homeworks.filter((item) => item.googleSyncStatus === 'PUBLISHED').length;
+    const syncIssues = homeworks.filter((item) => ['FAILED', 'NOT_CONNECTED', 'COURSE_NOT_CREATED'].includes(item.googleSyncStatus || '')).length;
+    const allSubmissions = homeworks.flatMap((item) => item.submissions);
+    const pendingReview = allSubmissions.filter((item) => item.status === 'SUBMITTED').length;
+    const checked = allSubmissions.filter((item) => item.status === 'CHECKED').length;
+    const now = Date.now();
+    const overdueMissing = homeworks.reduce((total, item) => {
+      if (new Date(item.dueDate).getTime() >= now) return total;
+      const submitted = new Set(item.submissions.map((submission) => submission.studentId));
+      return total + Math.max(0, item.section.students.length - submitted.size);
+    }, 0);
+    const courseSummaries = courses.map((course) => {
+      const assignments = homeworks.filter((item) => item.sectionId === course.sectionId);
+      const missing = assignments.reduce((total, item) => {
+        const submitted = new Set(item.submissions.map((submission) => submission.studentId));
+        return total + Math.max(0, item.section.students.length - submitted.size);
+      }, 0);
+      return {
+        id: course.id, sectionId: course.sectionId, name: course.name, alternateLink: course.alternateLink,
+        className: course.section.class.name, sectionName: course.section.name,
+        studentCount: course.section.students.length, assignmentCount: assignments.length,
+        publishedCount: assignments.filter((item) => item.googleSyncStatus === 'PUBLISHED').length,
+        missingSubmissions: missing,
+      };
+    });
+    return {
+      totals: {
+        courses: courses.length, teachersConnected: teacherConnections,
+        assignments: homeworks.length, publishedToClassroom: published, syncIssues,
+        submissions: allSubmissions.length, pendingReview, checked, overdueMissing,
+      },
+      courses: courseSummaries,
+    };
+  }
+
   async listCourses(user: any) {
     if (user.role === 'SCHOOL_ADMIN') return this.prisma.googleClassroomCourse.findMany({ where: { schoolId: user.schoolId },
       include: { section: { include: { class: true } } }, orderBy: { name: 'asc' } });
