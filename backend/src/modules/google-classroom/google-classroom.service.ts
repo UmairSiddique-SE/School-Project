@@ -280,6 +280,70 @@ export class GoogleClassroomService {
     }
   }
 
+  async syncHomeworkSubmissions(user: any, homeworkId: string) {
+    const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId: user.schoolId } });
+    if (!homework) throw new NotFoundException('Homework not found');
+    if (!homework.googleCourseWorkId) throw new BadRequestException('This homework has not been published to Google Classroom');
+    const mapping = await this.prisma.googleClassroomCourse.findFirst({ where: { schoolId: user.schoolId, sectionId: homework.sectionId } });
+    if (!mapping) throw new NotFoundException('Google Classroom course mapping not found');
+    const connection = await this.connection(user);
+    const all: any[] = [];
+    let pageToken: string | undefined;
+    do {
+      const query = new URLSearchParams({ pageSize: '100' });
+      if (pageToken) query.set('pageToken', pageToken);
+      const page = await this.google(connection, `/courses/${mapping.googleCourseId}/courseWork/${homework.googleCourseWorkId}/studentSubmissions?${query.toString()}`);
+      all.push(...(page.studentSubmissions || []));
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+
+    let synced = 0;
+    let unmatched = 0;
+    for (const submission of all) {
+      try {
+        const profile = await this.google(connection, `/userProfiles/${encodeURIComponent(submission.userId)}`);
+        const email = profile.emailAddress;
+        if (!email) { unmatched++; continue; }
+        const student = await this.prisma.student.findFirst({
+          where: { schoolId: user.schoolId, sectionId: homework.sectionId, email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+          select: { id: true },
+        });
+        if (!student) { unmatched++; continue; }
+        const attachment = submission.assignmentSubmission?.attachments?.find((item: any) => item.driveFile?.alternateLink || item.link?.url);
+        const fileUrl = attachment?.driveFile?.alternateLink || attachment?.link?.url || null;
+        const status = submission.state === 'RETURNED' ? 'CHECKED' : submission.state === 'TURNED_IN' ? 'SUBMITTED' : 'PENDING';
+        const grade = submission.assignedGrade ?? submission.draftGrade;
+        await this.prisma.homeworkSubmission.upsert({
+          where: { homeworkId_studentId: { homeworkId, studentId: student.id } },
+          create: {
+            homeworkId, studentId: student.id, fileUrl, googleSubmissionId: submission.id,
+            status, ...(grade !== undefined && grade !== null ? { grade: String(grade) } : {}),
+          },
+          update: {
+            fileUrl, googleSubmissionId: submission.id, status,
+            ...(grade !== undefined && grade !== null ? { grade: String(grade) } : {}),
+          },
+        });
+        synced++;
+      } catch (error) {
+        this.logger.warn(`Unable to sync one Classroom submission for homework ${homeworkId}: ${error instanceof Error ? error.message : 'unknown error'}`);
+      }
+    }
+    return { total: all.length, synced, unmatched };
+  }
+
+  async updateClassroomSubmissionGrade(user: any, homeworkId: string, googleSubmissionId: string, grade: number) {
+    const homework = await this.prisma.homework.findFirst({ where: { id: homeworkId, schoolId: user.schoolId } });
+    if (!homework?.googleCourseWorkId) return { synced: false, reason: 'Homework is not published to Google Classroom' };
+    const mapping = await this.prisma.googleClassroomCourse.findFirst({ where: { schoolId: user.schoolId, sectionId: homework.sectionId } });
+    if (!mapping) return { synced: false, reason: 'Classroom course mapping is missing' };
+    const connection = await this.connection(user);
+    await this.google(connection,
+      `/courses/${mapping.googleCourseId}/courseWork/${homework.googleCourseWorkId}/studentSubmissions/${googleSubmissionId}?updateMask=assignedGrade,state`,
+      'PATCH', { assignedGrade: grade, state: 'RETURNED' });
+    return { synced: true };
+  }
+
   async listCourses(user: any) {
     if (user.role === 'SCHOOL_ADMIN') return this.prisma.googleClassroomCourse.findMany({ where: { schoolId: user.schoolId },
       include: { section: { include: { class: true } } }, orderBy: { name: 'asc' } });
