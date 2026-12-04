@@ -886,13 +886,25 @@ export default function ClassesLive() {
                                 )}
                               </td>
                               {canManage && <td className="p-3 text-right">
-                                <button
-                                  onClick={() => void removeSubjectAssignment(as.id)}
-                                  className="text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg transition"
-                                  title="Unassign"
-                                >
-                                  <Trash2 size={13}/>
-                                </button>
+                                <div className="inline-flex items-center justify-end gap-1">
+                                  <button
+                                    onClick={() => {
+                                      setAssignClassId(selectedClass.id);
+                                      setModal('assign');
+                                    }}
+                                    className="text-amber-500 hover:bg-amber-500/10 p-1.5 rounded-lg transition"
+                                    title="Edit Teacher / Allocation"
+                                  >
+                                    <Edit3 size={13}/>
+                                  </button>
+                                  <button
+                                    onClick={() => void removeSubjectAssignment(as.id)}
+                                    className="text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg transition"
+                                    title="Unassign"
+                                  >
+                                    <Trash2 size={13}/>
+                                  </button>
+                                </div>
                               </td>}
                             </tr>
                           ))}
