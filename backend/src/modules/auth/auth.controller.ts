@@ -52,7 +52,7 @@ export class AuthController {
     const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
       .trim()
       .toLowerCase()
-      .replace(/^\\.+|\\.+$/g, '');
+      .replace(/^\.+|\.+$/g, '');
 
     if (
       !requestOrigin ||
