@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, School } from "lucide-react";
 
@@ -42,4 +42,5 @@ export const FinalCTA: React.FC = () => {
     </section>
   );
 };
+
 

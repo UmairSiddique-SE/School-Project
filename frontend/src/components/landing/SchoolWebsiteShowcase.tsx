@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Link } from "react-router-dom";
 import { Globe, ExternalLink, CheckCircle2 } from "lucide-react";
 
@@ -60,7 +60,7 @@ export const SchoolWebsiteShowcase: React.FC = () => {
               <div className="flex items-center justify-between pb-4 border-b border-white/10 text-xs">
                 <span className="font-mono text-[11px] text-[#94A3B8] flex items-center gap-2">
                   <Globe size={13} className="text-[#49D6E8]" />
-                  Your School Website · Preview
+                  Your School Website Â· Preview
                 </span>
                 <span className="text-emerald-400 font-bold text-[10px] uppercase">
                   Illustrative Preview
@@ -93,4 +93,5 @@ export const SchoolWebsiteShowcase: React.FC = () => {
     </section>
   );
 };
+
 

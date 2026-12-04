@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { ShieldCheck, Lock, Database, KeyRound, Server } from "lucide-react";
 
 export const SecuritySection: React.FC = () => {
@@ -63,4 +63,5 @@ export const SecuritySection: React.FC = () => {
     </section>
   );
 };
+
 

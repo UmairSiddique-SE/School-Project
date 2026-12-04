@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 export const FAQSection: React.FC = () => {
@@ -93,4 +93,5 @@ export const FAQSection: React.FC = () => {
     </section>
   );
 };
+
 

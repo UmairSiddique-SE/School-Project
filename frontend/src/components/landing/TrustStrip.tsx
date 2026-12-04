@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { CheckCircle2, ShieldCheck, Database, Globe2, Cpu } from "lucide-react";
 
 export const TrustStrip: React.FC = () => {
@@ -55,4 +55,5 @@ export const TrustStrip: React.FC = () => {
     </section>
   );
 };
+
 

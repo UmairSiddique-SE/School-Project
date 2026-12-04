@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+﻿import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
@@ -214,7 +214,7 @@ export const ProductShowcase: React.FC = () => {
               {/* Showcase Window Display */}
               <div className="p-6 rounded-2xl border border-white/10 bg-[#07111F]/80 shadow-xl space-y-4">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3 text-[11px] text-[#94A3B8]">
-                  <span className="font-mono">Module Preview · {current.label}</span>
+                  <span className="font-mono">Module Preview Â· {current.label}</span>
                   <span className="text-[#49D6E8] font-bold">Illustrative UI</span>
                 </div>
 
@@ -245,4 +245,5 @@ export const ProductShowcase: React.FC = () => {
     </section>
   );
 };
+
 

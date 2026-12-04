@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+﻿import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Check, Star, ArrowRight, Loader2, RefreshCw } from "lucide-react";
@@ -139,13 +139,13 @@ export const PricingSection: React.FC = () => {
 
                     <div className="mt-6 pt-6 border-t border-white/10 space-y-2.5 text-xs text-slate-300">
                       <p className="font-semibold text-white">
-                        ✓ {limit(plan.maxStudents, "Students")}
+                        âœ“ {limit(plan.maxStudents, "Students")}
                       </p>
                       <p className="font-semibold text-white">
-                        ✓ {limit(plan.maxTeachers, "Staff Accounts")}
+                        âœ“ {limit(plan.maxTeachers, "Staff Accounts")}
                       </p>
                       <p className="text-[#94A3B8]">
-                        ✓ {plan.storageMb >= 512000 ? "High capacity storage" : `${Math.round(plan.storageMb / 1024)} GB file storage`}
+                        âœ“ {plan.storageMb >= 512000 ? "High capacity storage" : `${Math.round(plan.storageMb / 1024)} GB file storage`}
                       </p>
 
                       <div className="pt-3 space-y-2">
@@ -182,4 +182,5 @@ export const PricingSection: React.FC = () => {
     </section>
   );
 };
+
 

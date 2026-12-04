@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -44,7 +44,7 @@ export const HeroSection: React.FC = () => {
           </h1>
 
           <p className="mt-6 text-base sm:text-lg text-[#94A3B8] max-w-xl leading-relaxed">
-            One connected platform to manage students, teachers, attendance, fees, examinations and everyday school operations — with clarity, control and confidence.
+            One connected platform to manage students, teachers, attendance, fees, examinations and everyday school operations â€” with clarity, control and confidence.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-4 items-center">
@@ -91,7 +91,7 @@ export const HeroSection: React.FC = () => {
                 </span>
               </div>
               <span className="rounded-full bg-[#49D6E8]/10 border border-[#49D6E8]/20 px-2.5 py-0.5 text-[9px] font-bold text-[#49D6E8] uppercase tracking-wider">
-                Product Preview · Sample Data
+                Product Preview Â· Sample Data
               </span>
             </div>
 
@@ -134,7 +134,7 @@ export const HeroSection: React.FC = () => {
                     <Calendar size={13} className="text-[#49D6E8]" />
                     Academic Operations Stream
                   </span>
-                  <span className="text-[10px] font-semibold text-[#94A3B8]">Class 10-A · English</span>
+                  <span className="text-[10px] font-semibold text-[#94A3B8]">Class 10-A Â· English</span>
                 </div>
 
                 <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
@@ -170,4 +170,5 @@ export const HeroSection: React.FC = () => {
     </section>
   );
 };
+
 

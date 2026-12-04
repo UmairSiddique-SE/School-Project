@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { motion } from "framer-motion";
 import { XCircle, CheckCircle2, ArrowRight } from "lucide-react";
 
@@ -84,4 +84,5 @@ export const ProblemSection: React.FC = () => {
     </section>
   );
 };
+
 

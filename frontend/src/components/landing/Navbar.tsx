@@ -1,149 +1,161 @@
-import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
-import { School, Search, Menu, X, ArrowRight, Shield } from "lucide-react";
+﻿import React from "react";
+import { Menu, X, Sun, Moon, ArrowRight, LogIn } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Logo } from "./Logo";
+
+export type ModalType = "register" | "login" | "demo" | null;
 
 interface NavbarProps {
-  onSearch: () => void;
+  theme: "dark" | "light";
+  onToggleTheme: () => void;
+  onOpenModal: (type: ModalType) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onSearch }) => {
-  const navigate = useNavigate();
-  const [mobileOpen, setMobileOpen] = useState(false);
+const LINKS = [
+  { label: "Product", href: "#product" },
+  { label: "Toolkit", href: "#toolkit" },
+  { label: "Who it's for", href: "#personas" },
+  { label: "Schools", href: "#schools" },
+  { label: "Pricing", href: "#pricing" },
+  { label: "FAQ", href: "#faq" },
+];
 
-  const navLinks = [
-    { label: "Platform", href: "#platform" },
-    { label: "Solutions", href: "#solutions" },
-    { label: "Features", href: "#features" },
-    { label: "Pricing", href: "#pricing" },
-    { label: "Resources", href: "#faq" },
-  ];
+export const Navbar: React.FC<NavbarProps> = ({ theme, onToggleTheme, onOpenModal }) => {
+  const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
-    <nav className="fixed left-0 right-0 top-0 z-50 px-4 pt-4 sm:px-6 lg:px-8">
-      <div className="mx-auto flex max-w-7xl items-center justify-between rounded-2xl border border-white/10 bg-[#07111F]/80 px-5 py-3 shadow-2xl backdrop-blur-xl">
-        {/* Brand */}
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-[#5577F5] via-[#49D6E8] to-[#8B7CF6] shadow-md shadow-[#5577F5]/20 group-hover:scale-105 transition-transform">
-            <img src="/logo.svg" alt="EduSphere" className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-black text-lg text-white tracking-tight">EduSphere</span>
-              <span className="rounded-full bg-[#49D6E8]/10 border border-[#49D6E8]/30 px-2 py-0.5 text-[9px] font-black uppercase text-[#49D6E8]">
-                ERP
-              </span>
-            </div>
-            <p className="text-[9px] font-bold tracking-[.18em] text-[#94A3B8] uppercase">
-              School Management
-            </p>
-          </div>
-        </Link>
+    <header
+      className="sticky top-0 z-40 border-b backdrop-blur-2xl transition-colors duration-300"
+      style={{
+        background: "var(--so-header-bg)",
+        borderColor: "var(--so-line)",
+        boxShadow: "0 10px 38px rgba(0,0,0,0.12)",
+      }}
+    >
+      <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <a href="#" aria-label="SchoolOS home">
+          <Logo size={38} />
+        </a>
 
-        {/* Center Navigation Links */}
-        <div className="hidden items-center gap-7 lg:flex">
-          {navLinks.map((item) => (
+        <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex">
+          {LINKS.map((item) => (
             <a
-              key={item.label}
+              key={item.href}
               href={item.href}
-              className="text-xs font-semibold tracking-wide text-[#94A3B8] hover:text-white transition-colors"
+              className="so-nav-link text-[13.5px] font-medium opacity-80 transition-opacity hover:opacity-100"
             >
               {item.label}
             </a>
           ))}
-        </div>
+        </nav>
 
-        {/* Right Action CTAs */}
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="hidden items-center gap-2.5 lg:flex">
           <button
-            type="button"
-            onClick={onSearch}
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-[#94A3B8] hover:bg-white/10 hover:text-white transition"
-            title="Search registered schools"
+            onClick={onToggleTheme}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border transition-all hover:-translate-y-0.5"
+            style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
           >
-            <Search size={14} className="text-[#49D6E8]" />
-            <span>Find School</span>
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Moon className="h-4 w-4 text-indigo-600" />
+            )}
           </button>
 
-          <Link
-            to="/school-login"
-            className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white hover:bg-white/[0.08] transition"
+          <button
+            onClick={() => onOpenModal("login")}
+            className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all hover:-translate-y-0.5"
+            style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
           >
-            <School size={14} className="text-[#5577F5]" />
-            <span>School Login</span>
-          </Link>
+            <LogIn className="h-4 w-4 opacity-70" />
+            School login
+          </button>
 
-          <Link
-            to="/register-school/plans"
-            className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#5577F5] to-[#49D6E8] px-4 py-2 text-xs font-bold text-white shadow-lg shadow-[#5577F5]/25 hover:brightness-110 transition"
+          <button
+            onClick={() => onOpenModal("register")}
+            className="so-cta-gradient group inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-bold transition-all hover:-translate-y-0.5"
           >
-            <span>Register Your School</span>
-            <ArrowRight size={13} />
-          </Link>
+            Register your school
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          </button>
         </div>
 
-        {/* Mobile Hamburger Button */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="rounded-xl border border-white/10 p-2 text-white lg:hidden"
-          aria-label="Toggle navigation"
-        >
-          {mobileOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <div className="flex items-center gap-2 lg:hidden">
+          <button
+            onClick={onToggleTheme}
+            aria-label="Toggle colour theme"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border"
+            style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Moon className="h-4 w-4 text-indigo-600" />
+            )}
+          </button>
+          <button
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label="Toggle menu"
+            aria-expanded={mobileOpen}
+            className="flex h-10 w-10 items-center justify-center rounded-xl border"
+            style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
-      {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="mx-4 mt-2 rounded-2xl border border-white/10 bg-[#0B1728]/95 p-5 backdrop-blur-2xl shadow-2xl lg:hidden"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className="overflow-hidden border-t lg:hidden"
+            style={{ borderColor: "var(--so-line)", background: "var(--so-header-bg)" }}
           >
-            <div className="flex flex-col gap-3">
-              {navLinks.map((item) => (
+            <div className="space-y-1 px-4 py-4">
+              {LINKS.map((item) => (
                 <a
-                  key={item.label}
-                  onClick={() => setMobileOpen(false)}
+                  key={item.href}
                   href={item.href}
-                  className="rounded-xl px-3 py-2 text-sm font-semibold text-[#94A3B8] hover:text-white hover:bg-white/5"
+                  onClick={() => setMobileOpen(false)}
+                  className="block rounded-xl px-3.5 py-2.5 text-sm font-medium opacity-85 hover:opacity-100"
                 >
                   {item.label}
                 </a>
               ))}
-              <div className="pt-3 border-t border-white/10 flex flex-col gap-2.5">
+              <div
+                className="mt-3 grid grid-cols-2 gap-2.5 border-t pt-4"
+                style={{ borderColor: "var(--so-line)" }}
+              >
                 <button
-                  type="button"
                   onClick={() => {
                     setMobileOpen(false);
-                    onSearch();
+                    onOpenModal("login");
                   }}
-                  className="rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-semibold text-[#94A3B8] flex items-center justify-center gap-2"
+                  className="rounded-xl border px-4 py-2.5 text-sm font-semibold"
+                  style={{ borderColor: "var(--so-line)" }}
                 >
-                  <Search size={15} /> Find School
+                  School login
                 </button>
-                <Link
-                  to="/school-login"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl border border-white/10 bg-white/[0.04] py-2.5 text-xs font-semibold text-white flex items-center justify-center gap-2"
+                <button
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onOpenModal("register");
+                  }}
+                  className="so-cta-gradient rounded-xl px-4 py-2.5 text-sm font-bold"
                 >
-                  <School size={15} /> School Login
-                </Link>
-                <Link
-                  to="/register-school/plans"
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl bg-gradient-to-r from-[#5577F5] to-[#49D6E8] py-2.5 text-xs font-bold text-white text-center shadow-lg"
-                >
-                  Register Your School
-                </Link>
+                  Register
+                </button>
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </nav>
+    </header>
   );
 };
+
 

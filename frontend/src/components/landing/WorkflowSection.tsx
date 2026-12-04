@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Layers, FileText, CheckCircle, School } from "lucide-react";
 
@@ -69,4 +69,5 @@ export const WorkflowSection: React.FC = () => {
     </section>
   );
 };
+
 

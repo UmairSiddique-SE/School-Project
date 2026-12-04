@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -16,7 +16,7 @@ import {
 export const FeatureStorySection: React.FC = () => {
   return (
     <section id="features" className="py-24 px-4 sm:px-6 lg:px-8 space-y-24 max-w-7xl mx-auto">
-      {/* ── Section A: Student Lifecycle ── */}
+      {/* â”€â”€ Section A: Student Lifecycle â”€â”€ */}
       <div className="grid lg:grid-cols-2 gap-12 items-center">
         <motion.div
           initial={{ opacity: 0, x: -24 }}
@@ -68,7 +68,7 @@ export const FeatureStorySection: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-bold text-sm text-white">Muhammad Umair</p>
-                <p className="text-xs text-[#94A3B8]">ADM-2026-0001 · Class 10 (Section A)</p>
+                <p className="text-xs text-[#94A3B8]">ADM-2026-0001 Â· Class 10 (Section A)</p>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[10px] font-bold">
                 Enrolled
@@ -82,7 +82,7 @@ export const FeatureStorySection: React.FC = () => {
         </motion.div>
       </div>
 
-      {/* ── Section B: Daily Operations ── */}
+      {/* â”€â”€ Section B: Daily Operations â”€â”€ */}
       <div className="grid lg:grid-cols-2 gap-12 items-center">
         <motion.div
           initial={{ opacity: 0, x: -24 }}
@@ -144,7 +144,7 @@ export const FeatureStorySection: React.FC = () => {
         </motion.div>
       </div>
 
-      {/* ── Section C: Fees & Financial Visibility ── */}
+      {/* â”€â”€ Section C: Fees & Financial Visibility â”€â”€ */}
       <div className="grid lg:grid-cols-2 gap-12 items-center">
         <motion.div
           initial={{ opacity: 0, x: -24 }}
@@ -205,7 +205,7 @@ export const FeatureStorySection: React.FC = () => {
         </motion.div>
       </div>
 
-      {/* ── Section D: Academic Management ── */}
+      {/* â”€â”€ Section D: Academic Management â”€â”€ */}
       <div className="grid lg:grid-cols-2 gap-12 items-center">
         <motion.div
           initial={{ opacity: 0, x: -24 }}
@@ -221,15 +221,15 @@ export const FeatureStorySection: React.FC = () => {
           <div className="space-y-2 text-xs text-slate-300">
             <div className="flex justify-between p-2 rounded-lg bg-white/[0.02]">
               <span>Mathematics (100)</span>
-              <span className="font-bold text-emerald-400">92 / 100 · Grade A+</span>
+              <span className="font-bold text-emerald-400">92 / 100 Â· Grade A+</span>
             </div>
             <div className="flex justify-between p-2 rounded-lg bg-white/[0.02]">
               <span>Physics (100)</span>
-              <span className="font-bold text-emerald-400">88 / 100 · Grade A</span>
+              <span className="font-bold text-emerald-400">88 / 100 Â· Grade A</span>
             </div>
             <div className="flex justify-between p-2 rounded-lg bg-white/[0.02]">
               <span>Computer Science (100)</span>
-              <span className="font-bold text-emerald-400">95 / 100 · Grade A+</span>
+              <span className="font-bold text-emerald-400">95 / 100 Â· Grade A+</span>
             </div>
           </div>
         </motion.div>
@@ -269,4 +269,5 @@ export const FeatureStorySection: React.FC = () => {
     </section>
   );
 };
+
 
