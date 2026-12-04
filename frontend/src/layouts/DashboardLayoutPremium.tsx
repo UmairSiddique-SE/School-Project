@@ -25,6 +25,7 @@ const NAV: NavGroup[] = [
   { label: 'Academics', items: [
     { label: 'Classes & Subjects', path: '/classes', icon: BookOpen, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Homework', path: '/homework', icon: FileText, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Google Classroom', path: '/google-classroom', icon: GraduationCap, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Exams & Results', path: '/exams', icon: ClipboardCheck, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable', icon: CalendarDays, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Attendance', path: '/student-portal/attendance', icon: CheckCircle2, roles: ['STUDENT'] },
