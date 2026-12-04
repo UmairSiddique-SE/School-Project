@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  BookOpen, Calendar, Clock, RefreshCw, Search, Trash2, Plus,
+  BookOpen, Calendar, Clock, RefreshCw, Search, Trash2, Plus, ExternalLink,
   Loader2, ShieldCheck, Download, Paperclip, CheckCircle2,
   AlertCircle, UserCheck, ChevronRight, FileText, X, CheckSquare, MessageSquareShare
 } from 'lucide-react';
@@ -19,6 +19,10 @@ type HomeworkItem = {
   section?: { id: string; name: string; class?: { id: string; name: string } } | null;
   subject?: { id: string; name: string } | null;
   teacher?: { id: string; name: string } | null;
+  googleClassroomUrl?: string | null;
+  googleSyncStatus?: string | null;
+  googleCourseWorkId?: string | null;
+  submissions?: Array<{ studentId: string; fileUrl?: string | null; grade?: string | null; feedback?: string | null; status?: string }>;
   createdAt?: string;
 };
 
@@ -38,8 +42,9 @@ export default function Homework() {
   const [search, setSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('ALL');
   const [evaluatingItem, setEvaluatingItem] = useState<HomeworkItem | null>(null);
-  const [evalList, setEvalList] = useState<Array<{ id: string; name: string; rollNo: string; status: 'SUBMITTED' | 'PENDING' | 'CHECKED'; marks: string; feedback: string }>>([]);
+  const [evalList, setEvalList] = useState<Array<{ id: string; name: string; rollNo: string; status: 'SUBMITTED' | 'PENDING' | 'CHECKED'; marks: string; feedback: string; fileUrl?: string | null }>>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [savingEvaluation, setSavingEvaluation] = useState(false);
 
   const openEvaluation = async (hw: HomeworkItem) => {
     setEvaluatingItem(hw);
@@ -52,21 +57,52 @@ export default function Homework() {
       }
       const res = await apiClient.get(`/attendance/section/${secId}`);
       const students = Array.isArray(res.data?.students) ? res.data.students : [];
+      const savedSubmissions = new Map((hw.submissions || []).map((submission) => [submission.studentId, submission]));
       setEvalList(
-        students.map((st: any, idx: number) => ({
-          id: st.id,
-          name: st.name,
-          rollNo: st.rollNo || String(idx + 1),
-          status: 'PENDING' as const,
-          marks: '',
-          feedback: '',
-        }))
+        students.map((st: any, idx: number) => {
+          const saved = savedSubmissions.get(st.id);
+          return {
+            id: st.id,
+            name: st.name,
+            rollNo: st.rollNo || String(idx + 1),
+            status: (saved?.status === 'CHECKED' || saved?.status === 'SUBMITTED' ? saved.status : 'PENDING') as 'PENDING' | 'SUBMITTED' | 'CHECKED',
+            marks: saved?.grade || '',
+            feedback: saved?.feedback || '',
+            fileUrl: saved?.fileUrl || null,
+          };
+        })
       );
     } catch {
       setEvalList([]);
     } finally {
       setLoadingStudents(false);
     }
+  };
+
+  const syncClassroomSubmissions = async (hw: HomeworkItem) => {
+    try {
+      const { data } = await apiClient.post(`/academics/homework/${hw.id}/sync-classroom-submissions`);
+      toast.success(`Classroom submissions synced: ${data.synced}, unmatched: ${data.unmatched}`);
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to sync Classroom submissions');
+    }
+  };
+
+  const saveEvaluations = async () => {
+    if (!evaluatingItem) return;
+    setSavingEvaluation(true);
+    try {
+      const { data } = await apiClient.patch(`/academics/homework/${evaluatingItem.id}/submissions`, {
+        submissions: evalList.map((item) => ({ studentId: item.id, status: item.status, grade: item.marks, feedback: item.feedback })),
+      });
+      toast.success(`Saved ${data.saved} student evaluation(s)${data.googleSynced ? ` · ${data.googleSynced} grades returned to Classroom` : ''}`);
+      if (data.googleSyncFailed) toast.warning(`${data.googleSyncFailed} Classroom grade(s) could not sync`);
+      setEvaluatingItem(null);
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to save homework evaluations');
+    } finally { setSavingEvaluation(false); }
   };
 
   const shareHomeworkWhatsApp = (hw: HomeworkItem) => {
@@ -87,7 +123,7 @@ export default function Homework() {
     title: '',
     description: '',
     dueDate: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-    sectionId: '',
+    sectionIds: [] as string[],
     subjectId: '',
     attachmentUrl: '',
   });
@@ -97,7 +133,7 @@ export default function Homework() {
     try {
       const [homeworkRes, sectionsRes, subjectsRes] = await Promise.all([
         apiClient.get('/academics/homework').catch(() => ({ data: [] })),
-        apiClient.get('/classes/sections').catch(() => ({ data: [] })),
+        apiClient.get('/academics/homework/sections').catch(() => ({ data: [] })),
         apiClient.get('/classes/subjects').catch(() => ({ data: [] })),
       ]);
       setItems(Array.isArray(homeworkRes.data) ? homeworkRes.data : []);
@@ -148,26 +184,29 @@ export default function Homework() {
 
   const createHomework = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.dueDate || !form.sectionId || !form.subjectId) {
-      toast.error('Title, due date, section and subject are required');
+    if (!form.title.trim() || !form.dueDate || !form.sectionIds.length || !form.subjectId) {
+      toast.error('Title, due date, at least one section and subject are required');
       return;
     }
     setSaving(true);
     try {
-      await apiClient.post('/academics/homework', {
+      const response = await apiClient.post('/academics/homework', {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         dueDate: form.dueDate,
-        sectionId: form.sectionId,
+        sectionIds: form.sectionIds,
         subjectId: form.subjectId,
         attachmentUrl: form.attachmentUrl.trim() || undefined,
       });
-      toast.success('Homework assigned successfully');
+      const published = (response.data?.homework || []).filter((item: any) => item.googleSyncStatus === 'PUBLISHED').length;
+      const total = response.data?.createdCount || form.sectionIds.length;
+      toast.success(`Homework assigned to ${total} section(s)${published ? ` · ${published} published to Google Classroom` : ''}`);
+      if (published < total) toast.warning('Some Classroom assignments were not published. Check Google Classroom connection and course setup.');
       setForm({
         title: '',
         description: '',
         dueDate: new Date(Date.now() + 86400000 * 3).toISOString().split('T')[0],
-        sectionId: '',
+        sectionIds: [],
         subjectId: '',
         attachmentUrl: '',
       });
@@ -413,6 +452,13 @@ export default function Homework() {
                 </div>
 
                 <div className="mt-5 pt-3 border-t border-border space-y-2">
+                  {user?.role === 'STUDENT' && h.submissions?.[0] && (
+                    <div className="rounded-lg bg-muted/40 px-3 py-2 text-[11px]">
+                      <span className="font-semibold">Your submission:</span> {h.submissions[0].status || 'PENDING'}
+                      {h.submissions[0].grade && <span className="ml-2 font-semibold">Grade: {h.submissions[0].grade}</span>}
+                      {h.submissions[0].feedback && <p className="mt-1 text-muted-foreground">Teacher feedback: {h.submissions[0].feedback}</p>}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-xs">
                     <span
                       className={`inline-flex items-center gap-1 font-semibold ${
@@ -439,6 +485,21 @@ export default function Homework() {
                     >
                       <Paperclip size={13} /> View Attached Material
                     </a>
+                  )}
+                  {h.googleSyncStatus && (
+                    <div className={`text-[10px] font-semibold ${h.googleSyncStatus === 'PUBLISHED' ? 'text-emerald-600' : h.googleSyncStatus === 'FAILED' ? 'text-rose-600' : 'text-amber-600'}`}>
+                      Google Classroom: {h.googleSyncStatus.replaceAll('_', ' ').toLowerCase()}
+                    </div>
+                  )}
+                  {h.googleClassroomUrl && (
+                    <a href={h.googleClassroomUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline">
+                      <ExternalLink size={13} /> Open Google Classroom
+                    </a>
+                  )}
+                  {canManage && h.googleCourseWorkId && (
+                    <button onClick={() => void syncClassroomSubmissions(h)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:underline">
+                      <RefreshCw size={13} /> Sync student submissions
+                    </button>
                   )}
 
                   <div className="pt-2 flex items-center gap-2">
@@ -486,20 +547,27 @@ export default function Homework() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-foreground mb-1">Target Section *</label>
-              <select
-                required
-                value={form.sectionId}
-                onChange={(e) => setForm({ ...form, sectionId: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background text-xs text-foreground outline-none focus:border-primary"
-              >
-                <option value="">-- Choose Section --</option>
-                {sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.className} — {s.name}
-                  </option>
+              <label className="block text-xs font-bold text-foreground mb-1">Target Sections * <span className="font-normal text-muted-foreground">(select one or more)</span></label>
+              <div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-slate-200 dark:border-border p-2">
+                {sections.map((section) => (
+                  <label key={section.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-accent">
+                    <input
+                      type="checkbox"
+                      checked={form.sectionIds.includes(section.id)}
+                      onChange={(e) => setForm((prev) => ({
+                        ...prev,
+                        sectionIds: e.target.checked
+                          ? [...prev.sectionIds, section.id]
+                          : prev.sectionIds.filter((id) => id !== section.id),
+                      }))}
+                      className="rounded border-border"
+                    />
+                    <span>{section.className || section.class?.name || 'Class'} — {section.name}</span>
+                  </label>
                 ))}
-              </select>
+                {sections.length === 0 && <p className="p-2 text-xs text-muted-foreground">No class sections available.</p>}
+              </div>
+              <p className="mt-1 text-[10px] text-muted-foreground">{form.sectionIds.length} section(s) selected. The same homework will be created separately for each selected section.</p>
             </div>
 
             <div>
@@ -507,7 +575,16 @@ export default function Homework() {
               <select
                 required
                 value={form.subjectId}
-                onChange={(e) => setForm({ ...form, subjectId: e.target.value })}
+                onChange={async (e) => {
+                  const subjectId = e.target.value;
+                  setForm((prev) => ({ ...prev, subjectId, sectionIds: [] }));
+                  try {
+                    const response = await apiClient.get(`/academics/homework/sections${subjectId ? `?subjectId=${encodeURIComponent(subjectId)}` : ''}`);
+                    setSections(Array.isArray(response.data) ? response.data : []);
+                  } catch {
+                    toast.error('Unable to load sections for this subject');
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background text-xs text-foreground outline-none focus:border-primary"
               >
                 <option value="">-- Choose Subject --</option>
@@ -611,7 +688,7 @@ export default function Homework() {
               {evalList.map((st, i) => (
                 <div
                   key={st.id}
-                  className="p-3 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background flex flex-col gap-3"
                 >
                   <div className="flex items-center gap-3">
                     <span className="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 font-bold text-xs flex items-center justify-center shrink-0">
@@ -621,6 +698,7 @@ export default function Homework() {
                       <p className="text-xs font-bold text-foreground">{st.name}</p>
                       <p className="text-[10px] text-muted-foreground">Roll #{st.rollNo}</p>
                     </div>
+                    {st.fileUrl && <a href={st.fileUrl} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-blue-600 hover:underline">Open submitted file</a>}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -645,7 +723,7 @@ export default function Homework() {
 
                     <input
                       type="text"
-                      placeholder="Marks (e.g. 10/10)"
+                      placeholder="Numeric marks (e.g. 10)"
                       value={st.marks}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -654,6 +732,13 @@ export default function Homework() {
                       className="w-24 px-2 py-1 rounded-lg border border-slate-200 dark:border-border bg-transparent text-[11px] text-foreground outline-none focus:border-primary"
                     />
                   </div>
+                  <input
+                    type="text"
+                    placeholder="Teacher feedback (optional)"
+                    value={st.feedback}
+                    onChange={(e) => setEvalList(prev => prev.map((item, idx) => idx === i ? { ...item, feedback: e.target.value } : item))}
+                    className="w-full rounded-lg border border-slate-200 dark:border-border bg-transparent px-2 py-1.5 text-[11px] text-foreground outline-none focus:border-primary"
+                  />
                 </div>
               ))}
             </div>
@@ -667,13 +752,11 @@ export default function Homework() {
               Close
             </button>
             <button
-              onClick={() => {
-                toast.success('Homework evaluations & grades saved successfully');
-                setEvaluatingItem(null);
-              }}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold shadow-md shadow-violet-600/20"
+              onClick={() => void saveEvaluations()}
+              disabled={savingEvaluation}
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold shadow-md shadow-violet-600/20 disabled:opacity-60"
             >
-              Save Grades
+              {savingEvaluation ? 'Saving…' : 'Save Grades & Feedback'}
             </button>
           </div>
         </div>

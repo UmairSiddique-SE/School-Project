@@ -18,7 +18,6 @@ import {
   WalletCards,
   Search,
   Upload,
-  Send,
   X,
   AlertTriangle,
   Sparkles,
@@ -60,6 +59,9 @@ type Homework = {
   dueDate?: string;
   subject?: { name: string };
   isSubmitted?: boolean;
+  googleClassroomUrl?: string | null;
+  googleSyncStatus?: string | null;
+  submissions?: Array<{ status?: string; grade?: string | null; feedback?: string | null; fileUrl?: string | null }>;
 };
 
 type Timetable = {
@@ -171,9 +173,6 @@ export default function StudentPortalPremium() {
   // Modals state
   const [showPayModal, setShowPayModal] = useState(false);
   const [submitHomeworkItem, setSubmitHomeworkItem] = useState<Homework | null>(null);
-  const [submissionNote, setSubmissionNote] = useState('');
-  const [submittingHw, setSubmittingHw] = useState(false);
-  const [submittedIds, setSubmittedIds] = useState<string[]>([]);
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(new Date().getDay());
 
   // Search queries
@@ -277,14 +276,12 @@ export default function StudentPortalPremium() {
 
   const handleHomeworkSubmit = () => {
     if (!submitHomeworkItem) return;
-    setSubmittingHw(true);
-    setTimeout(() => {
-      setSubmittedIds(prev => [...prev, submitHomeworkItem.id]);
-      setSubmittingHw(false);
-      setSubmitHomeworkItem(null);
-      setSubmissionNote('');
-      toast.success('Homework submitted successfully!');
-    }, 600);
+    if (!submitHomeworkItem.googleClassroomUrl) {
+      toast.error('Your teacher has not published this homework to Google Classroom yet.');
+      return;
+    }
+    window.open(submitHomeworkItem.googleClassroomUrl, '_blank', 'noopener,noreferrer');
+    setSubmitHomeworkItem(null);
   };
 
   const filteredHomework = useMemo(() => {
@@ -405,7 +402,7 @@ export default function StudentPortalPremium() {
               icon={<BookOpen size={20} className="text-indigo-500" />}
               label="Active Homework"
               value={`${homework.length}`}
-              subtext={`${submittedIds.length} submitted online`}
+              subtext={`${homework.filter(item => ['SUBMITTED', 'CHECKED'].includes(item.submissions?.[0]?.status || '')).length} submitted online`}
             />
             <MetricCard
               icon={<Award size={20} className="text-amber-500" />}
@@ -491,7 +488,6 @@ export default function StudentPortalPremium() {
                 <Panel title="Recent Homework" icon={<BookOpen size={18} className="text-indigo-500" />}>
                   <HomeworkList
                     items={homework.slice(0, 4)}
-                    submittedIds={submittedIds}
                     onSubmit={(hw) => setSubmitHomeworkItem(hw)}
                   />
                 </Panel>
@@ -593,7 +589,6 @@ export default function StudentPortalPremium() {
           >
             <HomeworkList
               items={filteredHomework}
-              submittedIds={submittedIds}
               onSubmit={(hw) => setSubmitHomeworkItem(hw)}
             />
           </Panel>
@@ -905,15 +900,9 @@ export default function StudentPortalPremium() {
                 {submitHomeworkItem.dueDate && <p className="text-[11px] font-semibold text-primary mt-2">Due Date: {dateText(submitHomeworkItem.dueDate)}</p>}
               </div>
 
-              <div className="space-y-3 mb-5">
-                <label className="text-xs font-bold text-foreground">Submission Remarks / Text Answer</label>
-                <textarea
-                  rows={4}
-                  value={submissionNote}
-                  onChange={e => setSubmissionNote(e.target.value)}
-                  placeholder="Enter your answers or submission comments here..."
-                  className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:outline-none focus:border-primary"
-                />
+              <div className="mb-5 rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
+                <p className="text-xs font-semibold text-foreground">Submit through Google Classroom</p>
+                <p className="mt-1 text-xs text-muted-foreground">Open the assignment in Google Classroom to attach your file or write your answer. Once you submit it there, your submission status and grade will sync back to SchoolOS.</p>
               </div>
 
               <div className="flex gap-2 justify-end">
@@ -925,10 +914,9 @@ export default function StudentPortalPremium() {
                 </button>
                 <button
                   onClick={handleHomeworkSubmit}
-                  disabled={submittingHw}
                   className="inline-flex items-center gap-2 rounded-xl bg-primary text-primary-foreground px-5 py-2 text-xs font-bold shadow hover:opacity-90 disabled:opacity-50"
                 >
-                  {submittingHw ? <Loader2 className="animate-spin" size={14} /> : <Send size={14} />} Mark & Submit Homework
+                  <BookOpen size={14} /> Open Google Classroom
                 </button>
               </div>
             </motion.div>
@@ -1088,17 +1076,16 @@ function Empty({ text }: { text: string }) {
 
 function HomeworkList({
   items,
-  submittedIds,
   onSubmit,
 }: {
   items: Homework[];
-  submittedIds: string[];
   onSubmit: (hw: Homework) => void;
 }) {
   return items.length ? (
     <div className="space-y-3">
       {items.map(item => {
-        const isDone = submittedIds.includes(item.id) || item.isSubmitted;
+        const submission = item.submissions?.[0];
+        const isDone = submission?.status === 'SUBMITTED' || submission?.status === 'CHECKED' || item.isSubmitted;
         return (
           <div key={item.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
             <div className="flex items-start justify-between gap-3">
@@ -1115,18 +1102,23 @@ function HomeworkList({
               </div>
               {isDone ? (
                 <span className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                  <CheckCircle2 size={13} /> Submitted
+                  <CheckCircle2 size={13} /> {submission?.status === 'CHECKED' ? 'Reviewed' : 'Submitted'}
                 </span>
-              ) : (
+              ) : item.googleClassroomUrl ? (
                 <button
                   onClick={() => onSubmit(item)}
                   className="inline-flex items-center gap-1 rounded-xl bg-primary text-primary-foreground px-3 py-1.5 text-xs font-bold shadow hover:opacity-90 transition"
                 >
-                  <Upload size={13} /> Submit
+                  <Upload size={13} /> Open Classroom
                 </button>
+              ) : (
+                <span className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-[10px] font-bold text-amber-600">Waiting for teacher</span>
               )}
             </div>
             {item.description && <p className="mt-2 text-xs text-muted-foreground">{item.description}</p>}
+            {submission?.grade && <p className="mt-2 text-xs font-semibold text-emerald-600">Grade: {submission.grade}</p>}
+            {submission?.feedback && <p className="mt-1 text-xs text-muted-foreground">Teacher feedback: {submission.feedback}</p>}
+            {submission?.fileUrl && <a href={submission.fileUrl} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-blue-600 hover:underline">View submitted file</a>}
           </div>
         );
       })}

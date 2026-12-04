@@ -21,6 +21,7 @@ const Parents = lazy(() => import("@/pages/Parents"));
 const ParentPortal = lazy(() => import("@/pages/ParentPortal"));
 const Finance = lazy(() => import("@/pages/Finance"));
 const Settings = lazy(() => import("@/pages/Settings"));
+const GoogleClassroom = lazy(() => import("@/pages/GoogleClassroom"));
 const Staff = lazy(() => import("@/pages/Staff"));
 const Homework = lazy(() => import("@/pages/Homework"));
 const Exams = lazy(() => import("@/pages/ExamsLive"));
@@ -125,6 +126,7 @@ export default function App() {
                   <Route path="dashboard" element={<TenantRoute allowedRoles={DASHBOARD_ROLES}><DashboardRoute /></TenantRoute>} />
                   <Route path="daily-operations" element={<TenantRoute allowedRoles={OPERATIONS_ROLES}><DailyOperations /></TenantRoute>} />
                   <Route path="settings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><Settings /></TenantRoute>} />
+                  <Route path="google-classroom" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><GoogleClassroom /></TenantRoute>} />
                   <Route path="buildings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><BuildingManagement /></TenantRoute>} />
                   <Route path="classes" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Classes /></TenantRoute>} />
                   <Route path="teachers" element={<TenantRoute allowedRoles={TEACHERS_PAGE_ROLES}><Teachers /></TenantRoute>} />

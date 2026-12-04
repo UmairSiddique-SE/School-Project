@@ -1,16 +1,50 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { GoogleClassroomService } from '../google-classroom/google-classroom.service';
 
 @Injectable()
 export class AcademicsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly googleClassroom: GoogleClassroomService) {}
+
+  async getHomeworkSections(schoolId: string, user: any, subjectId?: string) {
+    const where: any = { class: { schoolId }, deletedAt: null };
+    let eligibleClassIds: string[] | undefined;
+    if (user?.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { schoolId, email: { equals: user.email, mode: 'insensitive' }, deletedAt: null, isActive: true },
+        select: { id: true },
+      });
+      if (!teacher) throw new NotFoundException('Teacher profile not found');
+      const assignments = await this.prisma.classSubject.findMany({
+        where: { teacherId: teacher.id, ...(subjectId ? { subjectId } : {}) },
+        select: { classId: true },
+      });
+      eligibleClassIds = [...new Set(assignments.map((item) => item.classId))];
+    } else if (subjectId) {
+      const assignments = await this.prisma.classSubject.findMany({
+        where: { subjectId, teacherId: { not: null }, class: { schoolId } },
+        select: { classId: true },
+      });
+      eligibleClassIds = [...new Set(assignments.map((item) => item.classId))];
+    }
+    if (eligibleClassIds) where.classId = { in: eligibleClassIds };
+    return this.prisma.section.findMany({
+      where, include: { class: { select: { id: true, name: true } } },
+      orderBy: [{ class: { name: 'asc' } }, { name: 'asc' }],
+    });
+  }
 
   async getHomework(schoolId: string, user?: any) {
     const where: any = { schoolId };
+    let studentId: string | undefined;
     if (user?.role === 'STUDENT') {
-      const student = await this.prisma.student.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { sectionId: true } });
+      const student = await this.prisma.student.findFirst({
+        where: { schoolId, email: user.email, deletedAt: null },
+        select: { id: true, sectionId: true },
+      });
       if (!student?.sectionId) return [];
       where.sectionId = student.sectionId;
+      studentId = student.id;
     } else if (user?.role === 'TEACHER') {
       const teacher = await this.prisma.teacher.findFirst({
         where: { schoolId, email: user.email, deletedAt: null, isActive: true },
@@ -19,38 +53,127 @@ export class AcademicsService {
       if (!teacher) throw new NotFoundException('Teacher profile not found');
       where.teacherId = teacher.id;
     }
-    return this.prisma.homework.findMany({ where, include: { section: { include: { class: true } }, subject: true, teacher: true }, orderBy: { createdAt: 'desc' } });
+    return this.prisma.homework.findMany({
+      where,
+      include: {
+        section: { include: { class: true } },
+        subject: true,
+        teacher: true,
+        submissions: {
+          ...(studentId ? { where: { studentId } } : {}),
+          include: { student: { select: { id: true, name: true, rollNo: true } } },
+          orderBy: { submittedAt: 'desc' },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
-  async createHomework(schoolId: string, teacherEmail: string | null, data: any) {
+  async createHomework(schoolId: string, teacherEmail: string | null, data: any, creatorUser?: any) {
     if (!data.title?.trim() || !data.dueDate) throw new BadRequestException('Title and due date are required');
-    if (!data.sectionId || !data.subjectId) throw new BadRequestException('Section and subject are required');
+    const sectionIds: string[] = Array.isArray(data.sectionIds) && data.sectionIds.length
+      ? Array.from(new Set<string>((data.sectionIds as unknown[]).map((id) => String(id).trim()).filter((id) => id.length > 0)))
+      : data.sectionId ? [String(data.sectionId)] : [];
+    if (!sectionIds.length || !data.subjectId) throw new BadRequestException('At least one section and a subject are required');
     const dueDate = new Date(data.dueDate);
     if (Number.isNaN(dueDate.getTime())) throw new BadRequestException('Invalid due date');
-    const [section, subject] = await Promise.all([
-      this.prisma.section.findFirst({ where: { id: data.sectionId, class: { schoolId }, deletedAt: null } }),
-      this.prisma.subject.findFirst({ where: { id: data.subjectId, schoolId, deletedAt: null } }),
-    ]);
-    if (!section) throw new NotFoundException('Section not found');
+
+    const sections = await this.prisma.section.findMany({
+      where: { id: { in: sectionIds }, class: { schoolId }, deletedAt: null },
+      include: { class: true },
+    });
+    if (sections.length !== sectionIds.length) throw new NotFoundException('One or more selected sections were not found in this school');
+    const subject = await this.prisma.subject.findFirst({ where: { id: data.subjectId, schoolId, deletedAt: null } });
     if (!subject) throw new NotFoundException('Subject not found');
-    let effectiveTeacherId: string | undefined = data.teacherId ? String(data.teacherId) : undefined;
+
+    let selectedTeacherId: string | undefined = data.teacherId ? String(data.teacherId) : undefined;
     if (teacherEmail) {
-      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: teacherEmail, deletedAt: null, isActive: true } });
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: { equals: teacherEmail, mode: 'insensitive' }, deletedAt: null, isActive: true } });
       if (!teacher) throw new NotFoundException('Teacher profile not found');
-      effectiveTeacherId = teacher.id;
+      selectedTeacherId = teacher.id;
     }
-    if (effectiveTeacherId) {
-      const teacher = await this.prisma.teacher.findFirst({ where: { id: effectiveTeacherId, schoolId, deletedAt: null } });
-      if (!teacher) throw new NotFoundException('Teacher not found');
-      const assignment = await this.prisma.classSubject.findFirst({ where: { classId: section.classId, subjectId: data.subjectId, teacherId: effectiveTeacherId } });
-      if (!assignment) throw new ForbiddenException('Teacher is not assigned to this subject for the selected class');
+
+    const assignments = await this.prisma.classSubject.findMany({
+      where: {
+        classId: { in: sections.map((section) => section.classId) },
+        subjectId: data.subjectId,
+        ...(selectedTeacherId ? { teacherId: selectedTeacherId } : { teacherId: { not: null } }),
+      },
+      select: { classId: true, teacherId: true },
+    });
+    const teacherByClass = new Map(assignments.filter((item) => item.teacherId).map((item) => [item.classId, item.teacherId as string]));
+    const unassigned = sections.filter((section) => !teacherByClass.has(section.classId));
+    if (unassigned.length) {
+      throw new ForbiddenException(`No eligible teacher is assigned to this subject for: ${unassigned.map((section) => `${section.class.name} - ${section.name}`).join(', ')}`);
     }
-    if (!effectiveTeacherId) throw new BadRequestException('Teacher is required');
-    return this.prisma.homework.create({ data: {
+
+    const teacherIds = [...new Set([...teacherByClass.values()])];
+    const activeTeachers = await this.prisma.teacher.findMany({
+      where: { id: { in: teacherIds }, schoolId, deletedAt: null, isActive: true },
+      select: { id: true },
+    });
+    const activeTeacherIds = new Set(activeTeachers.map((teacher) => teacher.id));
+    const inactiveSections = sections.filter((section) => !activeTeacherIds.has(teacherByClass.get(section.classId)!));
+    if (inactiveSections.length) throw new ForbiddenException('The assigned teacher for one or more selected classes is inactive');
+
+    const created = await this.prisma.$transaction(sections.map((section) => this.prisma.homework.create({ data: {
       title: data.title.trim(), description: data.description?.trim() || '', dueDate,
-      attachmentUrl: data.attachmentUrl || null, schoolId, sectionId: data.sectionId,
-      subjectId: data.subjectId, teacherId: effectiveTeacherId,
-    } });
+      attachmentUrl: data.attachmentUrl || null, schoolId, sectionId: section.id,
+      subjectId: data.subjectId, teacherId: teacherByClass.get(section.classId)!,
+    }, include: { section: { include: { class: true } }, subject: true, teacher: { select: { id: true, name: true } } } })));
+
+    const synced = creatorUser
+      ? await Promise.all(created.map((homework) => this.googleClassroom.publishHomework(creatorUser, homework)))
+      : created;
+    return { createdCount: synced.length, homework: synced };
+  }
+
+  async syncHomeworkSubmissions(id: string, schoolId: string, user: any) {
+    const homework = await this.prisma.homework.findFirst({ where: { id, schoolId } });
+    if (!homework) throw new NotFoundException('Homework not found');
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: { equals: user.email, mode: 'insensitive' }, deletedAt: null, isActive: true }, select: { id: true } });
+      if (!teacher || homework.teacherId !== teacher.id) throw new ForbiddenException('You can only sync submissions for your own homework');
+    }
+    return this.googleClassroom.syncHomeworkSubmissions(user, id);
+  }
+
+  async saveHomeworkSubmissions(id: string, schoolId: string, user: any, data: any) {
+    const homework = await this.prisma.homework.findFirst({ where: { id, schoolId } });
+    if (!homework) throw new NotFoundException('Homework not found');
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: { equals: user.email, mode: 'insensitive' }, deletedAt: null, isActive: true }, select: { id: true } });
+      if (!teacher || homework.teacherId !== teacher.id) throw new ForbiddenException('You can only evaluate your own homework');
+    }
+    if (!Array.isArray(data.submissions)) throw new BadRequestException('Submissions must be an array');
+    const studentIds = [...new Set<string>(data.submissions.map((item: any) => String(item.studentId || '')).filter((id: string) => id.length > 0))];
+    const students = await this.prisma.student.findMany({ where: { id: { in: studentIds }, schoolId, sectionId: homework.sectionId, deletedAt: null }, select: { id: true } });
+    const validIds = new Set(students.map((student) => student.id));
+    if (validIds.size !== studentIds.length) throw new BadRequestException('One or more students do not belong to this homework section');
+
+    let googleSynced = 0;
+    let googleSyncFailed = 0;
+    for (const item of data.submissions) {
+      const studentId = String(item.studentId);
+      const status = ['PENDING', 'SUBMITTED', 'CHECKED'].includes(item.status) ? item.status : 'PENDING';
+      const grade = item.grade === null || item.grade === undefined || String(item.grade).trim() === '' ? null : String(item.grade).trim();
+      const feedback = item.feedback === null || item.feedback === undefined ? null : String(item.feedback).trim();
+      const saved = await this.prisma.homeworkSubmission.upsert({
+        where: { homeworkId_studentId: { homeworkId: id, studentId } },
+        create: { homeworkId: id, studentId, status, grade, feedback },
+        update: { status, grade, feedback },
+        select: { googleSubmissionId: true },
+      });
+      if (saved.googleSubmissionId && grade && /^\d+(\.\d+)?$/.test(grade)) {
+        try {
+          const result = await this.googleClassroom.updateClassroomSubmissionGrade(user, id, saved.googleSubmissionId, Number(grade));
+          if (result.synced) googleSynced++;
+        } catch {
+          googleSyncFailed++;
+        }
+      }
+    }
+    return { saved: data.submissions.length, googleSynced, googleSyncFailed };
   }
 
   async deleteHomework(id: string, schoolId: string, teacherEmail?: string) {
