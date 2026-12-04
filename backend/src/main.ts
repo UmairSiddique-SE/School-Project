@@ -5,6 +5,28 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 
+function isAllowedOrigin(origin: string, configuredOrigins: string[], rootDomain: string) {
+  if (configuredOrigins.includes(origin)) return true;
+
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password) {
+      return false;
+    }
+
+    const suffix = `.${rootDomain}`;
+    if (!parsed.hostname.endsWith(suffix)) return false;
+
+    const subdomain = parsed.hostname.slice(0, -suffix.length);
+    return (
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain) &&
+      !['api', 'www', 'admin', 'app', 'mail', 'support', 'help', 'portal', 'login', 'super-admin'].includes(subdomain)
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function bootstrap() {
   const isProduction = process.env.NODE_ENV === 'production';
 
@@ -30,9 +52,17 @@ async function bootstrap() {
   const corsOrigins = configuredOrigins.length
     ? configuredOrigins
     : ['http://localhost:5173', 'http://localhost:5174'];
+  const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
+    .trim()
+    .toLowerCase()
+    .replace(/^\.+|\.+$/g, '');
 
   app.enableCors({
-    origin: corsOrigins,
+    origin: (origin, callback) => {
+      // Non-browser clients and same-origin requests do not send Origin.
+      if (!origin) return callback(null, true);
+      return callback(null, isAllowedOrigin(origin, corsOrigins, rootDomain));
+    },
     credentials: true,
   });
 
