@@ -21,4 +21,8 @@ describe('assertTenantAccess', () => {
   it('does not constrain requests without a tenant context', () => {
     expect(() => assertTenantAccess('SCHOOL_ADMIN', 'green-valley', undefined)).not.toThrow();
   });
+
+  it('rejects school API access when a required tenant context is missing', () => {
+    expect(() => assertTenantAccess('SCHOOL_ADMIN', 'green-valley', undefined, true)).toThrow(ForbiddenException);
+  });
 });
