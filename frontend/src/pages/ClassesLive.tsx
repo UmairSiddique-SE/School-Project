@@ -134,8 +134,9 @@ export default function ClassesLive() {
   const [subjectTeacherId,  setSubjectTeacherId]  = useState('');
 
   // Assign Subject form (Smart Checkbox Allocation)
-  const [assignClassId,     setAssignClassId]     = useState('');
-  const [allocationsMap,    setAllocationsMap]    = useState<Record<string, { checked: boolean; teacherId: string }>>({});
+  const [assignClassId,              setAssignClassId]              = useState('');
+  const [editingAllocationSubjectId, setEditingAllocationSubjectId] = useState<string | null>(null);
+  const [allocationsMap,             setAllocationsMap]             = useState<Record<string, { checked: boolean; teacherId: string }>>({});
 
   // Academic Year form
   const [sessionName,       setSessionName]       = useState('');
@@ -374,18 +375,28 @@ export default function ClassesLive() {
     if (!assignClassId) return toast.error('Select a class');
     setBusy(true);
     try {
-      const allocations = Object.entries(allocationsMap)
-        .filter(([, val]) => val.checked)
-        .map(([subjectId, val]) => ({
-          subjectId,
-          teacherId: val.teacherId || null,
-        }));
-      await apiClient.post('/classes/subjects/allocate', {
-        classId: assignClassId,
-        allocations,
-      });
+      if (editingAllocationSubjectId) {
+        await apiClient.post('/classes/subjects/assign', {
+          classId: assignClassId,
+          subjectId: editingAllocationSubjectId,
+          teacherId: allocationsMap[editingAllocationSubjectId]?.teacherId || null,
+        });
+        toast.success('Subject teacher updated ✓');
+      } else {
+        const allocations = Object.entries(allocationsMap)
+          .filter(([, val]) => val.checked)
+          .map(([subjectId, val]) => ({
+            subjectId,
+            teacherId: val.teacherId || null,
+          }));
+        await apiClient.post('/classes/subjects/allocate', {
+          classId: assignClassId,
+          allocations,
+        });
+        toast.success('Class subject allocations saved ✓');
+      }
+      setEditingAllocationSubjectId(null);
       setModal(null);
-      toast.success('Class subject allocations saved ✓');
       await load();
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Error saving subject allocations');
@@ -888,6 +899,7 @@ export default function ClassesLive() {
                                   <button
                                     onClick={() => {
                                       setAssignClassId(selectedClass.id);
+                                      setEditingAllocationSubjectId(as.subject.id);
                                       setModal('assign');
                                     }}
                                     className="text-amber-500 hover:bg-amber-500/10 p-1.5 rounded-lg transition"
@@ -1362,8 +1374,8 @@ export default function ClassesLive() {
       {/* 4. Smart Checkbox Subject Allocation Modal */}
       <ModalShell
         open={modal === 'assign'}
-        onClose={() => setModal(null)}
-        title="Allocate Subjects to Class"
+        onClose={() => { setEditingAllocationSubjectId(null); setModal(null); }}
+        title={editingAllocationSubjectId ? 'Edit Subject Teacher' : 'Allocate Subjects to Class'}
         icon={<UserCheck size={18} />}
         palette={PALETTE.assign}
       >
@@ -1391,7 +1403,9 @@ export default function ClassesLive() {
               </div>
             ) : (
               <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-                {subjects.map(s => {
+                {subjects
+                  .filter(s => !editingAllocationSubjectId || s.id === editingAllocationSubjectId)
+                  .map(s => {
                   const entry = allocationsMap[s.id] || { checked: false, teacherId: '' };
                   const isOpt = s.isOptional || s.subjectType === 'OPTIONAL';
                   return (
