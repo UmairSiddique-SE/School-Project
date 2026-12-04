@@ -1,5 +1,5 @@
-import { Controller, Get, Post, Query, UseGuards, Body, Res, BadRequestException, Param } from '@nestjs/common';
-import { Response } from 'express';
+import { Controller, Get, Post, Query, UseGuards, Res, BadRequestException, Param } from '@nestjs/common';
+import type { Response } from 'express';
 import { GoogleClassroomService } from './google-classroom.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
