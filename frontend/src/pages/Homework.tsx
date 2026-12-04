@@ -452,6 +452,13 @@ export default function Homework() {
                 </div>
 
                 <div className="mt-5 pt-3 border-t border-border space-y-2">
+                  {user?.role === 'STUDENT' && h.submissions?.[0] && (
+                    <div className="rounded-lg bg-muted/40 px-3 py-2 text-[11px]">
+                      <span className="font-semibold">Your submission:</span> {h.submissions[0].status || 'PENDING'}
+                      {h.submissions[0].grade && <span className="ml-2 font-semibold">Grade: {h.submissions[0].grade}</span>}
+                      {h.submissions[0].feedback && <p className="mt-1 text-muted-foreground">Teacher feedback: {h.submissions[0].feedback}</p>}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-xs">
                     <span
                       className={`inline-flex items-center gap-1 font-semibold ${
