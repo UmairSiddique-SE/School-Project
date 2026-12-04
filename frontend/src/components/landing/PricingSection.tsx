@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Check, Star, Crown, Zap, ArrowRight, Loader2, RefreshCw } from "lucide-react";
+import { Check, Star, ArrowRight, Loader2, RefreshCw } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
 export type PublicPlan = {
@@ -17,10 +17,8 @@ export type PublicPlan = {
   features: string[];
 };
 
-const styles: Record<string, { icon: typeof Zap; gradient: string; border: string; badge?: string }> = {
-  FREE_TRIAL: { icon: Zap, gradient: "from-sky-500 to-cyan-600", border: "border-sky-400/30" },
-  PROFESSIONAL: { icon: Star, gradient: "from-[#5577F5] via-[#49D6E8] to-[#8B7CF6]", border: "border-[#49D6E8]/40", badge: "POPULAR TIER" },
-  PREMIUM: { icon: Crown, gradient: "from-emerald-500 to-teal-600", border: "border-emerald-400/40", badge: "MAX SCALE" },
+const styles: Record<string, { icon: typeof Star; gradient: string; border: string; badge?: string }> = {
+  PROFESSIONAL: { icon: Star, gradient: "from-[#5577F5] via-[#49D6E8] to-[#8B7CF6]", border: "border-[#49D6E8]/40", badge: "ALL-INCLUSIVE" },
 };
 
 const limit = (value: number, label: string) =>
@@ -67,7 +65,7 @@ export const PricingSection: React.FC = () => {
             A plan that grows with your institution.
           </h2>
           <p className="mt-4 text-sm sm:text-base text-[#94A3B8]">
-            Choose the subscription tier configured for your school. Live rates fetched directly from our platform database.
+            One transparent monthly subscription with unlimited students, staff and core school management features.
           </p>
         </div>
 
@@ -91,7 +89,7 @@ export const PricingSection: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div className="grid md:grid-cols-3 gap-6 items-stretch">
+          <div className="mx-auto grid max-w-2xl grid-cols-1 gap-6 items-stretch">
             {plans.map((plan, idx) => {
               const style = styles[plan.planKey] || styles.PROFESSIONAL;
               const Icon = style.icon;
