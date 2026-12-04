@@ -9,6 +9,7 @@ import { PendingSchoolRegistrationService } from './pending-school-registration.
 import { SchoolRegistrationService } from './school-registration.service';
 import { Throttle } from '@nestjs/throttler';
 import { parseDurationMs } from '../../config/env.config';
+import { isAllowedSchoolOrigin } from '../../common/utils/tenant-origin';
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -48,8 +49,15 @@ export class AuthController {
         return '';
       }
     });
+    const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
+      .trim()
+      .toLowerCase()
+      .replace(/^\\.+|\\.+$/g, '');
 
-    if (!requestOrigin || !allowedOrigins.includes(requestOrigin)) {
+    if (
+      !requestOrigin ||
+      !isAllowedSchoolOrigin(requestOrigin, allowedOrigins, rootDomain)
+    ) {
       throw new ForbiddenException('Refresh cookie request origin is not allowed');
     }
   }
