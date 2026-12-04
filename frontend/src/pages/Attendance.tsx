@@ -23,7 +23,7 @@ interface Student {
 
 interface AttendanceRecord {
   studentId: string;
-  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE';
+  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE' | null;
   remarks?: string;
 }
 
@@ -136,7 +136,7 @@ export default function Attendance() {
     try {
       const res = await apiClient.get(`/attendance/section/${sectionId}?date=${selectedDate}`);
       if (requestId !== rosterRequest.current) return;
-      const studentsData: Student[] = Array.isArray(res.data?.students) ? res.data.students : [];
+      const studentsData: Student[] = Array.isArray(res.data?.students) ? [...res.data.students].sort((a, b) => String(a.rollNo || '').localeCompare(String(b.rollNo || ''), undefined, { numeric: true, sensitivity: 'base' })) : [];
       setStudents(studentsData);
 
       const initialAttendance: Record<string, AttendanceRecord> = {};
@@ -144,7 +144,7 @@ export default function Attendance() {
         const existingRecord = res.data?.records?.find((r: any) => r.studentId === student.id);
         initialAttendance[student.id] = {
           studentId: student.id,
-          status: existingRecord?.status || 'PRESENT',
+          status: existingRecord?.status ?? null,
           remarks: existingRecord?.remarks || '',
         };
       });
@@ -198,7 +198,11 @@ export default function Attendance() {
     }
     setSaving(true);
     try {
-      const records = Object.values(attendance);
+      const records = Object.values(attendance).filter((record) => Boolean(record.status));
+      if (!records.length) {
+        toast.error('Please mark at least one student before saving attendance.');
+        return;
+      }
       await apiClient.post('/attendance/mark', {
         sectionId: selectedClass,
         date: selectedDate,
@@ -262,7 +266,7 @@ export default function Attendance() {
   const exportCsv = () => {
     const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = filteredStudents.map((s) => {
-      const rec = attendance[s.id] || { status: 'PRESENT', remarks: '' };
+      const rec = attendance[s.id] || { status: 'UNMARKED', remarks: '' };
       return [s.rollNo || '', s.name, s.admissionNo || '', rec.status, rec.remarks || ''].map(escape).join(',');
     });
     const csv = ['Roll No,Student Name,Admission No,Status,Remarks', ...rows].join('\n');
@@ -307,12 +311,12 @@ export default function Attendance() {
         case 'LEAVE':
           return '<span style="background:#e0e7ff;color:#3730a3;font-weight:800;padding:3px 8px;border-radius:4px;font-size:10px;">LEAVE</span>';
         default:
-          return st;
+          return '<span style="background:#f1f5f9;color:#475569;font-weight:800;padding:3px 8px;border-radius:4px;font-size:10px;">UNMARKED</span>';
       }
     };
 
     const rowsHtml = filteredStudents.map((s, idx) => {
-      const rec = attendance[s.id] || { status: 'PRESENT', remarks: '' };
+      const rec = attendance[s.id] || { status: 'UNMARKED', remarks: '' };
       return `
         <tr style="border-bottom: 1px solid #e2e8f0; font-size: 11px;">
           <td style="padding: 6px 8px; text-align: center; color: #64748b;">${idx + 1}</td>
@@ -723,11 +727,14 @@ export default function Attendance() {
               </thead>
               <tbody className="divide-y divide-border">
                 {filteredStudents.map((s) => {
-                  const record = attendance[s.id] || { studentId: s.id, status: 'PRESENT' as const, remarks: '' };
+                  const record = attendance[s.id] || { studentId: s.id, status: null, remarks: '' };
                   return (
                     <tr key={s.id} className="hover:bg-accent/30 transition-colors duration-150">
                       <td className="px-5 py-3.5 text-xs font-mono font-bold text-slate-900 dark:text-foreground">
-                        {s.rollNo || '—'}
+                        <span className="inline-flex items-center gap-1.5">
+                          {s.rollNo || '—'}
+                          {record.status && <CheckCircle size={14} className="text-emerald-500" aria-label="Attendance marked" />}
+                        </span>
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
@@ -741,7 +748,8 @@ export default function Attendance() {
                         {s.admissionNo || '—'}
                       </td>
                       <td className="px-4 py-3.5">
-                        <div className="flex items-center justify-center gap-1.5">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          {!record.status && <span className="mr-1 text-[10px] font-semibold text-muted-foreground">Not marked</span>}
                           {STATUS_OPTIONS.map((opt) => {
                             const isSelected = record.status === opt.value;
                             const Icon = opt.icon;
