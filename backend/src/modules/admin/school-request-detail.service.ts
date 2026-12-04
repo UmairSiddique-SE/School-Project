@@ -33,7 +33,7 @@ export class SchoolRequestDetailService {
             select: { id: true, plan: true, amount: true, method: true, reference: true, screenshotUrl: true, status: true, submittedAt: true, reviewedAt: true, createdAt: true },
           })
         : Promise.resolve([]),
-      this.prisma.platformPlan.findUnique({ where: { planKey: request.requestedPlan || 'FREE_TRIAL' } }),
+      this.prisma.platformPlan.findUnique({ where: { planKey: request.requestedPlan || 'PROFESSIONAL' } }),
     ]);
 
     const latestPayment = payments[0] || null;
