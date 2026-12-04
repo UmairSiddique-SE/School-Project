@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import apiClient from '@/api/apiClient';
 
-type Course = { id: string; sectionId: string; googleCourseId: string; name: string; alternateLink?: string | null; section?: { name: string; class?: { name: string } } };
+type Course = { id: string; sectionId: string; googleCourseId: string; name: string; alternateLink?: string | null; sectionName?: string | null; section?: { name: string; class?: { name: string } } };
 type Status = { connected: boolean; connection?: { googleEmail: string; role: string; connectedAt: string } | null };
 
 export default function GoogleClassroom() {
