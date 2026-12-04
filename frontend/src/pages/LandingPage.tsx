@@ -23,14 +23,22 @@ export default function LandingPage() {
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
 
   useEffect(() => {
-    const prevHtmlBg = document.documentElement.style.background;
+    const root = document.documentElement;
+    const prevHtmlBg = root.style.background;
     const prevBodyBg = document.body.style.background;
+    const prevScheme = root.style.colorScheme;
     const bg = theme === "dark" ? "#07111f" : "#f5f7ff";
-    document.documentElement.style.background = bg;
+
+    root.classList.toggle("dark", theme === "dark");
+    root.classList.toggle("light", theme === "light");
+    root.style.colorScheme = theme;
+    root.style.background = bg;
     document.body.style.background = bg;
+
     return () => {
-      document.documentElement.style.background = prevHtmlBg;
+      root.style.background = prevHtmlBg;
       document.body.style.background = prevBodyBg;
+      root.style.colorScheme = prevScheme;
     };
   }, [theme]);
 
