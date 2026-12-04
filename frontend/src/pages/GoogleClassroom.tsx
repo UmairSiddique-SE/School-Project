@@ -15,6 +15,7 @@ export default function GoogleClassroom() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
+  const [enrolling, setEnrolling] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,6 +67,16 @@ export default function GoogleClassroom() {
     } finally { setInviting(null); }
   };
 
+  const enroll = async (sectionId: string) => {
+    setEnrolling(sectionId);
+    try {
+      const { data } = await apiClient.post(`/integrations/google-classroom/courses/${sectionId}/enroll-students`);
+      toast.success(`Student enrollment: ${data.enrolled} added, ${data.skipped} skipped, ${data.failed} failed`);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to enroll students');
+    } finally { setEnrolling(null); }
+  };
+
   const disconnect = async () => {
     setBusy(true);
     try { await apiClient.post('/integrations/google-classroom/disconnect'); toast.success('Google account disconnected'); await load(); }
@@ -105,7 +116,7 @@ export default function GoogleClassroom() {
       {loading ? <p className="text-sm text-muted-foreground">Loading classes…</p> : courses.length === 0 ? <div className="rounded-2xl border border-dashed border-border p-8 text-center"><School className="mx-auto mb-2 text-muted-foreground" size={28}/><p className="font-semibold">No Google Classroom courses yet</p><p className="mt-1 text-xs text-muted-foreground">{isAdmin ? 'Connect the admin account and create missing classrooms.' : 'Ask your school admin to create the classes and invite you as a co-teacher.'}</p></div> :
       <div className="space-y-3">{courses.map(course => <article key={course.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border p-4">
         <div className="flex min-w-0 items-center gap-3"><div className="rounded-xl bg-blue-500/10 p-2 text-blue-600"><BookOpen size={18}/></div><div className="min-w-0"><p className="truncate font-semibold">{course.name}</p><p className="text-xs text-muted-foreground">{course.section?.class?.name || 'Class'} · Section {course.section?.name || course.sectionName || ''}</p></div></div>
-        <div className="flex items-center gap-2">{isAdmin && <button disabled={inviting === course.sectionId || !status.connected} onClick={() => invite(course.sectionId)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">{inviting === course.sectionId ? <Loader2 className="animate-spin" size={14}/> : <Users size={14}/>} Invite teachers</button>}{course.alternateLink && <a href={course.alternateLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"><ExternalLink size={14}/> Open Classroom</a>}</div>
+        <div className="flex items-center gap-2">{isAdmin && <button disabled={inviting === course.sectionId || !status.connected} onClick={() => invite(course.sectionId)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">{inviting === course.sectionId ? <Loader2 className="animate-spin" size={14}/> : <Users size={14}/>} Invite teachers</button>}{isAdmin && <button disabled={enrolling === course.sectionId || !status.connected} onClick={() => enroll(course.sectionId)} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold disabled:opacity-50">{enrolling === course.sectionId ? <Loader2 className="animate-spin" size={14}/> : <Users size={14}/>} Enroll students</button>}{course.alternateLink && <a href={course.alternateLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"><ExternalLink size={14}/> Open Classroom</a>}</div>
       </article>)}</div>}
     </section>
     <p className="flex items-start gap-2 text-xs text-muted-foreground"><CheckCircle2 className="mt-0.5 shrink-0 text-emerald-600" size={15}/> Google Drive stores Classroom assignment and student work files. SchoolOS stores course mappings and academic records; it does not copy student files into Cloudinary through this integration.</p>
