@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { CheckCircle2, Sparkles, ArrowRight, Globe2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { PRICING_FEATURES } from "@/data/schoolosData";
@@ -39,7 +39,7 @@ export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => {
             One plan. <span className="so-gradient-text">No per-student billing.</span>
           </h2>
           <p className="mt-4 text-base leading-relaxed" style={{ color: "var(--so-body)" }}>
-            Everything a school needs to operate, in a single subscription â€” with unlimited users,
+            Everything a school needs to operate, in a single subscription — with unlimited users,
             so your team never gets locked out of a screen because of a seat count.
           </p>
 
@@ -114,13 +114,13 @@ export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => {
                   <span className="so-gradient-text">{price}</span>
                 </span>
                 <span className="text-sm font-semibold" style={{ color: "var(--so-muted)" }}>
-                  / month{annual ? " Â· billed yearly" : ""}
+                  / month{annual ? " · billed yearly" : ""}
                 </span>
               </div>
 
               <p className="mt-5 text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
                 Unlimited students, unlimited staff, unlimited portals. Setup, data import
-                assistance and guided onboarding are included â€” there is no implementation fee and
+                assistance and guided onboarding are included — there is no implementation fee and
                 no charge per login.
               </p>
 
@@ -156,7 +156,7 @@ export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => {
               </div>
 
               <p className="mt-4 text-xs" style={{ color: "var(--so-muted)" }}>
-                14-day guided trial Â· Cancel anytime Â· Full data export if you ever leave
+                14-day guided trial · Cancel anytime · Full data export if you ever leave
               </p>
             </div>
 
@@ -183,5 +183,3 @@ export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => {
     </section>
   );
 };
-
-

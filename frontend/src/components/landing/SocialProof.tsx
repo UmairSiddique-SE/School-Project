@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { ShieldCheck, Smartphone, Layers3, Globe2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { TRUST_ITEMS } from "@/data/schoolosData";
@@ -16,7 +16,7 @@ const PILLARS = [
     icon: Smartphone,
     title: "Built for the phone in their hand",
     description:
-      "Teachers mark attendance between periods, parents check dues on the bus home â€” the interface fits real school days.",
+      "Teachers mark attendance between periods, parents check dues on the bus home — the interface fits real school days.",
     tone: "text-violet-400",
     bg: "bg-violet-500/10",
   },
@@ -107,5 +107,3 @@ export const SocialProof: React.FC = () => {
     </section>
   );
 };
-
-

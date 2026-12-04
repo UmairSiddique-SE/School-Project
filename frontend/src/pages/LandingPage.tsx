@@ -40,7 +40,8 @@ export default function LandingPage() {
         theme === "dark" ? "schoolos-dark" : "schoolos-light"
       }`}
       style={{
-        background:
+        backgroundColor: theme === "dark" ? "#07111f" : "#f5f7ff",
+        backgroundImage:
           theme === "dark"
             ? "radial-gradient(ellipse at 12% 4%, rgba(30, 105, 143, 0.28), transparent 36%), radial-gradient(ellipse at 90% 18%, rgba(94, 72, 160, 0.24), transparent 38%), linear-gradient(145deg, #07111f 0%, #0b1c2d 48%, #15182e 100%)"
             : "radial-gradient(ellipse at 9% 5%, rgba(143, 208, 225, 0.34), transparent 34%), radial-gradient(ellipse at 92% 12%, rgba(190, 174, 238, 0.3), transparent 36%), linear-gradient(145deg, #f8fbff 0%, #eff3ff 52%, #f7f1ff 100%)",

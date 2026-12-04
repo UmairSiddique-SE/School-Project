@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Star, Quote } from "lucide-react";
 import { motion } from "framer-motion";
 import { TESTIMONIALS } from "@/data/schoolosData";
@@ -71,7 +71,7 @@ export const Testimonials: React.FC = () => {
                   className="mt-3 text-sm leading-relaxed sm:text-base"
                   style={{ color: "var(--so-body)" }}
                 >
-                  â€œ{t.quote}â€
+                  “{t.quote}”
                 </blockquote>
               </div>
 
@@ -102,5 +102,3 @@ export const Testimonials: React.FC = () => {
     </section>
   );
 };
-
-

@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Menu, X, Sun, Moon, ArrowRight, LogIn } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Logo } from "./Logo";
@@ -27,7 +27,8 @@ export const Navbar: React.FC<NavbarProps> = ({ theme, onToggleTheme, onOpenModa
     <header
       className="sticky top-0 z-40 border-b backdrop-blur-2xl transition-colors duration-300"
       style={{
-        background: "var(--so-header-bg)",
+        backgroundColor: theme === "dark" ? "rgba(7, 17, 31, 0.90)" : "rgba(249, 251, 255, 0.92)",
+        color: theme === "dark" ? "#f4f7ff" : "#17243a",
         borderColor: "var(--so-line)",
         boxShadow: "0 10px 38px rgba(0,0,0,0.12)",
       }}
@@ -157,5 +158,3 @@ export const Navbar: React.FC<NavbarProps> = ({ theme, onToggleTheme, onOpenModa
     </header>
   );
 };
-
-

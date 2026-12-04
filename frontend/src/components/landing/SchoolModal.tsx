@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { X, CheckCircle2, ArrowRight, ShieldCheck, Users } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { ModalType } from "./Navbar";
@@ -90,8 +90,8 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                   {type === "register"
                     ? "Share a few details and our onboarding team will prepare your workspace, portals and school website."
                     : type === "login"
-                      ? "Choose your role â€” each one opens a different, permission-locked view of the school."
-                      : "A 30-minute walkthrough of admissions, attendance, fees and results â€” tailored to your school's structure."}
+                      ? "Choose your role — each one opens a different, permission-locked view of the school."
+                      : "A 30-minute walkthrough of admissions, attendance, fees and results — tailored to your school's structure."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -202,7 +202,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                     style={{ color: "var(--so-muted)" }}
                   >
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                    Encrypted sessions Â· OTP verification Â· Your data stays yours
+                    Encrypted sessions · OTP verification · Your data stays yours
                   </p>
                 </form>
               </>
@@ -233,5 +233,3 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
     </AnimatePresence>
   );
 };
-
-

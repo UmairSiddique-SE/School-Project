@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Plus, Minus, HelpCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FAQS } from "@/data/schoolosData";
@@ -92,5 +92,3 @@ export const FAQ: React.FC = () => {
     </section>
   );
 };
-
-

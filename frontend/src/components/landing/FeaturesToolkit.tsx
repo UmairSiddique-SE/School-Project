@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { motion } from "framer-motion";
 import { TOOLKIT_MODULES } from "@/data/schoolosData";
 
@@ -46,7 +46,7 @@ export const FeaturesToolkit: React.FC = () => {
               Twelve modules. <span className="so-gradient-text">One login.</span>
             </h2>
             <p className="mt-4 text-base leading-relaxed" style={{ color: "var(--so-body)" }}>
-              Everything a school office, a classroom and a family need â€” already connected, so no
+              Everything a school office, a classroom and a family need — already connected, so no
               one exports anything twice.
             </p>
           </div>
@@ -120,7 +120,7 @@ export const FeaturesToolkit: React.FC = () => {
             style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
           >
             <p className="text-sm font-semibold" style={{ color: "var(--so-muted)" }}>
-              No modules in this category yet â€” select â€œEverythingâ€ to browse the full toolkit.
+              No modules in this category yet — select “Everything” to browse the full toolkit.
             </p>
           </div>
         )}
@@ -128,5 +128,3 @@ export const FeaturesToolkit: React.FC = () => {
     </section>
   );
 };
-
-

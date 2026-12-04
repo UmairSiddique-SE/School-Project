@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import {
   ArrowRight,
   Play,
@@ -74,7 +74,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenModal }) => {
                 className="mt-6 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg"
               >
                 Admissions, attendance, fee vouchers, exams, staff, timetables and parent
-                communication â€” one connected workspace that replaces registers, receipt books and
+                communication — one connected workspace that replaces registers, receipt books and
                 end-of-month panic.
               </motion.p>
 
@@ -192,5 +192,3 @@ export const Hero: React.FC<HeroProps> = ({ onOpenModal }) => {
     </section>
   );
 };
-
-

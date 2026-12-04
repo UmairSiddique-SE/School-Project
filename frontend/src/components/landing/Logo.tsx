@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 
 interface LogoProps {
   className?: string;
@@ -7,7 +7,7 @@ interface LogoProps {
 }
 
 /**
- * SchoolOS brand mark â€” a faceted graduation cap sitting above an open base,
+ * SchoolOS brand mark — a faceted graduation cap sitting above an open base,
  * drawn as vector paths so it scales cleanly and reverses to one colour.
  */
 export const LogoMark: React.FC<{ className?: string; size?: number; mono?: boolean }> = ({
@@ -89,5 +89,3 @@ export const Logo: React.FC<LogoProps> = ({ className = "", size = 36, showWordm
     )}
   </div>
 );
-
-

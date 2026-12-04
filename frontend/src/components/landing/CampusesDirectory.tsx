@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { MapPin, ArrowUpRight, LogIn, Globe2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { CAMPUSES } from "@/data/schoolosData";
@@ -30,7 +30,7 @@ export const CampusesDirectory: React.FC<CampusesDirectoryProps> = ({ onOpenModa
             <div className="relative z-10 flex h-full min-h-[300px] flex-col justify-end p-7">
               <Globe2 className="h-6 w-6 text-cyan-300" />
               <p className="mt-3 text-xl font-extrabold leading-snug text-white">
-                Every school gets its own public website, admission form and portals â€” live on the
+                Every school gets its own public website, admission form and portals — live on the
                 SchoolOS cloud in minutes.
               </p>
               <p className="mt-2 text-xs text-slate-300">
@@ -56,7 +56,7 @@ export const CampusesDirectory: React.FC<CampusesDirectoryProps> = ({ onOpenModa
             </h2>
             <p className="mt-4 max-w-xl text-base leading-relaxed" style={{ color: "var(--so-body)" }}>
               Grammar schools, international academies, girls' colleges and coaching institutes all
-              run on the same platform â€” configured around their own classes, fee heads and boards.
+              run on the same platform — configured around their own classes, fee heads and boards.
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
@@ -140,5 +140,3 @@ export const CampusesDirectory: React.FC<CampusesDirectoryProps> = ({ onOpenModa
     </section>
   );
 };
-
-

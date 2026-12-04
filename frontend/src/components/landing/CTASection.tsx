@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { ArrowRight, LogIn, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import type { ModalType } from "./Navbar";
@@ -38,7 +38,7 @@ export const CTASection: React.FC<CTASectionProps> = ({ onOpenModal }) => {
             <div className="mx-auto max-w-3xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-bold text-cyan-200 backdrop-blur-md">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Free guided setup Â· No card required
+                Free guided setup · No card required
               </div>
 
               <h2 className="mt-6 text-3xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl">
@@ -79,5 +79,3 @@ export const CTASection: React.FC<CTASectionProps> = ({ onOpenModal }) => {
     </section>
   );
 };
-
-

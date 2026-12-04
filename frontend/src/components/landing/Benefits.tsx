@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Check, ArrowRight, Quote } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PERSONAS } from "@/data/schoolosData";
@@ -30,7 +30,7 @@ export const Benefits: React.FC<BenefitsProps> = ({ onOpenModal }) => {
             Different jobs. <span className="so-gradient-text">One source of truth.</span>
           </h2>
           <p className="mt-4 text-base leading-relaxed" style={{ color: "var(--so-body)" }}>
-            The same records, shaped for the person looking at them â€” so nobody argues about which
+            The same records, shaped for the person looking at them — so nobody argues about which
             register is correct.
           </p>
         </div>
@@ -139,13 +139,13 @@ export const Benefits: React.FC<BenefitsProps> = ({ onOpenModal }) => {
         <div className="so-card mt-6 flex flex-col items-start gap-5 rounded-[2rem] p-7 sm:flex-row sm:items-center sm:p-9">
           <Quote className="h-8 w-8 shrink-0 opacity-30" />
           <p className="text-lg font-semibold leading-relaxed sm:text-xl">
-            â€œThe first week after go-live, our accounts office got four afternoons back. That is four
-            afternoons of actual school work that used to disappear into fee slips.â€
+            “The first week after go-live, our accounts office got four afternoons back. That is four
+            afternoons of actual school work that used to disappear into fee slips.”
           </p>
           <div className="shrink-0">
             <p className="text-sm font-bold">Ayesha Raza</p>
             <p className="text-xs" style={{ color: "var(--so-muted)" }}>
-              Administrator Â· Crescent Valley College
+              Administrator · Crescent Valley College
             </p>
           </div>
         </div>
@@ -153,5 +153,3 @@ export const Benefits: React.FC<BenefitsProps> = ({ onOpenModal }) => {
     </section>
   );
 };
-
-

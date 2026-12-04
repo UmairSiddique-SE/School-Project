@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Mail, ArrowRight, CheckCircle2, MapPin, Phone } from "lucide-react";
 import { Logo } from "./Logo";
 
@@ -24,7 +24,7 @@ export const Footer: React.FC = () => {
           <div className="lg:col-span-4">
             <Logo size={38} />
             <p className="mt-5 max-w-sm text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
-              SchoolOS is the school operating system for ambitious institutions â€” admissions,
+              SchoolOS is the school operating system for ambitious institutions — admissions,
               academics, finance and family communication, finally working from the same record.
             </p>
 
@@ -39,7 +39,7 @@ export const Footer: React.FC = () => {
               </p>
               <p className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 opacity-60" />
-                Gulberg III, Lahore Â· Dubai Internet City
+                Gulberg III, Lahore · Dubai Internet City
               </p>
             </div>
 
@@ -75,7 +75,7 @@ export const Footer: React.FC = () => {
               ) : (
                 <p className="mt-2.5 inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
-                  You're on the list â€” updates are on the way.
+                  You're on the list — updates are on the way.
                 </p>
               )}
             </div>
@@ -154,7 +154,7 @@ export const Footer: React.FC = () => {
           className="mt-14 flex flex-col items-center justify-between gap-4 border-t pt-8 text-xs sm:flex-row"
           style={{ borderColor: "var(--so-line)", color: "var(--so-muted)" }}
         >
-          <p>Â© {new Date().getFullYear()} SchoolOS. Built for schools that would rather be teaching.</p>
+          <p>© {new Date().getFullYear()} SchoolOS. Built for schools that would rather be teaching.</p>
           <div className="flex flex-wrap gap-6">
             <a href="#faq">Privacy Policy</a>
             <a href="#faq">Terms of Service</a>
@@ -165,5 +165,3 @@ export const Footer: React.FC = () => {
     </footer>
   );
 };
-
-

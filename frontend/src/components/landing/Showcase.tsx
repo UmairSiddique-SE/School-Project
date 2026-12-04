@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { CheckCircle2, ArrowRight, Play, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { TOUR_TABS } from "@/data/schoolosData";
@@ -35,7 +35,7 @@ export const Showcase: React.FC<ShowcaseProps> = ({ onOpenModal }) => {
             </h2>
           </div>
           <p className="max-w-sm text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
-            Four workflows cover most of the paperwork in a school. Click through each one â€” every
+            Four workflows cover most of the paperwork in a school. Click through each one — every
             number below is a live sample from a demo campus.
           </p>
         </div>
@@ -184,5 +184,3 @@ export const Showcase: React.FC<ShowcaseProps> = ({ onOpenModal }) => {
     </section>
   );
 };
-
-
