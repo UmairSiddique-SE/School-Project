@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, UseGuards, Body, Res, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Query, UseGuards, Body, Res, BadRequestException, Param } from '@nestjs/common';
 import { Response } from 'express';
 import { GoogleClassroomService } from './google-classroom.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -43,9 +43,9 @@ export class GoogleClassroomController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Post('courses/:sectionId/invite-teachers')
   @Roles('SCHOOL_ADMIN')
-  inviteTeachers(@CurrentUser() user: any, @Body() body: { sectionId: string }) {
-    if (!body?.sectionId) throw new BadRequestException('sectionId is required');
-    return this.service.inviteSectionTeachers(user, body.sectionId);
+  inviteTeachers(@CurrentUser() user: any, @Param('sectionId') sectionId: string) {
+    if (!sectionId) throw new BadRequestException('sectionId is required');
+    return this.service.inviteSectionTeachers(user, sectionId);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
