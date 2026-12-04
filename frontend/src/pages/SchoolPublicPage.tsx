@@ -45,7 +45,7 @@ export default function SchoolPublicPage({ slug }: { slug: string }) {
   }
 
   if (error || !school) {
-    return <main className="min-h-screen grid place-items-center bg-slate-50 px-6 text-center"><div className="max-w-lg"><School className="mx-auto mb-4 text-slate-400" size={42} /><h1 className="text-2xl font-bold text-slate-900">School website unavailable</h1><p className="mt-2 text-slate-600">{error || "School not found."}</p><Link to="/" className="mt-6 inline-flex rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white">Visit SchoolOS</Link></div></main>;
+    return <main className="min-h-screen grid place-items-center bg-slate-50 px-6 text-center"><div className="max-w-lg"><School className="mx-auto mb-4 text-slate-400" size={42} /><h1 className="text-2xl font-bold text-slate-900">School website unavailable</h1><p className="mt-2 text-slate-600">{error || "School not found."}</p><a href="https://schoolos.click/" className="mt-6 inline-flex rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white">Visit SchoolOS</a></div></main>;
   }
 
   const contactEmail = school.adminContact?.email || school.email;
