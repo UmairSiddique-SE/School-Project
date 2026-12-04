@@ -5,7 +5,7 @@ describe('AttendanceService notification preference', () => {
     section: { findFirst: jest.fn() },
     student: { findMany: jest.fn() },
     academicYear: { findFirst: jest.fn() },
-    attendance: { upsert: jest.fn() },
+    attendance: { upsert: jest.fn(), findMany: jest.fn() },
     user: { findMany: jest.fn() },
     $transaction: jest.fn(),
   };
@@ -36,6 +36,29 @@ describe('AttendanceService notification preference', () => {
     date: '2026-11-30',
     records: [{ studentId: 'student-a', status: 'PRESENT' }],
   };
+
+  it('returns unmarked students without defaulting them to Present and orders by roll number', async () => {
+    prisma.student.findMany.mockResolvedValueOnce([
+      { id: 'student-b', name: 'Second Student', rollNo: '10', admissionNo: 'A10' },
+      { id: 'student-a', name: 'First Student', rollNo: '2', admissionNo: 'A2' },
+    ]);
+    prisma.attendance.findMany.mockResolvedValueOnce([]);
+
+    const result = await service.getAttendanceForSection('school-a', 'section-a', '2026-11-30', { role: 'SCHOOL_ADMIN' });
+
+    expect(prisma.student.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      orderBy: [{ rollNo: 'asc' }, { name: 'asc' }],
+    }));
+    expect(result.students.every((student: any) => student.status === null)).toBe(true);
+  });
+
+  it('rejects unmarked records instead of silently saving them as Present', async () => {
+    await expect(service.markAttendance(
+      'school-a',
+      { ...attendanceInput, records: [{ studentId: 'student-a' }] },
+      { role: 'SCHOOL_ADMIN' },
+    )).rejects.toThrow('Attendance status must be PRESENT, ABSENT, LATE, or LEAVE');
+  });
 
   it('does not send notifications when the teacher disables them', async () => {
     await service.markAttendance(
