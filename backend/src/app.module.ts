@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -20,6 +20,7 @@ import { NotificationModule } from './modules/notification/notification.module';
 import { MediaModule } from './modules/media/media.module';
 import { GatePassModule } from './modules/gate-pass/gate-pass.module';
 import { StudentAccountInterceptor } from './common/interceptors/student-account-interceptor';
+import { TenantMiddleware } from './common/middleware/tenant.middleware';
 
 @Module({
   imports: [
@@ -44,7 +45,14 @@ import { StudentAccountInterceptor } from './common/interceptors/student-account
   controllers: [AppController],
   providers: [
     AppService,
+    TenantMiddleware,
     { provide: APP_INTERCEPTOR, useClass: StudentAccountInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(TenantMiddleware)
+      .forRoutes({ path: '*', method: RequestMethod.ALL });
+  }
+}
