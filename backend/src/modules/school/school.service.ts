@@ -189,6 +189,219 @@ export class SchoolService {
     }
   }
 
+  private sanitizeStr(val: unknown, maxLen = 2000): string {
+    if (typeof val !== 'string') return '';
+    return val.replace(/<[^>]*>?/gm, '').trim().slice(0, maxLen);
+  }
+
+  private sanitizeUrl(val: unknown): string {
+    if (typeof val !== 'string') return '';
+    const trimmed = val.trim();
+    if (!trimmed) return '';
+    if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed.slice(0, 1000);
+    return '';
+  }
+
+  private sanitizeColor(val: unknown, fallback: string): string {
+    if (typeof val === 'string' && /^#[0-9a-f]{6}$/i.test(val.trim())) return val.trim();
+    return fallback;
+  }
+
+  private sanitizeWebsiteConfig(raw: any) {
+    const cfg = raw && typeof raw === 'object' ? raw : {};
+    const vis = cfg.sectionVisibility && typeof cfg.sectionVisibility === 'object' ? cfg.sectionVisibility : {};
+    return {
+      primaryColor: this.sanitizeColor(cfg.primaryColor, '#0B1930'),
+      secondaryColor: this.sanitizeColor(cfg.secondaryColor, '#1D4778'),
+      accentColor: this.sanitizeColor(cfg.accentColor, '#C9A96E'),
+      faviconUrl: this.sanitizeUrl(cfg.faviconUrl),
+      typographyPreset: ['classic-serif', 'modern-sans', 'editorial'].includes(cfg.typographyPreset) ? cfg.typographyPreset : 'editorial',
+      headerStyle: ['transparent', 'solid'].includes(cfg.headerStyle) ? cfg.headerStyle : 'transparent',
+      sectionVisibility: {
+        about: vis.about !== false,
+        principal: vis.principal !== false,
+        academics: vis.academics !== false,
+        whyChoose: vis.whyChoose !== false,
+        facilities: vis.facilities !== false,
+        admissions: vis.admissions !== false,
+        news: vis.news !== false,
+        gallery: vis.gallery !== false,
+        testimonials: vis.testimonials !== false,
+        contact: vis.contact !== false,
+      },
+      heroFocalPoint: ['center', 'top', 'bottom'].includes(cfg.heroFocalPoint) ? cfg.heroFocalPoint : 'center',
+      heroOverlayStrength: Math.min(90, Math.max(20, Number(cfg.heroOverlayStrength) || 65)),
+      primaryCtaText: this.sanitizeStr(cfg.primaryCtaText, 60) || 'Discover Our School',
+      primaryCtaLink: this.sanitizeStr(cfg.primaryCtaLink, 120) || '#about',
+      secondaryCtaText: this.sanitizeStr(cfg.secondaryCtaText, 60) || 'Explore Academics',
+      secondaryCtaLink: this.sanitizeStr(cfg.secondaryCtaLink, 120) || '#academics',
+      aboutHeading: this.sanitizeStr(cfg.aboutHeading, 160),
+      aboutSecondaryImage: this.sanitizeUrl(cfg.aboutSecondaryImage),
+      aboutHighlights: Array.isArray(cfg.aboutHighlights)
+        ? cfg.aboutHighlights.map((h: unknown) => this.sanitizeStr(h, 100)).filter(Boolean).slice(0, 6)
+        : [],
+      principalPortraitUrl: this.sanitizeUrl(cfg.principalPortraitUrl),
+      principalDesignation: this.sanitizeStr(cfg.principalDesignation, 100) || 'Principal',
+      academicPrograms: Array.isArray(cfg.academicPrograms)
+        ? cfg.academicPrograms.slice(0, 12).map((p: any, i: number) => ({
+            id: this.sanitizeStr(p?.id, 60) || `prog-${i + 1}`,
+            title: this.sanitizeStr(p?.title, 120),
+            description: this.sanitizeStr(p?.description, 400),
+            imageUrl: this.sanitizeUrl(p?.imageUrl),
+            link: this.sanitizeStr(p?.link, 120) || '#admissions',
+            isPublished: p?.isPublished !== false,
+          })).filter((p: any) => p.title)
+        : [],
+      facilities: Array.isArray(cfg.facilities)
+        ? cfg.facilities.slice(0, 12).map((f: any, i: number) => ({
+            id: this.sanitizeStr(f?.id, 60) || `fac-${i + 1}`,
+            title: this.sanitizeStr(f?.title, 120),
+            description: this.sanitizeStr(f?.description, 400),
+            imageUrl: this.sanitizeUrl(f?.imageUrl),
+            isPublished: f?.isPublished !== false,
+          })).filter((f: any) => f.title)
+        : [],
+      admissionsHeading: this.sanitizeStr(cfg.admissionsHeading, 160),
+      admissionsDescription: this.sanitizeStr(cfg.admissionsDescription, 600),
+      admissionsProcess: Array.isArray(cfg.admissionsProcess)
+        ? cfg.admissionsProcess.map((s: unknown) => this.sanitizeStr(s, 200)).filter(Boolean).slice(0, 6)
+        : [],
+      admissionsDocuments: Array.isArray(cfg.admissionsDocuments)
+        ? cfg.admissionsDocuments.map((d: unknown) => this.sanitizeStr(d, 150)).filter(Boolean).slice(0, 8)
+        : [],
+      galleryItems: Array.isArray(cfg.galleryItems)
+        ? cfg.galleryItems.slice(0, 16).map((g: any) => ({
+            url: this.sanitizeUrl(g?.url),
+            caption: this.sanitizeStr(g?.caption, 140),
+            category: this.sanitizeStr(g?.category, 60) || 'Campus',
+            visible: g?.visible !== false,
+          })).filter((g: any) => g.url)
+        : [],
+      testimonials: Array.isArray(cfg.testimonials)
+        ? cfg.testimonials.slice(0, 10).map((t: any) => ({
+            quote: this.sanitizeStr(t?.quote, 500),
+            author: this.sanitizeStr(t?.author, 100),
+            designation: this.sanitizeStr(t?.designation, 100),
+            approved: Boolean(t?.approved),
+          })).filter((t: any) => t.quote && t.author)
+        : [],
+      whatsappNumber: this.sanitizeStr(cfg.whatsappNumber, 30),
+      facebookUrl: this.sanitizeUrl(cfg.facebookUrl),
+      instagramUrl: this.sanitizeUrl(cfg.instagramUrl),
+      youtubeUrl: this.sanitizeUrl(cfg.youtubeUrl),
+      linkedinUrl: this.sanitizeUrl(cfg.linkedinUrl),
+      seoTitle: this.sanitizeStr(cfg.seoTitle, 120),
+      seoDescription: this.sanitizeStr(cfg.seoDescription, 260),
+      seoOgImage: this.sanitizeUrl(cfg.seoOgImage),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  async getWebsitePreview(schoolId: string) {
+    const school = await this.prisma.school.findFirst({
+      where: { id: schoolId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        logoUrl: true,
+        email: true,
+        phone: true,
+        address: true,
+        city: true,
+        country: true,
+        website: true,
+        heroImageUrl: true,
+        headerImageUrl: true,
+        mission: true,
+        vision: true,
+        principalName: true,
+        principalMessage: true,
+        themeColor: true,
+        accentColor: true,
+        websiteTagline: true,
+        newsText: true,
+        heroTitle: true,
+        heroSubtitle: true,
+        mapsUrl: true,
+        galleryUrls: true,
+        websiteConfig: true,
+        websiteDraft: true,
+        isActive: true,
+        classes: { where: { deletedAt: null }, select: { id: true, name: true, numeric: true }, orderBy: { numeric: 'asc' }, take: 12 },
+        buildings: { select: { id: true, name: true, buildingType: true, hasComputerLab: true, hasScienceLab: true, hasLibrary: true, hasPlayground: true }, take: 8 },
+        announcements: { where: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }, orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }], take: 4, select: { id: true, title: true, content: true, publishedAt: true, isPinned: true } },
+        events: { where: { isPublic: true }, orderBy: { startDate: 'desc' }, take: 4, select: { id: true, title: true, description: true, startDate: true, endDate: true, location: true } },
+      },
+    });
+    if (!school) throw new NotFoundException('School not found');
+    const draftOverlay = (school.websiteDraft as any) || {};
+    return {
+      ...school,
+      ...((draftOverlay.core && typeof draftOverlay.core === 'object') ? draftOverlay.core : {}),
+      websiteConfig: draftOverlay.config || school.websiteConfig || null,
+      isPreview: true,
+    };
+  }
+
+  async updateWebsiteCms(
+    schoolId: string,
+    dto: { mode?: 'draft' | 'publish'; core?: any; config?: any },
+    actor?: any,
+  ) {
+    const mode = dto?.mode === 'draft' ? 'draft' : 'publish';
+    const cleanConfig = this.sanitizeWebsiteConfig(dto?.config);
+    const core = dto?.core && typeof dto.core === 'object' ? dto.core : {};
+    const cleanCore: any = {
+      name: core.name !== undefined ? this.sanitizeStr(core.name, 140) : undefined,
+      phone: core.phone !== undefined ? this.sanitizeStr(core.phone, 40) : undefined,
+      email: core.email !== undefined ? this.sanitizeStr(core.email, 120) : undefined,
+      address: core.address !== undefined ? this.sanitizeStr(core.address, 250) : undefined,
+      city: core.city !== undefined ? this.sanitizeStr(core.city, 80) : undefined,
+      website: core.website !== undefined ? this.sanitizeUrl(core.website) : undefined,
+      logoUrl: core.logoUrl !== undefined ? this.sanitizeUrl(core.logoUrl) : undefined,
+      heroImageUrl: core.heroImageUrl !== undefined ? this.sanitizeUrl(core.heroImageUrl) : undefined,
+      headerImageUrl: core.headerImageUrl !== undefined ? this.sanitizeUrl(core.headerImageUrl) : undefined,
+      themeColor: this.sanitizeColor(cleanConfig.secondaryColor, '#174B83'),
+      accentColor: this.sanitizeColor(cleanConfig.accentColor, '#C9A96E'),
+      websiteTagline: core.websiteTagline !== undefined ? this.sanitizeStr(core.websiteTagline, 180) : undefined,
+      newsText: core.newsText !== undefined ? this.sanitizeStr(core.newsText, 240) : undefined,
+      heroTitle: core.heroTitle !== undefined ? this.sanitizeStr(core.heroTitle, 180) : undefined,
+      heroSubtitle: core.heroSubtitle !== undefined ? this.sanitizeStr(core.heroSubtitle, 400) : undefined,
+      mapsUrl: core.mapsUrl !== undefined ? this.sanitizeUrl(core.mapsUrl) : undefined,
+      mission: core.mission !== undefined ? this.sanitizeStr(core.mission, 1500) : undefined,
+      vision: core.vision !== undefined ? this.sanitizeStr(core.vision, 1500) : undefined,
+      principalName: core.principalName !== undefined ? this.sanitizeStr(core.principalName, 120) : undefined,
+      principalMessage: core.principalMessage !== undefined ? this.sanitizeStr(core.principalMessage, 2000) : undefined,
+      galleryUrls: Array.isArray(core.galleryUrls)
+        ? core.galleryUrls.map((u: unknown) => this.sanitizeUrl(u)).filter(Boolean).slice(0, 12)
+        : undefined,
+    };
+
+    const draftPayload = { core: cleanCore, config: cleanConfig, savedAt: new Date().toISOString() };
+
+    if (mode === 'draft') {
+      const updated = await this.prisma.school.update({
+        where: { id: schoolId },
+        data: { websiteDraft: draftPayload as any },
+        select: { id: true, websiteDraft: true, websiteConfig: true },
+      });
+      await this.log(this.prisma, actor, 'WEBSITE_DRAFT_SAVED', schoolId, schoolId, 'Saved school website draft');
+      return { mode: 'draft', savedAt: draftPayload.savedAt, websiteDraft: updated.websiteDraft };
+    }
+
+    const updated = await this.prisma.school.update({
+      where: { id: schoolId },
+      data: {
+        ...cleanCore,
+        websiteConfig: cleanConfig as any,
+        websiteDraft: draftPayload as any,
+      },
+    });
+    await this.log(this.prisma, actor, 'WEBSITE_PUBLISHED', schoolId, schoolId, `Published website updates for ${updated.name}`);
+    return { mode: 'publish', publishedAt: cleanConfig.updatedAt, school: updated };
+  }
+
   async suspend(id: string, actor?: any, payload?: any) {
     const data = typeof payload === 'string' ? { reason: payload } : (payload || {});
     const reason = (data.reason || data.message || 'School portal placed offline by Super Admin').trim();

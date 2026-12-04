@@ -36,6 +36,21 @@ export class SchoolController {
     return this.schoolService.update(user.schoolId, dto, user);
   }
 
+  @Get('my-school/website-preview')
+  @Roles('SCHOOL_ADMIN')
+  getWebsitePreview(@CurrentUser() user: any) {
+    return this.schoolService.getWebsitePreview(user.schoolId);
+  }
+
+  @Put('my-school/website')
+  @Roles('SCHOOL_ADMIN')
+  updateWebsiteCms(
+    @CurrentUser() user: any,
+    @Body() dto: { mode?: 'draft' | 'publish'; core?: any; config?: any },
+  ) {
+    return this.schoolService.updateWebsiteCms(user.schoolId, dto, user);
+  }
+
   @Get(':id')
   @Roles('SUPER_ADMIN')
   findOne(@Param('id') id: string) {

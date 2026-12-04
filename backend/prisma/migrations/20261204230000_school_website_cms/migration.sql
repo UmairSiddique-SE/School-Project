@@ -1,0 +1,3 @@
+ALTER TABLE "School"
+  ADD COLUMN IF NOT EXISTS "websiteConfig" JSONB,
+  ADD COLUMN IF NOT EXISTS "websiteDraft" JSONB;

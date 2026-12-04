@@ -83,6 +83,7 @@ export class PublicService {
         heroSubtitle: true,
         mapsUrl: true,
         galleryUrls: true,
+        websiteConfig: true,
         isActive: true,
         subscription: { select: { plan: true, status: true, endDate: true } },
         alerts: {
@@ -175,6 +176,7 @@ export class PublicService {
         heroSubtitle: true,
         mapsUrl: true,
         galleryUrls: true,
+        websiteConfig: true,
         isActive: true,
         subscription: { select: { plan: true, status: true, endDate: true } },
         alerts: {
