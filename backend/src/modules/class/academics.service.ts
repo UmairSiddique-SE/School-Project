@@ -26,7 +26,7 @@ export class AcademicsService {
   async createHomework(schoolId: string, teacherEmail: string | null, data: any, creatorUser?: any) {
     if (!data.title?.trim() || !data.dueDate) throw new BadRequestException('Title and due date are required');
     const sectionIds: string[] = Array.isArray(data.sectionIds) && data.sectionIds.length
-      ? [...new Set(data.sectionIds.map((id: unknown) => String(id).trim()).filter(Boolean))]
+      ? Array.from(new Set<string>((data.sectionIds as unknown[]).map((id) => String(id).trim()).filter((id) => id.length > 0)))
       : data.sectionId ? [String(data.sectionId)] : [];
     if (!sectionIds.length || !data.subjectId) throw new BadRequestException('At least one section and a subject are required');
     const dueDate = new Date(data.dueDate);
