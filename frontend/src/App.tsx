@@ -9,6 +9,8 @@ import { SyncProvider } from "@/context/SyncContext";
 import { OfflineSyncBanner } from "@/components/OfflineSyncBanner";
 
 const LandingPage = lazy(() => import("@/pages/LandingPage"));
+const PrivacyPolicyPage = lazy(() => import("@/pages/PrivacyPolicy"));
+const TermsOfServicePage = lazy(() => import("@/pages/TermsOfService"));
 const PortalSelector = lazy(() => import("@/pages/PortalSelector"));
 const LoginPage = lazy(() => import("@/pages/Login"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -78,6 +80,8 @@ export default function App() {
             <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
+                <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+                <Route path="/terms-of-service" element={<TermsOfServicePage />} />
                 <Route path="/portal" element={<PortalSelector />} />
                 <Route path="/school-login" element={<SchoolLogin />} />
                 <Route path="/school-login/:schoolSlug" element={<LoginPage />} />
