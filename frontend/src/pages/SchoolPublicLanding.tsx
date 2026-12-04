@@ -108,7 +108,18 @@ function formatWhatsAppDigits(raw?: string | null): string {
 }
 
 export default function SchoolPublicLanding() {
-  const { schoolSlug } = useParams<{ schoolSlug: string }>();
+  const { schoolSlug: routeSchoolSlug } = useParams<{ schoolSlug: string }>();
+  const hostname = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
+  const rootDomain = "schoolos.click";
+  const hostSlug = hostname.endsWith(`.${rootDomain}`)
+    ? hostname.slice(0, -(rootDomain.length + 1))
+    : "";
+  const reservedHosts = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
+  const schoolSlug = routeSchoolSlug || (
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reservedHosts.has(hostSlug)
+      ? hostSlug
+      : undefined
+  );
   const location = useLocation();
   const isPreviewRequested = new URLSearchParams(location.search).get("preview") === "1";
   const prefersReducedMotion = useReducedMotion();
@@ -177,7 +188,7 @@ export default function SchoolPublicLanding() {
           cfg.seoDescription ||
           data.heroSubtitle ||
           `Discover ${data.name}${citySuffix} — academic programs, campus facilities, admissions, and parent-student portal.`;
-        const canonicalUrl = `${window.location.origin}/school/${data.slug}`;
+        const canonicalUrl = window.location.hostname.toLowerCase() === `${data.slug}.schoolos.click` ? `${window.location.origin}/` : `${window.location.origin}/school/${data.slug}`;
 
         document.title = seoTitle;
 
@@ -321,12 +332,12 @@ export default function SchoolPublicLanding() {
             <h1 className="text-xl font-bold tracking-tight">Website Unavailable</h1>
             <p className="text-sm text-slate-600">{error || "School website could not be loaded."}</p>
           </div>
-          <Link
-            to="/"
+          <a
+            href="https://schoolos.click/"
             className="inline-flex items-center gap-2 rounded-lg bg-[#0B1930] text-white px-5 py-2.5 text-xs font-semibold hover:bg-[#1D4778] transition"
           >
             <ArrowLeft size={14} /> Return Home
-          </Link>
+          </a>
         </div>
       </div>
     );
