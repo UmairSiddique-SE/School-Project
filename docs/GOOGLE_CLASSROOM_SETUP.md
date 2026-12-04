@@ -40,7 +40,7 @@ Do not commit real credentials. The example values in `.env.example` are placeho
 
 ## Current implementation boundary
 
-This integration foundation currently provides OAuth connection/disconnection, encrypted token storage, course provisioning, teacher invitation dispatch and an admin/teacher management screen. Homework publishing, student roster enrollment, submission synchronization, grading synchronization, parent visibility and admin analytics are follow-on work and must not be considered enabled until implemented and tested. Existing SchoolOS homework remains unchanged.
+Implemented in this branch: OAuth connection/disconnection, encrypted token storage, one course per section, teacher co-teacher invitations, active student roster enrollment, multi-section SchoolOS homework assignment, and best-effort publishing to the matching Google Classroom courses. Each SchoolOS homework record stores its Classroom sync status and assignment link. If Classroom is not configured or publishing fails, the SchoolOS homework record is still saved and remains visible in SchoolOS. Student submission synchronization, grade/feedback synchronization, parent visibility and admin analytics are follow-on work and are not enabled yet.
 
 ## Operational and privacy notes
 
