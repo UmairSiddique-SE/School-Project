@@ -104,7 +104,6 @@ export default function RegisterSchool(){
   const strength=getPasswordStrength(form.adminPassword); const set=(key:keyof FormState,value:string)=>setForm(p=>({...p,[key]:value}));
 
   useEffect(()=>{
-    const params=new URLSearchParams(window.location.search);
     const planKey="PROFESSIONAL";
     sessionStorage.setItem("edusphere_registration_plan",planKey);
     setRegistrationPlan(planKey);
