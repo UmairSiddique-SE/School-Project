@@ -105,8 +105,10 @@ export class GoogleClassroomService {
         ...(tokens.refresh_token ? { refreshToken: this.encrypt(tokens.refresh_token) } : {}),
         tokenExpiresAt: tokens.expires_in ? new Date(Date.now() + tokens.expires_in * 1000) : null, scopes: tokens.scope || '' },
     });
+    const school = await this.prisma.school.findUnique({ where: { id: payload.schoolId }, select: { slug: true } });
+    if (!school?.slug) throw new NotFoundException('School workspace could not be found after Google authorization');
     const frontend = this.config.get<string>('FRONTEND_URL') || 'https://schoolos-pro.vercel.app';
-    return { redirectUrl: frontend.replace(/\/$/, '') + '/google-classroom?connected=1' };
+    return { redirectUrl: `${frontend.replace(/\/$/, '')}/${school.slug}/google-classroom?connected=1` };
   }
 
   private async accessToken(connection: any): Promise<string> {
