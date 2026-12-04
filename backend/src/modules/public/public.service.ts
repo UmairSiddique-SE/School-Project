@@ -84,28 +84,6 @@ export class PublicService {
         mapsUrl: true,
         galleryUrls: true,
         isActive: true,
-        subscription: { select: { plan: true, status: true, endDate: true } },
-        alerts: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            type: true,
-            title: true,
-            message: true,
-            actionType: true,
-            actionUrl: true,
-            priority: true,
-            expiresAt: true,
-            createdAt: true,
-          },
-        },
-        users: {
-          where: { role: 'SCHOOL_ADMIN', deletedAt: null },
-          select: { name: true, email: true, phone: true },
-          take: 1,
-        },
         classes: {
           where: { deletedAt: null },
           select: { id: true, name: true, numeric: true },
@@ -119,20 +97,7 @@ export class PublicService {
       },
     });
     if (!school) throw new NotFoundException(`School with slug "${slug}" not found`);
-    const adminUser = school.users?.[0] || null;
-    const offlineNotice = school.alerts?.[0] || null;
-    return {
-      ...school,
-      adminContact: adminUser || school.email || school.phone || school.address
-        ? {
-            name: adminUser?.name || 'School Administration',
-            email: adminUser?.email || school.email || null,
-            phone: adminUser?.phone || school.phone || null,
-            address: school.address || null,
-          }
-        : null,
-      offlineNotice,
-    };
+    return school;
   }
 
   async resolveByDomain(domain: string) {
@@ -164,28 +129,6 @@ export class PublicService {
         mapsUrl: true,
         galleryUrls: true,
         isActive: true,
-        subscription: { select: { plan: true, status: true, endDate: true } },
-        alerts: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            type: true,
-            title: true,
-            message: true,
-            actionType: true,
-            actionUrl: true,
-            priority: true,
-            expiresAt: true,
-            createdAt: true,
-          },
-        },
-        users: {
-          where: { role: 'SCHOOL_ADMIN', deletedAt: null },
-          select: { name: true, email: true, phone: true },
-          take: 1,
-        },
         classes: {
           where: { deletedAt: null },
           select: { id: true, name: true, numeric: true },
@@ -199,18 +142,7 @@ export class PublicService {
       },
     });
     if (!school) throw new NotFoundException(`No school found for domain "${domain}"`);
-    const adminUser = school.users?.[0] || null;
-    const offlineNotice = school.alerts?.[0] || null;
-    return {
-      ...school,
-      adminContact: {
-        name: adminUser?.name || 'School Administration',
-        email: adminUser?.email || school.email || 'admin@schoolos.app',
-        phone: adminUser?.phone || school.phone || '+92 300 0000000',
-        address: school.address || (school.city ? `${school.city}, ${school.country || 'Pakistan'}` : 'Campus Address'),
-      },
-      offlineNotice,
-    };
+    return school;
   }
 
   async submitContact(data: { name: string; email: string; message: string; schoolName?: string }) {
