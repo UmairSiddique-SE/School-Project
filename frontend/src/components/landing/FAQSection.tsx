@@ -27,7 +27,7 @@ export const FAQSection: React.FC = () => {
     },
     {
       q: "What plans are available?",
-      a: "Plans include Free Trial, Professional, and Premium. Live capacities and pricing are fetched dynamically from the platform configuration.",
+      a: "SchoolOS offers one simple Professional subscription with unlimited students and staff. The current monthly price and included features are shown on the pricing section.",
     },
     {
       q: "Can each school have its own website?",
