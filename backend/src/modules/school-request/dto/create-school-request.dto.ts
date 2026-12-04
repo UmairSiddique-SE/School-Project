@@ -58,7 +58,7 @@ export class CreateSchoolRequestDto {
   country?: string;
 
   @IsOptional()
-  @IsIn(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'])
+  @IsIn(['PROFESSIONAL'])
   requestedPlan?: string;
 
   @IsOptional()
