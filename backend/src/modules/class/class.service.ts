@@ -211,7 +211,14 @@ export class ClassService {
     const code = data.code ? String(data.code).trim() : null;
 
     const duplicate = await this.prisma.subject.findFirst({
-      where: { schoolId, deletedAt: null, OR: [{ name }, ...(code ? [{ code }] : [])] },
+      where: {
+        schoolId,
+        deletedAt: null,
+        OR: [
+          { name: { equals: name, mode: 'insensitive' } },
+          ...(code ? [{ code: { equals: code, mode: 'insensitive' as const } }] : []),
+        ],
+      },
       select: { id: true },
     });
     if (duplicate) throw new ConflictException('A subject with this name or code already exists');
@@ -252,13 +259,16 @@ export class ClassService {
     if (!name) throw new BadRequestException('Subject name cannot be empty');
     const code = data.code !== undefined ? (data.code ? String(data.code).trim() : null) : subject.code;
 
-    if (name !== subject.name || code !== subject.code) {
+    if (name.toLowerCase() !== subject.name.toLowerCase() || (code || '').toLowerCase() !== (subject.code || '').toLowerCase()) {
       const duplicate = await this.prisma.subject.findFirst({
         where: {
           id: { not: id },
           schoolId,
           deletedAt: null,
-          OR: [{ name }, ...(code ? [{ code }] : [])],
+          OR: [
+            { name: { equals: name, mode: 'insensitive' } },
+            ...(code ? [{ code: { equals: code, mode: 'insensitive' as const } }] : []),
+          ],
         },
         select: { id: true },
       });
@@ -324,6 +334,69 @@ export class ClassService {
     });
     if (!assignment) throw new NotFoundException('Subject assignment not found');
     return this.prisma.classSubject.delete({ where: { id } });
+  }
+
+  async allocateClassSubjects(
+    schoolId: string,
+    data: { classId: string; allocations: Array<{ subjectId: string; teacherId?: string | null }> },
+  ) {
+    if (!data.classId) throw new BadRequestException('Class ID is required');
+    const schoolClass = await this.prisma.class.findFirst({
+      where: { id: data.classId, schoolId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!schoolClass) throw new NotFoundException('Class not found');
+
+    const rawAllocations = Array.isArray(data.allocations) ? data.allocations : [];
+    const uniqueMap = new Map<string, string | null>();
+    for (const item of rawAllocations) {
+      if (item?.subjectId) {
+        uniqueMap.set(item.subjectId, item.teacherId || null);
+      }
+    }
+
+    const subjectIds = Array.from(uniqueMap.keys());
+    if (subjectIds.length > 0) {
+      const validSubjects = await this.prisma.subject.findMany({
+        where: { id: { in: subjectIds }, schoolId, deletedAt: null },
+        select: { id: true },
+      });
+      if (validSubjects.length !== subjectIds.length) {
+        throw new BadRequestException('One or more subjects do not belong to this school');
+      }
+    }
+
+    const teacherIds = Array.from(
+      new Set(Array.from(uniqueMap.values()).filter((id): id is string => Boolean(id))),
+    );
+    if (teacherIds.length > 0) {
+      const validTeachers = await this.prisma.teacher.findMany({
+        where: { id: { in: teacherIds }, schoolId, deletedAt: null, isActive: true },
+        select: { id: true },
+      });
+      if (validTeachers.length !== teacherIds.length) {
+        throw new BadRequestException('One or more selected teachers are invalid or inactive');
+      }
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.classSubject.deleteMany({
+        where: {
+          classId: data.classId,
+          ...(subjectIds.length > 0 ? { subjectId: { notIn: subjectIds } } : {}),
+        },
+      });
+
+      for (const [subjectId, teacherId] of uniqueMap.entries()) {
+        await tx.classSubject.upsert({
+          where: { classId_subjectId: { classId: data.classId, subjectId } },
+          create: { classId: data.classId, subjectId, teacherId },
+          update: { teacherId },
+        });
+      }
+    });
+
+    return { classId: data.classId, allocatedCount: subjectIds.length };
   }
 
   // ─── Teacher ↔ Section ↔ Subject Mapping Matrix ───

@@ -133,10 +133,9 @@ export default function ClassesLive() {
   const [selectedClassIds,  setSelectedClassIds]  = useState<string[]>([]);
   const [subjectTeacherId,  setSubjectTeacherId]  = useState('');
 
-  // Assign Subject form
+  // Assign Subject form (Smart Checkbox Allocation)
   const [assignClassId,     setAssignClassId]     = useState('');
-  const [assignSubjectId,   setAssignSubjectId]   = useState('');
-  const [assignTeacherId,   setAssignTeacherId]   = useState('');
+  const [allocationsMap,    setAllocationsMap]    = useState<Record<string, { checked: boolean; teacherId: string }>>({});
 
   // Academic Year form
   const [sessionName,       setSessionName]       = useState('');
@@ -172,9 +171,6 @@ export default function ClassesLive() {
         setSelectedClassId(prev => (prev && cls.some(c => c.id === prev)) ? prev : cls[0].id);
         setSectionClassId(p => p || cls[0].id);
         setAssignClassId(p => p || cls[0].id);
-      }
-      if (sub.length > 0) {
-        setAssignSubjectId(p => p || sub[0].id);
       }
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Failed to load academic data');
@@ -216,6 +212,26 @@ export default function ClassesLive() {
         .some(v => String(v ?? '').toLowerCase().includes(q))
     );
   }, [teacherMappings, search]);
+
+  useEffect(() => {
+    if (modal !== 'assign' || !assignClassId) return;
+    const targetClass = classes.find(c => c.id === assignClassId);
+    const existingMap = new Map<string, string>();
+    (targetClass?.subjects || []).forEach(a => {
+      existingMap.set(a.subject.id, a.teacher?.id || '');
+    });
+    const next: Record<string, { checked: boolean; teacherId: string }> = {};
+    subjects.forEach(s => {
+      if (existingMap.has(s.id)) {
+        next[s.id] = { checked: true, teacherId: existingMap.get(s.id) || '' };
+      } else {
+        next[s.id] = { checked: false, teacherId: '' };
+      }
+    });
+    setAllocationsMap(next);
+  }, [modal, assignClassId, classes, subjects]);
+
+  const activeTeachers = useMemo(() => teachers.filter((t: any) => t.isActive !== false), [teachers]);
 
   const selectedClass = useMemo(() => {
     return classes.find(c => c.id === selectedClassId) || classes[0] || null;
@@ -291,7 +307,7 @@ export default function ClassesLive() {
     setSubjectType('COMPULSORY');
     setCreditHours('1');
     setSubjectDesc('');
-    setSelectedClassIds(classes.map(c => c.id));
+    setSelectedClassIds([]);
     setSubjectTeacherId('');
     setModal('subject');
   };
@@ -309,7 +325,12 @@ export default function ClassesLive() {
   };
 
   const saveSubject = async () => {
-    if (!subjectName.trim()) return toast.error('Subject name is required');
+    const trimmedName = subjectName.trim();
+    if (!trimmedName) return toast.error('Subject name is required');
+    const isDuplicate = subjects.some(
+      s => s.id !== editingSubjectId && s.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+    );
+    if (isDuplicate) return toast.error('A subject with this name already exists');
     setBusy(true);
     try {
       const payload = {
@@ -348,21 +369,26 @@ export default function ClassesLive() {
     }
   };
 
-  /* ── Teacher-Subject Assign ── */
+  /* ── Teacher-Subject Assign (Smart Checkbox Allocation) ── */
   const assignSubject = async () => {
-    if (!assignClassId || !assignSubjectId) return toast.error('Select class and subject');
+    if (!assignClassId) return toast.error('Select a class');
     setBusy(true);
     try {
-      await apiClient.post('/classes/subjects/assign', {
+      const allocations = Object.entries(allocationsMap)
+        .filter(([, val]) => val.checked)
+        .map(([subjectId, val]) => ({
+          subjectId,
+          teacherId: val.teacherId || null,
+        }));
+      await apiClient.post('/classes/subjects/allocate', {
         classId: assignClassId,
-        subjectId: assignSubjectId,
-        teacherId: assignTeacherId || undefined
+        allocations,
       });
       setModal(null);
-      toast.success('Teacher assigned to subject ✓');
+      toast.success('Class subject allocations saved ✓');
       await load();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Error assigning subject');
+      toast.error(e?.response?.data?.message || 'Error saving subject allocations');
     } finally { setBusy(false); }
   };
 
@@ -1326,11 +1352,11 @@ export default function ClassesLive() {
         </div>
       </ModalShell>
 
-      {/* 4. Assign Teacher Modal */}
+      {/* 4. Smart Checkbox Subject Allocation Modal */}
       <ModalShell
         open={modal === 'assign'}
         onClose={() => setModal(null)}
-        title="Assign Teacher to Subject"
+        title="Allocate Subjects to Class"
         icon={<UserCheck size={18} />}
         palette={PALETTE.assign}
       >
@@ -1347,34 +1373,84 @@ export default function ClassesLive() {
           </div>
 
           <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Subject *</label>
-            <select
-              value={assignSubjectId}
-              onChange={e => setAssignSubjectId(e.target.value)}
-              className={inp}
-            >
-              {subjects.map(s => <option key={s.id} value={s.id}>{s.name} ({s.code || 'NO-CODE'})</option>)}
-            </select>
-          </div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase">
+                School Subjects ({Object.values(allocationsMap).filter(v => v.checked).length} / {subjects.length} Selected)
+              </label>
+            </div>
+            {subjects.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-slate-500 dark:text-muted-foreground">
+                No subjects created yet. Create subjects first.
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                {subjects.map(s => {
+                  const entry = allocationsMap[s.id] || { checked: false, teacherId: '' };
+                  const isOpt = s.isOptional || s.subjectType === 'OPTIONAL';
+                  return (
+                    <div
+                      key={s.id}
+                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
+                        entry.checked
+                          ? 'border-amber-500/40 bg-amber-500/5'
+                          : 'border-border/70 bg-slate-50/50 dark:bg-muted/20 opacity-80'
+                      }`}
+                    >
+                      <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={entry.checked}
+                          onChange={e => {
+                            const checked = e.target.checked;
+                            setAllocationsMap(prev => ({
+                              ...prev,
+                              [s.id]: { checked, teacherId: checked ? (prev[s.id]?.teacherId || '') : '' },
+                            }));
+                          }}
+                          className="rounded border-border text-amber-600 focus:ring-amber-500 shrink-0"
+                        />
+                        <span className="text-xs font-bold text-foreground truncate">{s.name}</span>
+                        <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded border shrink-0 ${
+                          isOpt
+                            ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                            : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                        }`}>
+                          {isOpt ? 'Optional' : 'Core'}
+                        </span>
+                      </label>
 
-          <div>
-            <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Faculty Teacher</label>
-            <select
-              value={assignTeacherId}
-              onChange={e => setAssignTeacherId(e.target.value)}
-              className={inp}
-            >
-              <option value="">-- Unassigned --</option>
-              {teachers.map(t => <option key={t.id} value={t.id}>{t.name} ({t.employeeNo || t.email})</option>)}
-            </select>
+                      <select
+                        value={entry.teacherId}
+                        disabled={!entry.checked}
+                        onChange={e => {
+                          const teacherId = e.target.value;
+                          setAllocationsMap(prev => ({
+                            ...prev,
+                            [s.id]: { checked: true, teacherId },
+                          }));
+                        }}
+                        className="text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 font-medium text-foreground disabled:opacity-40 disabled:cursor-not-allowed sm:w-48 shrink-0"
+                      >
+                        <option value="">-- Unassigned --</option>
+                        {activeTeachers.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <button
             onClick={assignSubject}
-            disabled={busy}
+            disabled={busy || !assignClassId}
             className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-xs font-black text-white shadow-lg shadow-amber-500/25 hover:brightness-110 transition disabled:opacity-50"
           >
-            {busy ? 'Saving...' : 'Confirm Allocation'}
+            {busy ? 'Saving Allocations...' : 'Save Subject Allocations'}
           </button>
         </div>
       </ModalShell>

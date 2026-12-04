@@ -80,6 +80,12 @@ export class ClassController {
     return this.classService.assignSubjectTeacher(user.schoolId, dto);
   }
 
+  @Post('subjects/allocate')
+  @Roles('SCHOOL_ADMIN')
+  allocateClassSubjects(@CurrentUser() user: any, @Body() dto: any) {
+    return this.classService.allocateClassSubjects(user.schoolId, dto);
+  }
+
   @Delete('subjects/assign/:id')
   @Roles('SCHOOL_ADMIN')
   removeSubjectTeacher(@CurrentUser() user: any, @Param('id') id: string) {
