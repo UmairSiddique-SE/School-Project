@@ -40,6 +40,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   useEffect(() => {
+    if (pathname === '/') return;
     const activeTheme = isPublicRoute(pathname) ? 'light' : theme;
     const root = window.document.documentElement;
     root.classList.toggle('dark', activeTheme === 'dark');
