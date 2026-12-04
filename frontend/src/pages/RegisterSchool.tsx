@@ -96,7 +96,7 @@ export default function RegisterSchool(){
   const [verificationUserId,setVerificationUserId]=useState(""); const [generatedLoginId,setGeneratedLoginId]=useState(""); const [selectedPayment,setSelectedPayment]=useState("JazzCash");
   const [paymentLoading,setPaymentLoading]=useState(false); const [approvalRef,setApprovalRef]=useState(""); const [saving,setSaving]=useState(false);
   const [verifyingOtp,setVerifyingOtp]=useState(false); const [resendingOtp,setResendingOtp]=useState(false); const [resendCooldown,setResendCooldown]=useState(0);
-  const [registrationPlan,setRegistrationPlan]=useState("FREE_TRIAL"); const [registrationPrice,setRegistrationPrice]=useState(0); const [registrationPeriod,setRegistrationPeriod]=useState("trial");
+  const [registrationPlan,setRegistrationPlan]=useState("PROFESSIONAL"); const [registrationPrice,setRegistrationPrice]=useState(0); const [registrationPeriod,setRegistrationPeriod]=useState("trial");
   const navigate=useNavigate(); const {login}=useAuth();
   const districts=form.province?Object.keys(PAKISTAN_LOCATIONS[form.province]||{}):[];
   const tehsils=form.province&&form.district?PAKISTAN_LOCATIONS[form.province]?.[form.district]||[]:[];
@@ -105,7 +105,7 @@ export default function RegisterSchool(){
 
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search);
-    const planKey=sessionStorage.getItem("edusphere_registration_plan")||params.get("plan")||"FREE_TRIAL";
+    const planKey=sessionStorage.getItem("edusphere_registration_plan")||params.get("plan")||"PROFESSIONAL";
     setRegistrationPlan(planKey);
     apiClient.get<PublicPlan[]>("/public/plans").then(response=>{
       const plan=(response.data||[]).find(item=>item.planKey===planKey);
