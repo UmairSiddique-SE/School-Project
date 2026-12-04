@@ -6,28 +6,7 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import express, { Express } from 'express';
-
-function isAllowedOrigin(origin: string, configuredOrigins: string[], rootDomain: string) {
-  if (configuredOrigins.includes(origin)) return true;
-
-  try {
-    const parsed = new URL(origin);
-    if (parsed.protocol !== 'https:' || parsed.port || parsed.username || parsed.password) {
-      return false;
-    }
-
-    const suffix = `.${rootDomain}`;
-    if (!parsed.hostname.endsWith(suffix)) return false;
-
-    const subdomain = parsed.hostname.slice(0, -suffix.length);
-    return (
-      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain) &&
-      !['api', 'www', 'admin', 'app', 'mail', 'support', 'help', 'portal', 'login', 'super-admin'].includes(subdomain)
-    );
-  } catch {
-    return false;
-  }
-}
+import { isAllowedSchoolOrigin } from './common/utils/tenant-origin';
 
 const server: Express = express();
 let isInitialized = false;
@@ -65,7 +44,7 @@ export async function bootstrapApp() {
   app.enableCors({
     origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
       if (!origin) return callback(null, true);
-      return callback(null, isAllowedOrigin(origin, corsOrigins, rootDomain));
+      return callback(null, isAllowedSchoolOrigin(origin, corsOrigins, rootDomain));
     },
     credentials: true,
   });
