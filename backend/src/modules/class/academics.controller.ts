@@ -15,7 +15,7 @@ export class AcademicsController {
   @Get('homework') @Roles('SCHOOL_ADMIN', 'TEACHER', 'STUDENT')
   getHomework(@CurrentUser() user: any) { return this.academicsService.getHomework(user.schoolId, user); }
   @Post('homework') @Roles('SCHOOL_ADMIN', 'TEACHER')
-  createHomework(@CurrentUser() user: any, @Body() dto: any) { return this.academicsService.createHomework(user.schoolId, user.role === 'TEACHER' ? user.email : null, dto); }
+  createHomework(@CurrentUser() user: any, @Body() dto: any) { return this.academicsService.createHomework(user.schoolId, user.role === 'TEACHER' ? user.email : null, dto, user); }
   @Delete('homework/:id') @Roles('SCHOOL_ADMIN', 'TEACHER')
   deleteHomework(@CurrentUser() user: any, @Param('id') id: string) { return this.academicsService.deleteHomework(id, user.schoolId, user.role === 'TEACHER' ? user.email : undefined); }
 
