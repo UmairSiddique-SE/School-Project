@@ -18,7 +18,6 @@ import {
   WalletCards,
   Search,
   Upload,
-  Send,
   X,
   AlertTriangle,
   Sparkles,
@@ -403,7 +402,7 @@ export default function StudentPortalPremium() {
               icon={<BookOpen size={20} className="text-indigo-500" />}
               label="Active Homework"
               value={`${homework.length}`}
-              subtext={`${submittedIds.length} submitted online`}
+              subtext={`${homework.filter(item => ['SUBMITTED', 'CHECKED'].includes(item.submissions?.[0]?.status || '')).length} submitted online`}
             />
             <MetricCard
               icon={<Award size={20} className="text-amber-500" />}
