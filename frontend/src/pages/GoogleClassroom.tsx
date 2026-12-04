@@ -6,12 +6,14 @@ import apiClient from '@/api/apiClient';
 
 type Course = { id: string; sectionId: string; googleCourseId: string; name: string; alternateLink?: string | null; sectionName?: string | null; section?: { name: string; class?: { name: string } } };
 type Status = { connected: boolean; connection?: { googleEmail: string; role: string; connectedAt: string } | null };
+type Overview = { totals: { courses: number; teachersConnected: number; assignments: number; publishedToClassroom: number; syncIssues: number; submissions: number; pendingReview: number; checked: number; overdueMissing: number }; courses: Array<{ sectionId: string; assignmentCount: number; publishedCount: number; missingSubmissions: number }> };
 
 export default function GoogleClassroom() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'SCHOOL_ADMIN';
   const [status, setStatus] = useState<Status>({ connected: false });
   const [courses, setCourses] = useState<Course[]>([]);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [inviting, setInviting] = useState<string | null>(null);
@@ -20,16 +22,18 @@ export default function GoogleClassroom() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [connection, courseList] = await Promise.all([
+      const [connection, courseList, overviewResult] = await Promise.all([
         apiClient.get('/integrations/google-classroom/status'),
         apiClient.get('/integrations/google-classroom/courses'),
+        isAdmin ? apiClient.get('/integrations/google-classroom/overview').catch(() => ({ data: null })) : Promise.resolve({ data: null }),
       ]);
       setStatus(connection.data);
       setCourses(Array.isArray(courseList.data) ? courseList.data : []);
+      setOverview(overviewResult.data);
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Unable to load Google Classroom status');
     } finally { setLoading(false); }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -104,6 +108,20 @@ export default function GoogleClassroom() {
           <button disabled={busy} onClick={connect} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-60">{busy ? <Loader2 className="animate-spin" size={16}/> : <Link2 size={16}/>} Connect Google account</button>}
         </div>}
     </section>
+
+    {isAdmin && overview && <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {[
+        { label: 'Classrooms', value: overview.totals.courses },
+        { label: 'Teachers connected', value: overview.totals.teachersConnected },
+        { label: 'Assignments published', value: overview.totals.publishedToClassroom },
+        { label: 'Pending review', value: overview.totals.pendingReview },
+        { label: 'Overdue missing', value: overview.totals.overdueMissing },
+        { label: 'Sync issues', value: overview.totals.syncIssues },
+      ].map((item) => <div key={item.label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</p>
+        <p className="mt-2 text-2xl font-black tabular-nums">{item.value}</p>
+      </div>)}
+    </section>}
 
     {isAdmin && <section className="rounded-3xl border border-border bg-card p-5 shadow-sm">
       <div className="flex items-start gap-3"><School className="mt-1 text-blue-600" size={22}/><div><h2 className="font-bold">School Classroom courses</h2><p className="text-xs text-muted-foreground">Create one Google Classroom course for every active SchoolOS class section. Existing mapped courses are not duplicated.</p></div></div>
