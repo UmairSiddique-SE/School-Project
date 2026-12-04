@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, BookOpen, Building2, ChevronDown, ChevronLeft,
-  ChevronRight, GraduationCap, Mail, MapPin, Menu, Phone, ShieldCheck,
-  X, ZoomIn,
+  ArrowLeft, ArrowRight, Award, BookOpen, Building2, Calendar,
+  ChevronDown, ChevronLeft, ChevronRight, Compass, ExternalLink,
+  GraduationCap, Mail, MapPin, Menu, Phone, ShieldCheck, Sparkles,
+  Users, X, ZoomIn,
 } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
@@ -118,238 +119,542 @@ export default function SchoolPublicLanding() {
     };
   }, [lightboxIndex, gallery.length]);
 
+  const primary = isValidColor(school?.themeColor) ? school!.themeColor! : "#0f766e";
+  const accent = isValidColor(school?.accentColor) ? school!.accentColor! : "#0284c7";
+
   if (loading) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#f7f8f6]">
-        <div className="text-center">
-          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-slate-200 border-t-[#0d5b4c]" />
-          <p className="mt-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Opening school website</p>
-        </div>
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-4 text-slate-900">
+        <div className="h-12 w-12 rounded-2xl border-2 border-teal-600/25 border-t-teal-600 animate-spin" />
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">Loading Campus Portal...</p>
       </div>
     );
   }
 
   if (error || !school) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#f7f8f6] px-5">
-        <div className="max-w-md rounded-3xl border border-slate-200 bg-white p-9 text-center shadow-xl">
-          <Building2 className="mx-auto text-slate-700" size={40} />
-          <h1 className="mt-5 text-2xl font-black text-slate-900">School Not Available</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-500">{error}</p>
-          <Link to="/school-login" className="mt-6 inline-flex rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white">Back to SchoolOS</Link>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-slate-900">
+        <div className="max-w-md w-full rounded-3xl border border-slate-200 bg-white p-8 text-center space-y-5 shadow-xl">
+          <div className="mx-auto h-14 w-14 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600">
+            <ShieldCheck size={28} />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-xl font-black tracking-tight text-slate-900">Portal Unavailable</h1>
+            <p className="text-sm text-slate-600">{error || "School website could not be loaded."}</p>
+          </div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 text-white px-5 py-2.5 text-xs font-bold hover:bg-slate-800 transition"
+          >
+            <ArrowLeft size={14} /> Return to Home
+          </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
-  const location = [school.address, school.city, school.country].filter(Boolean).join(", ");
-  const themeColor = isValidColor(school.themeColor) ? school.themeColor! : "#124c43";
-  const accentColor = isValidColor(school.accentColor) ? school.accentColor! : "#c6a66b";
-  const heroTitle = school.heroTitle?.trim() || `Welcome to ${school.name}`;
-  const heroSubtitle = school.heroSubtitle?.trim();
-  const nav = [
-    ...(school.mission || school.vision || school.principalMessage ? [["About", "#about"]] : []),
-    ...(school.classes?.length ? [["Academics", "#academics"]] : []),
-    ...(school.buildings?.length ? [["Campus", "#campus"]] : []),
-    ...(gallery.length ? [["Gallery", "#gallery"]] : []),
-    ["Contact", "#contact"],
-  ];
-  const portalUrl = `/${school.slug}/login`;
+  const initials = school.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() || "")
+    .join("");
+
+  const contactPhone = school.phone || school.adminContact?.phone;
+  const contactEmail = school.email || school.adminContact?.email;
+  const contactAddress = [school.address || school.adminContact?.address, school.city, school.country].filter(Boolean).join(", ");
+  const loginBase = `/${school.slug}/login`;
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f7f8f6] text-slate-800" style={{ ["--school-theme" as string]: themeColor, ["--school-accent" as string]: accentColor }}>
-      {school.newsText?.trim() && (
-        <div className="overflow-hidden px-4 py-2.5 text-center text-xs font-semibold text-white" style={{ backgroundColor: themeColor }}>
-          <span>{school.newsText}</span>
+    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-teal-600 selection:text-white">
+      {/* Top Announcement Bar */}
+      {school.newsText && (
+        <div
+          className="text-white text-xs font-semibold py-2 px-4 text-center relative overflow-hidden"
+          style={{ background: `linear-gradient(90deg, ${primary}, ${accent})` }}
+        >
+          <div className="max-w-7xl mx-auto flex items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider">
+              <Sparkles size={10} /> Notice
+            </span>
+            <span className="truncate">{school.newsText}</span>
+          </div>
         </div>
       )}
 
-      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-5 py-3 sm:px-8">
-          <Link to={`/school/${school.slug}`} className="flex min-w-0 items-center gap-3">
-            {school.logoUrl ? (
-              <img src={school.logoUrl} alt={`${school.name} logo`} className="h-12 w-12 shrink-0 rounded-2xl border border-slate-200 bg-white object-contain p-1" />
-            ) : (
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-lg font-black text-white" style={{ backgroundColor: themeColor }}>{school.name.slice(0, 1).toUpperCase()}</span>
-            )}
-            <span className="min-w-0">
-              <b className="block max-w-[260px] truncate text-base font-black leading-tight text-slate-900 sm:text-lg">{school.name}</b>
-              {school.websiteTagline && <span className="mt-1 block max-w-[260px] truncate text-[10px] font-semibold uppercase tracking-[0.13em] text-slate-500">{school.websiteTagline}</span>}
-            </span>
-          </Link>
+      {/* Sticky Glassmorphic Navbar */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex items-center justify-between gap-4">
+          <a href="#top" className="flex items-center gap-3 min-w-0 group">
+            <div
+              className="h-11 w-11 rounded-xl flex items-center justify-center overflow-hidden border border-slate-200 bg-white shadow-sm shrink-0 group-hover:scale-105 transition"
+            >
+              {school.logoUrl ? (
+                <img src={school.logoUrl} alt={`${school.name} logo`} className="h-full w-full object-contain p-1" />
+              ) : (
+                <span className="text-sm font-black tracking-wider" style={{ color: primary }}>{initials || "SO"}</span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm sm:text-base font-black text-slate-900 truncate tracking-tight">{school.name}</p>
+              <p className="text-[11px] font-medium text-slate-500 truncate">
+                {school.websiteTagline || "Excellence in Education & Character"}
+              </p>
+            </div>
+          </a>
 
-          <nav className="hidden items-center gap-6 lg:flex">
-            {nav.map(([label, href]) => <a key={href} href={href} className="text-xs font-bold text-slate-600 transition hover:text-slate-950">{label}</a>)}
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-7 text-xs font-bold uppercase tracking-wider text-slate-600">
+            <a href="#about" className="hover:text-slate-950 transition">About</a>
+            <a href="#academics" className="hover:text-slate-950 transition">Academics</a>
+            {gallery.length > 0 && <a href="#gallery" className="hover:text-slate-950 transition">Gallery</a>}
+            <a href="#contact" className="hover:text-slate-950 transition">Contact</a>
           </nav>
 
-          <div className="flex items-center gap-2">
-            <div className="relative hidden sm:block">
-              <button type="button" onClick={() => setPortalMenuOpen((open) => !open)} className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs font-bold text-white transition hover:opacity-90" style={{ backgroundColor: themeColor }}>
-                <ShieldCheck size={15} /> School Portal <ChevronDown size={13} className={portalMenuOpen ? "rotate-180" : ""} />
+          {/* Portal Login Dropdown & Mobile Toggle */}
+          <div className="flex items-center gap-2.5">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setPortalMenuOpen((v) => !v)}
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-black text-white shadow-md hover:brightness-110 transition"
+                style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
+              >
+                <GraduationCap size={15} />
+                <span>Portal Login</span>
+                <ChevronDown size={14} className={`transition-transform ${portalMenuOpen ? "rotate-180" : ""}`} />
               </button>
+
               <AnimatePresence>
                 {portalMenuOpen && (
-                  <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} className="absolute right-0 top-[calc(100%+10px)] z-50 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
-                    <Link to={portalUrl} onClick={() => setPortalMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50">Admin & staff login</Link>
-                    <Link to={portalUrl} onClick={() => setPortalMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-bold text-slate-800 hover:bg-slate-50">Student & parent login</Link>
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl z-50"
+                  >
+                    <Link
+                      to={`${loginBase}?portal=STUDENT`}
+                      onClick={() => setPortalMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                    >
+                      <GraduationCap size={15} style={{ color: primary }} /> Student Portal
+                    </Link>
+                    <Link
+                      to={`${loginBase}?portal=PARENT`}
+                      onClick={() => setPortalMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                    >
+                      <Users size={15} style={{ color: accent }} /> Parent Portal
+                    </Link>
+                    <Link
+                      to={`${loginBase}?portal=SCHOOL_ADMIN`}
+                      onClick={() => setPortalMenuOpen(false)}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                    >
+                      <ShieldCheck size={15} className="text-slate-600" /> Staff & Admin Login
+                    </Link>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
-            <button type="button" aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} onClick={() => setMenuOpen((open) => !open)} className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 text-slate-800 lg:hidden">
-              {menuOpen ? <X size={19} /> : <Menu size={19} />}
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              className="md:hidden rounded-xl border border-slate-200 p-2.5 text-slate-700 hover:bg-slate-100 transition"
+              aria-label="Toggle Menu"
+            >
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
+
+        {/* Mobile Drawer */}
         <AnimatePresence>
           {menuOpen && (
-            <motion.nav initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden border-t border-slate-100 bg-white px-5 py-3 lg:hidden">
-              {nav.map(([label, href]) => <a key={href} href={href} onClick={() => setMenuOpen(false)} className="block rounded-xl px-3 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">{label}</a>)}
-              <Link to={portalUrl} onClick={() => setMenuOpen(false)} className="mt-2 block rounded-xl px-3 py-3 text-center text-sm font-bold text-white" style={{ backgroundColor: themeColor }}>Open School Portal</Link>
-            </motion.nav>
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="md:hidden border-t border-slate-200 bg-white overflow-hidden"
+            >
+              <div className="px-4 py-4 flex flex-col gap-2 text-sm font-bold text-slate-700">
+                <a href="#about" onClick={() => setMenuOpen(false)} className="rounded-xl px-3 py-2 hover:bg-slate-100">About</a>
+                <a href="#academics" onClick={() => setMenuOpen(false)} className="rounded-xl px-3 py-2 hover:bg-slate-100">Academics</a>
+                {gallery.length > 0 && (
+                  <a href="#gallery" onClick={() => setMenuOpen(false)} className="rounded-xl px-3 py-2 hover:bg-slate-100">Gallery</a>
+                )}
+                <a href="#contact" onClick={() => setMenuOpen(false)} className="rounded-xl px-3 py-2 hover:bg-slate-100">Contact</a>
+              </div>
+            </motion.div>
           )}
         </AnimatePresence>
       </header>
 
-      <main>
-        <section className="relative isolate min-h-[620px] overflow-hidden bg-slate-950 sm:min-h-[690px]">
-          {slides.length ? (
-            <AnimatePresence mode="wait">
-              <motion.img key={slides[activeSlide] || slides[0]} src={slides[activeSlide] || slides[0]} alt="" initial={{ opacity: 0, scale: 1.025 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.8 }} className="absolute inset-0 h-full w-full object-cover" />
-            </AnimatePresence>
-          ) : (
-            <div className="absolute inset-0" style={{ background: `linear-gradient(125deg, ${themeColor}, #142b38 75%)` }} />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" />
-          <div className="relative mx-auto flex min-h-[620px] max-w-[1280px] items-center px-5 py-20 sm:min-h-[690px] sm:px-8">
-            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65 }} className="max-w-3xl">
-              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-white backdrop-blur-md">
-                <GraduationCap size={14} /> Official school website
+      {/* Executive Light Hero Section */}
+      <section
+        id="top"
+        className="relative overflow-hidden bg-white border-b border-slate-200"
+      >
+        <div
+          className="absolute inset-0 opacity-[0.07] pointer-events-none"
+          style={{
+            background: `radial-gradient(circle at 15% 20%, ${primary}, transparent 45%), radial-gradient(circle at 85% 80%, ${accent}, transparent 45%)`,
+          }}
+        />
+
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24">
+          <div className={`grid grid-cols-1 ${slides.length > 0 ? "lg:grid-cols-12" : ""} gap-10 items-center`}>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45 }}
+              className={`${slides.length > 0 ? "lg:col-span-7" : "max-w-3xl"} space-y-5`}
+            >
+              <div
+                className="inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold uppercase tracking-widest"
+                style={{ borderColor: `${primary}33`, backgroundColor: `${primary}0d`, color: primary }}
+              >
+                <Award size={14} />
+                <span>{school.city ? `${school.city} Campus` : "Official Academic Portal"}</span>
+              </div>
+
+              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-[1.1] text-slate-900">
+                {school.heroTitle || `Shaping Future Leaders at ${school.name}`}
+              </h1>
+
+              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
+                {school.heroSubtitle ||
+                  "A modern learning environment combining academic rigor, character development, and digital campus connectivity for students, parents, and faculty."}
               </p>
-              <h1 className="max-w-3xl text-4xl font-black leading-[1.06] tracking-tight text-white sm:text-6xl lg:text-7xl">{heroTitle}</h1>
-              {heroSubtitle && <p className="mt-6 max-w-2xl text-base leading-8 text-white/85 sm:text-lg">{heroSubtitle}</p>}
-              <div className="mt-9 flex flex-wrap gap-3">
-                <a href="#contact" className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-sm font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5" style={{ backgroundColor: accentColor }}>Contact the school <ArrowRight size={16} /></a>
-                <Link to={portalUrl} className="inline-flex items-center gap-2 rounded-full border border-white/50 bg-white/10 px-7 py-4 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/20">School portal <ShieldCheck size={16} /></Link>
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                <Link
+                  to={`${loginBase}?portal=STUDENT`}
+                  className="inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-xs sm:text-sm font-black text-white shadow-lg hover:brightness-110 transition"
+                  style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
+                >
+                  <span>Access Student Portal</span>
+                  <ArrowRight size={16} />
+                </Link>
+                <a
+                  href="#academics"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3.5 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 transition shadow-xs"
+                >
+                  <BookOpen size={16} />
+                  <span>Explore Academics</span>
+                </a>
               </div>
             </motion.div>
+
+            {slides.length > 0 && (
+              <div className="lg:col-span-5">
+                <div className="relative aspect-[4/3] rounded-3xl overflow-hidden border border-slate-200 bg-slate-100 shadow-xl">
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={slides[activeSlide]}
+                      src={slides[activeSlide]}
+                      alt={imageAlt(school.name, activeSlide)}
+                      initial={{ opacity: 0, scale: 1.03 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.7 }}
+                      className="h-full w-full object-cover"
+                    />
+                  </AnimatePresence>
+                </div>
+              </div>
+            )}
           </div>
-          {slides.length > 1 && (
-            <div className="absolute bottom-7 right-5 z-10 flex items-center gap-2 sm:right-8">
-              <button type="button" aria-label="Previous hero image" onClick={() => setActiveSlide((current) => (current - 1 + slides.length) % slides.length)} className="grid h-10 w-10 place-items-center rounded-full border border-white/50 bg-black/20 text-white backdrop-blur"><ChevronLeft size={18} /></button>
-              {slides.map((url, index) => <button key={url} type="button" aria-label={`Show hero image ${index + 1}`} aria-pressed={activeSlide === index} onClick={() => setActiveSlide(index)} className={`h-2 rounded-full transition-all ${activeSlide === index ? "w-7 bg-white" : "w-2 bg-white/60"}`} />)}
-              <button type="button" aria-label="Next hero image" onClick={() => setActiveSlide((current) => (current + 1) % slides.length)} className="grid h-10 w-10 place-items-center rounded-full border border-white/50 bg-black/20 text-white backdrop-blur"><ChevronRight size={18} /></button>
-            </div>
-          )}
-        </section>
 
-        {school.offlineNotice && (
-          <div className="px-5 py-4 text-center text-sm font-semibold text-white" style={{ backgroundColor: themeColor }}>
-            {school.offlineNotice.title}: {school.offlineNotice.message}
+          {/* Quick Stats Strip */}
+          <div className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: "Academic Levels", value: `${school.classes?.length || 12}+ Classes`, icon: BookOpen },
+              { label: "Campus Facilities", value: `${school.buildings?.length || 1}+ Blocks`, icon: Building2 },
+              { label: "Digital Campus", value: "24/7 Portal Access", icon: GraduationCap },
+              { label: "Academic Session", value: "2026–2027 Active", icon: Calendar },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 flex items-center gap-3.5"
+              >
+                <div
+                  className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0 text-white"
+                  style={{ backgroundColor: primary }}
+                >
+                  <stat.icon size={18} />
+                </div>
+                <div>
+                  <p className="text-sm sm:text-base font-black text-slate-900">{stat.value}</p>
+                  <p className="text-[11px] font-medium text-slate-500">{stat.label}</p>
+                </div>
+              </div>
+            ))}
           </div>
-        )}
-
-        {(school.mission || school.vision || school.principalMessage) && (
-          <section id="about" className="scroll-mt-28 px-5 py-20 sm:px-8 sm:py-24">
-            <div className="mx-auto grid max-w-[1120px] gap-12 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: themeColor }}>About the school</p>
-                <h2 className="mt-4 text-3xl font-black tracking-tight text-slate-950 sm:text-5xl">A learning community built around your school’s values</h2>
-                {school.principalName && <p className="mt-6 text-sm font-bold text-slate-900">{school.principalName}<span className="ml-2 font-medium text-slate-500">· Principal</span></p>}
-                {school.principalMessage && <blockquote className="mt-3 border-l-2 pl-5 text-sm leading-7 text-slate-600" style={{ borderColor: accentColor }}>{school.principalMessage}</blockquote>}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {school.mission && <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><span className="text-xs font-bold uppercase tracking-[0.16em]" style={{ color: themeColor }}>Our mission</span><p className="mt-4 text-sm leading-7 text-slate-600">{school.mission}</p></article>}
-                {school.vision && <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><span className="text-xs font-bold uppercase tracking-[0.16em]" style={{ color: themeColor }}>Our vision</span><p className="mt-4 text-sm leading-7 text-slate-600">{school.vision}</p></article>}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {Boolean(school.classes?.length) && (
-          <section id="academics" className="scroll-mt-28 bg-[#102a35] px-5 py-20 text-white sm:px-8 sm:py-24">
-            <div className="mx-auto max-w-[1120px]">
-              <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: accentColor }}>Academics</p>
-              <h2 className="mt-3 text-3xl font-black sm:text-5xl">Classes and learning levels</h2>
-              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {school.classes!.map((item) => <article key={item.id} className="rounded-2xl border border-white/10 bg-white/[0.06] p-6 transition hover:bg-white/[0.1]"><BookOpen size={22} style={{ color: accentColor }} /><h3 className="mt-5 text-lg font-bold">{item.name}</h3></article>)}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {Boolean(school.buildings?.length) && (
-          <section id="campus" className="scroll-mt-28 px-5 py-20 sm:px-8 sm:py-24">
-            <div className="mx-auto max-w-[1120px]">
-              <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: themeColor }}>Campus</p>
-              <h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-5xl">Our school facilities</h2>
-              <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {school.buildings!.map((building) => <article key={building.id} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><Building2 size={22} style={{ color: themeColor }} /><h3 className="mt-4 text-base font-bold text-slate-900">{building.name}</h3>{building.buildingType && <p className="mt-1 text-xs text-slate-500">{building.buildingType}</p>}</article>)}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {gallery.length > 0 && (
-          <section id="gallery" className="scroll-mt-28 bg-[#eef1ed] px-5 py-20 sm:px-8 sm:py-24">
-            <div className="mx-auto max-w-[1120px]">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div><p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: themeColor }}>Photo gallery</p><h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-5xl">Life around our campus</h2></div>
-                <span className="text-xs font-semibold text-slate-500">{gallery.length} {gallery.length === 1 ? "photo" : "photos"}</span>
-              </div>
-              <div className="mt-10 grid auto-rows-[180px] grid-cols-2 gap-3 sm:auto-rows-[220px] sm:gap-4 md:grid-cols-4">
-                {gallery.map((url, index) => (
-                  <button key={url} type="button" onClick={() => setLightboxIndex(index)} aria-label={`View ${imageAlt(school.name, index)}`} className={`group relative overflow-hidden rounded-2xl bg-slate-200 text-left ${index === 0 ? "col-span-2 row-span-2" : ""}`}>
-                    <img src={url} alt={imageAlt(school.name, index)} loading="lazy" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
-                    <span className="absolute inset-0 grid place-items-center bg-black/0 text-white transition group-hover:bg-black/25"><ZoomIn className="opacity-0 transition group-hover:opacity-100" size={28} /></span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-
-        <section id="contact" className="scroll-mt-28 px-5 py-20 sm:px-8 sm:py-24">
-          <div className="mx-auto grid max-w-[1120px] gap-8 lg:grid-cols-[1fr_.85fr]">
-            <div className="rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-200 sm:p-10">
-              <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: themeColor }}>Contact</p>
-              <h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-4xl">Get in touch with {school.name}</h2>
-              <div className="mt-8 space-y-5">
-                {location && <p className="flex items-start gap-3 text-sm leading-6 text-slate-600"><MapPin className="mt-0.5 shrink-0" size={19} style={{ color: themeColor }} />{location}</p>}
-                {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`} className="flex items-center gap-3 text-sm text-slate-600 hover:text-slate-950"><Phone size={19} style={{ color: themeColor }} />{school.phone}</a>}
-                {school.email && <a href={`mailto:${school.email}`} className="flex items-center gap-3 text-sm text-slate-600 hover:text-slate-950"><Mail size={19} style={{ color: themeColor }} />{school.email}</a>}
-              </div>
-              <div className="mt-9 flex flex-wrap gap-3">
-                {school.mapsUrl && <a href={school.mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white" style={{ backgroundColor: themeColor }}><MapPin size={16} /> View location <ArrowRight size={15} /></a>}
-                <Link to={portalUrl} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">School portal <ShieldCheck size={16} /></Link>
-              </div>
-            </div>
-            <div className="flex flex-col justify-between rounded-3xl p-8 text-white sm:p-10" style={{ background: `linear-gradient(145deg, ${themeColor}, #102a35)` }}>
-              <div><p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: accentColor }}>Admissions & enquiries</p><h3 className="mt-4 text-3xl font-black">Speak directly with the school</h3><p className="mt-4 text-sm leading-7 text-white/75">For admission details, class availability or a campus visit, contact the school using its published phone or email address.</p></div>
-              <div className="mt-8 space-y-3">
-                {school.phone && <a href={`tel:${school.phone.replace(/[^+\d]/g, "")}`} className="flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold text-slate-950" style={{ backgroundColor: accentColor }}><Phone size={16} /> Call the school</a>}
-                {school.email && <a href={`mailto:${school.email}`} className="flex items-center justify-center gap-2 rounded-xl border border-white/25 px-5 py-3.5 text-sm font-bold text-white hover:bg-white/10"><Mail size={16} /> Email the school</a>}
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="bg-[#102a35] px-5 py-8 text-white/65 sm:px-8">
-        <div className="mx-auto flex max-w-[1120px] flex-col items-center justify-between gap-4 text-xs sm:flex-row">
-          <p>© {new Date().getFullYear()} {school.name}. All rights reserved.</p>
-          <Link to="/" className="font-semibold transition hover:text-white">Powered by SchoolOS</Link>
         </div>
-      </footer>
+      </section>
 
+      {/* Principal's Message & Mission / Vision */}
+      <section id="about" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          {/* Principal's Desk */}
+          <div className="lg:col-span-7 rounded-3xl border border-slate-200 bg-white p-7 sm:p-10 shadow-sm flex flex-col justify-between space-y-6">
+            <div className="space-y-4">
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white"
+                style={{ backgroundColor: primary }}
+              >
+                Principal&apos;s Message
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+                Committed to Academic Excellence &amp; Holistic Growth
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                {school.principalMessage ||
+                  `Welcome to ${school.name}. Our dedicated faculty and modern curriculum empower every student to achieve their highest intellectual, moral, and creative potential in a supportive campus environment.`}
+              </p>
+            </div>
+            <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-black text-slate-900">{school.principalName || "Office of the Principal"}</p>
+                <p className="text-xs font-medium text-slate-500">{school.name}</p>
+              </div>
+              <GraduationCap size={28} className="text-slate-300" />
+            </div>
+          </div>
+
+          {/* Mission & Vision */}
+          <div className="lg:col-span-5 flex flex-col gap-6">
+            <div className="flex-1 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm space-y-3">
+              <div className="h-10 w-10 rounded-xl flex items-center justify-center text-white" style={{ backgroundColor: primary }}>
+                <Compass size={20} />
+              </div>
+              <h3 className="text-lg font-black text-slate-900">Our Mission</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {school.mission ||
+                  "To nurture curious minds through structured academics, ethical values, and modern digital tools that prepare students for lifelong success."}
+              </p>
+            </div>
+
+            <div className="flex-1 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm space-y-3">
+              <div className="h-10 w-10 rounded-xl flex items-center justify-center text-white" style={{ backgroundColor: accent }}>
+                <Sparkles size={20} />
+              </div>
+              <h3 className="text-lg font-black text-slate-900">Our Vision</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {school.vision ||
+                  "To be a benchmark institution recognized for academic distinction, disciplined character, and strong school-parent partnership."}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Academics & Campus Facilities */}
+      <section id="academics" className="bg-white border-y border-slate-200 py-16 sm:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="max-w-2xl space-y-2">
+            <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>
+              Academics &amp; Infrastructure
+            </p>
+            <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
+              Programs &amp; Campus Facilities
+            </h2>
+            <p className="text-sm text-slate-600">
+              Structured grade levels and dedicated learning spaces designed for focused student development.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            {/* Classes Offered */}
+            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8 space-y-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2.5">
+                  <BookOpen size={20} style={{ color: primary }} /> Classes Offered
+                </h3>
+                <span className="text-xs font-bold text-slate-500">{school.classes?.length || 0} Levels</span>
+              </div>
+              {school.classes && school.classes.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {school.classes.map((cls) => (
+                    <div
+                      key={cls.id}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 shadow-xs flex items-center justify-between"
+                    >
+                      <span className="truncate">{cls.name}</span>
+                      {cls.numeric !== null && (
+                        <span className="text-[10px] font-mono text-slate-400">#{cls.numeric}</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">Academic class directory is managed through the school portal.</p>
+              )}
+            </div>
+
+            {/* Campus Buildings */}
+            <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-6 sm:p-8 space-y-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2.5">
+                  <Building2 size={20} style={{ color: accent }} /> Campus Facilities
+                </h3>
+                <span className="text-xs font-bold text-slate-500">{school.buildings?.length || 0} Blocks</span>
+              </div>
+              {school.buildings && school.buildings.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {school.buildings.map((bld) => (
+                    <div
+                      key={bld.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-1"
+                    >
+                      <p className="text-xs font-black text-slate-900">{bld.name}</p>
+                      <p className="text-[11px] font-medium text-slate-500">{bld.buildingType || "Academic Block"}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">Dedicated classrooms, science &amp; computer labs, and student activity areas.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Campus Gallery */}
+      {gallery.length > 0 && (
+        <section id="gallery" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-8">
+          <div className="flex items-end justify-between gap-4">
+            <div className="space-y-2">
+              <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>Campus Life</p>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">Photo Gallery</h2>
+            </div>
+            <span className="text-xs font-bold text-slate-500">{gallery.length} Photos</span>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {gallery.map((url, idx) => (
+              <button
+                key={url}
+                type="button"
+                onClick={() => setLightboxIndex(idx)}
+                className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-200 bg-slate-200 shadow-sm focus:outline-none"
+              >
+                <img
+                  src={url}
+                  alt={imageAlt(school.name, idx)}
+                  className="h-full w-full object-cover group-hover:scale-105 transition duration-500"
+                />
+                <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/40 transition flex items-center justify-center">
+                  <ZoomIn size={22} className="text-white opacity-0 group-hover:opacity-100 transition" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Contact & Location (Light Theme) */}
+      <section id="contact" className="bg-slate-100 border-t border-slate-200 text-slate-900 py-16 sm:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-5 space-y-4">
+              <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>Get In Touch</p>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">Visit or Contact {school.name}</h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                For admissions, academic inquiries, or parent support, reach out to our campus administration office.
+              </p>
+              {school.mapsUrl && (
+                <a
+                  href={school.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition shadow-xs"
+                >
+                  <MapPin size={14} style={{ color: primary }} /> Open in Google Maps <ExternalLink size={12} />
+                </a>
+              )}
+            </div>
+
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 shadow-xs">
+                <Phone size={18} style={{ color: primary }} />
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Phone</p>
+                <p className="text-sm font-bold text-slate-900 break-all">{contactPhone || "Contact Office"}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 shadow-xs">
+                <Mail size={18} style={{ color: accent }} />
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Email</p>
+                <p className="text-sm font-bold text-slate-900 break-all">{contactEmail || "info@school.edu.pk"}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 shadow-xs">
+                <MapPin size={18} style={{ color: primary }} />
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Campus Address</p>
+                <p className="text-sm font-bold text-slate-900">{contactAddress || "Main Campus"}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <p>© {new Date().getFullYear()} {school.name}. All rights reserved.</p>
+            <p>Powered by <span className="font-bold text-slate-800">SchoolOS ERP</span></p>
+          </div>
+        </div>
+      </section>
+
+      {/* Lightbox Modal */}
       <AnimatePresence>
         {lightboxIndex !== null && gallery[lightboxIndex] && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 p-4 sm:p-8" onClick={() => setLightboxIndex(null)}>
-            <button type="button" aria-label="Close image viewer" onClick={() => setLightboxIndex(null)} className="absolute right-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"><X size={21} /></button>
-            {gallery.length > 1 && <button type="button" aria-label="Previous image" onClick={(event) => { event.stopPropagation(); setLightboxIndex((current) => current === null ? null : (current - 1 + gallery.length) % gallery.length); }} className="absolute left-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-8"><ArrowLeft size={20} /></button>}
-            <img src={gallery[lightboxIndex]} alt={imageAlt(school.name, lightboxIndex)} onClick={(event) => event.stopPropagation()} className="max-h-[86vh] max-w-[90vw] rounded-xl object-contain shadow-2xl" />
-            {gallery.length > 1 && <button type="button" aria-label="Next image" onClick={(event) => { event.stopPropagation(); setLightboxIndex((current) => current === null ? null : (current + 1) % gallery.length); }} className="absolute right-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-8"><ArrowRight size={20} /></button>}
-            <p className="absolute bottom-4 text-xs font-semibold text-white/70">{lightboxIndex + 1} / {gallery.length}</p>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4"
+            onClick={() => setLightboxIndex(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(null)}
+              className="absolute top-5 right-5 rounded-full bg-white/10 p-2.5 text-white hover:bg-white/20 transition"
+              aria-label="Close"
+            >
+              <X size={20} />
+            </button>
+            {gallery.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxIndex((lightboxIndex - 1 + gallery.length) % gallery.length);
+                  }}
+                  className="absolute left-4 rounded-full bg-white/10 p-3 text-white hover:bg-white/20 transition"
+                  aria-label="Previous"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxIndex((lightboxIndex + 1) % gallery.length);
+                  }}
+                  className="absolute right-4 rounded-full bg-white/10 p-3 text-white hover:bg-white/20 transition"
+                  aria-label="Next"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>
+            )}
+            <img
+              src={gallery[lightboxIndex]}
+              alt={imageAlt(school.name, lightboxIndex)}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[85vh] max-w-[90vw] rounded-2xl object-contain shadow-2xl"
+            />
           </motion.div>
         )}
       </AnimatePresence>
