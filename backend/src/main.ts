@@ -4,6 +4,8 @@ import { json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
+import { ExpressAdapter } from '@nestjs/platform-express';
+import express, { Express } from 'express';
 
 function isAllowedOrigin(origin: string, configuredOrigins: string[], rootDomain: string) {
   if (configuredOrigins.includes(origin)) return true;
@@ -27,16 +29,17 @@ function isAllowedOrigin(origin: string, configuredOrigins: string[], rootDomain
   }
 }
 
-async function bootstrap() {
-  const isProduction = process.env.NODE_ENV === 'production';
+const server: Express = express();
+let isInitialized = false;
 
-  if (isProduction && !process.env.JWT_SECRET) {
-    throw new Error('JWT_SECRET is required in production.');
-  }
-
-  const app = await NestFactory.create(AppModule, {
-    bodyParser: false,
-  });
+export async function bootstrapApp() {
+  const app = await NestFactory.create(
+    AppModule,
+    new ExpressAdapter(server),
+    {
+      bodyParser: false,
+    },
+  );
 
   app.use(helmet());
 
@@ -45,21 +48,22 @@ async function bootstrap() {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
-  if (isProduction && configuredOrigins.length === 0) {
-    throw new Error('CORS_ORIGINS is required in production.');
+  if (process.env.NODE_ENV === 'production' && configuredOrigins.length === 0) {
+    throw new Error(
+      'CORS_ORIGINS must contain explicit frontend origins in production.',
+    );
   }
 
   const corsOrigins = configuredOrigins.length
     ? configuredOrigins
-    : ['http://localhost:5173', 'http://localhost:5174'];
+    : ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5174'];
   const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
     .trim()
     .toLowerCase()
-    .replace(/^\.+|\.+$/g, '');
+    .replace(/^\\.+|\\.+$/g, '');
 
   app.enableCors({
     origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
-      // Non-browser clients and same-origin requests do not send Origin.
       if (!origin) return callback(null, true);
       return callback(null, isAllowedOrigin(origin, corsOrigins, rootDomain));
     },
@@ -82,8 +86,24 @@ async function bootstrap() {
 
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  const port = Number(process.env.PORT || 3000);
-  await app.listen(port, '0.0.0.0');
+  await app.init();
+  isInitialized = true;
+  return app;
 }
 
-bootstrap();
+// For Vercel Serverless Function:
+export default async function handler(req: any, res: any) {
+  if (!isInitialized) {
+    await bootstrapApp();
+  }
+  return server(req, res);
+}
+
+// For local / VPS / Docker execution:
+if (!process.env.VERCEL) {
+  bootstrapApp().then(async (app) => {
+    const port = Number(process.env.PORT || 3000);
+    await app.listen(port, '0.0.0.0');
+    console.log(`Server listening on port ${port}`);
+  });
+}
