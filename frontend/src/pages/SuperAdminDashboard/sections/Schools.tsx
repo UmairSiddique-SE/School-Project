@@ -75,7 +75,7 @@ const PAKISTAN_LOCATIONS: Record<string, Record<string, string[]>> = {
 };
 
 const PROVINCES = Object.keys(PAKISTAN_LOCATIONS);
-const PLANS = ["FREE_TRIAL", "PROFESSIONAL", "PREMIUM"];
+const PLANS = ["PROFESSIONAL"];
 
 const planColors: Record<string, string> = {
   FREE_TRIAL: "bg-slate-500/10 text-slate-400 border border-slate-500/20",
@@ -94,7 +94,7 @@ const emptyForm = {
   adminPhone: "",
   adminEmail: "",
   adminPassword: "",
-  plan: "FREE_TRIAL",
+  plan: "PROFESSIONAL",
   amount: "0",
 };
 
@@ -587,7 +587,7 @@ export default function Schools() {
       `"${s.name}"`,
       s.slug,
       s.isActive ? "ACTIVE" : "SUSPENDED",
-      s.subscription?.plan || "FREE_TRIAL",
+      s.subscription?.plan || "PROFESSIONAL",
       s.subscription?.endDate ? new Date(s.subscription.endDate).toISOString().split('T')[0] : "N/A",
       s._count?.students ?? 0,
       s._count?.teachers ?? 0,

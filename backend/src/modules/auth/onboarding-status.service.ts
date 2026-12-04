@@ -38,7 +38,7 @@ export class OnboardingStatusService {
     });
 
     const plan = await this.prisma.platformPlan.findUnique({
-      where: { planKey: school.subscription?.plan || schoolRequest?.requestedPlan || 'FREE_TRIAL' },
+      where: { planKey: school.subscription?.plan || schoolRequest?.requestedPlan || 'PROFESSIONAL' },
       select: { planKey: true, name: true, price: true, currency: true, period: true, isActive: true },
     });
 
