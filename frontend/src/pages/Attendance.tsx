@@ -267,7 +267,7 @@ export default function Attendance() {
     const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const rows = filteredStudents.map((s) => {
       const rec = attendance[s.id] || { status: 'UNMARKED', remarks: '' };
-      return [s.rollNo || '', s.name, s.admissionNo || '', rec.status, rec.remarks || ''].map(escape).join(',');
+      return [s.rollNo || '', s.name, s.admissionNo || '', rec.status || 'UNMARKED', rec.remarks || ''].map(escape).join(',');
     });
     const csv = ['Roll No,Student Name,Admission No,Status,Remarks', ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -323,7 +323,7 @@ export default function Attendance() {
           <td style="padding: 6px 8px; font-weight: 700; color: #0f172a;">${s.name}</td>
           <td style="padding: 6px 8px; font-family: monospace; font-size: 10px;">${s.admissionNo || '—'}</td>
           <td style="padding: 6px 8px; font-family: monospace; font-size: 10px; text-align: center;">${s.rollNo || (idx + 1)}</td>
-          <td style="padding: 6px 8px; text-align: center;">${statusBadge(rec.status)}</td>
+          <td style="padding: 6px 8px; text-align: center;">${statusBadge(rec.status || 'UNMARKED')}</td>
           <td style="padding: 6px 8px; color: #64748b; font-size: 10px;">${rec.remarks || '—'}</td>
         </tr>
       `;
