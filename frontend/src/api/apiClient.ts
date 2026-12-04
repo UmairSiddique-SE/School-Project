@@ -1,11 +1,22 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { queueOfflineOperation, type QueuedOperation } from "@/services/offlineQueue";
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000/api",
+  baseURL: import.meta.env.VITE_API_URL || "/api",
   headers: { "Content-Type": "application/json" },
+  withCredentials: true,
 });
 
-const getStoredToken = () => typeof window === "undefined" ? null : window.localStorage.getItem("auth_token");
-const getStoredRefreshToken = () => typeof window === "undefined" ? null : window.localStorage.getItem("auth_refresh_token");
+let accessToken: string | null = null;
+
+export const setAccessToken = (token: string | null) => {
+  accessToken = token;
+};
+
+export const clearAccessToken = () => {
+  accessToken = null;
+};
+
+export const getAccessToken = () => accessToken;
 
 const getCurrentTenantSlug = (): string | null => {
   if (typeof window === "undefined") return null;
@@ -28,41 +39,37 @@ const getCurrentTenantSlug = (): string | null => {
 const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
   const fallbackPrices: Record<string, number> = {
-    FREE_TRIAL: 0,
     PROFESSIONAL: 3000,
-    PREMIUM: 5000,
   };
   const fallbackPeriods: Record<string, string> = {
-    FREE_TRIAL: "trial",
     PROFESSIONAL: "per month",
-    PREMIUM: "per month",
   };
-  return data.map((plan: any) => {
-    const planKey = String(plan?.planKey || "").toUpperCase();
-    if (!(planKey in fallbackPrices)) return plan;
-    const rawPrice = Number(plan?.price);
-    return {
-      ...plan,
-      planKey,
-      price: Number.isFinite(rawPrice) && (planKey === "FREE_TRIAL" || rawPrice > 0)
-        ? rawPrice
-        : fallbackPrices[planKey],
-      period: String(plan?.period || "").trim() || fallbackPeriods[planKey],
-    };
-  });
+  return data
+    .map((plan: any) => {
+      const planKey = String(plan?.planKey || "").toUpperCase();
+      if (planKey !== "PROFESSIONAL") return null;
+      const rawPrice = Number(plan?.price);
+      return {
+        ...plan,
+        planKey: "PROFESSIONAL",
+        name: "Professional",
+        price: Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 3000,
+        period: String(plan?.period || "").trim() || "per month",
+      };
+    })
+    .filter(Boolean);
 };
 
 apiClient.interceptors.request.use((config) => {
-  const token = getStoredToken();
   const tenantSlug = getCurrentTenantSlug();
   if (tenantSlug) {
     config.headers = config.headers ?? {};
     config.headers["X-SchoolOS-Tenant"] = tenantSlug;
   }
 
-  if (token) {
+  if (accessToken) {
     config.headers = config.headers ?? {};
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.Authorization = `Bearer ${accessToken}`;
   }
 
   if (typeof window !== "undefined" && String(config.url || "").replace(/^\//, "").startsWith("auth/register-school")) {
@@ -75,20 +82,27 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+const QUEUEABLE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const NON_QUEUEABLE_PATHS = /\/auth\/(login|refresh|logout|verify-email|resend-otp|forgot-password|reset-password|register-school)/;
+
+const queueCategoryFor = (url: string): QueuedOperation["category"] => {
+  if (/\/attendance/i.test(url)) return "ATTENDANCE";
+  if (/\/students|\/people|\/teachers/i.test(url)) return "STUDENT";
+  if (/\/finance|\/fees|\/payments/i.test(url)) return "FINANCE";
+  if (/\/exams|\/results/i.test(url)) return "EXAMS";
+  return "OTHER";
+};
+
 let refreshPromise: Promise<string | null> | null = null;
 
 const refreshAccessToken = async (): Promise<string | null> => {
-  const refreshToken = getStoredRefreshToken();
-  if (!refreshToken) return null;
   if (!refreshPromise) {
     refreshPromise = axios
-      .post(`${apiClient.defaults.baseURL}/auth/refresh`, { refreshToken })
+      .post(`${apiClient.defaults.baseURL}/auth/refresh`, {}, { withCredentials: true })
       .then((response) => {
         const nextAccessToken = response.data?.accessToken as string | undefined;
-        const nextRefreshToken = response.data?.refreshToken as string | undefined;
         if (!nextAccessToken) return null;
-        localStorage.setItem("auth_token", nextAccessToken);
-        if (nextRefreshToken) localStorage.setItem("auth_refresh_token", nextRefreshToken);
+        setAccessToken(nextAccessToken);
         return nextAccessToken;
       })
       .catch(() => null)
@@ -118,6 +132,24 @@ apiClient.interceptors.response.use(
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const status = error.response?.status;
     const requestUrl = String(original?.url || "");
+    const method = String(original?.method || "").toUpperCase();
+
+    // Network failures (no HTTP response) are safe to replay later only for
+    // explicit mutations. Auth and registration calls are never queued.
+    if (!error.response && original && QUEUEABLE_METHODS.has(method) && !NON_QUEUEABLE_PATHS.test(requestUrl)) {
+      try {
+        await queueOfflineOperation({
+          url: requestUrl,
+          method: method as QueuedOperation["method"],
+          payload: typeof original.data === "string" ? JSON.parse(original.data) : original.data,
+          label: `${method} ${requestUrl}`,
+          category: queueCategoryFor(requestUrl),
+        });
+      } catch {
+        // If IndexedDB is unavailable, keep the original network error.
+      }
+      return Promise.reject(error);
+    }
 
     if (status === 401 && original && !original._retry && !/\/auth\/(login|refresh|logout|verify-email)/.test(requestUrl)) {
       original._retry = true;
@@ -127,8 +159,7 @@ apiClient.interceptors.response.use(
         original.headers.Authorization = `Bearer ${nextToken}`;
         return apiClient(original);
       }
-      localStorage.removeItem("auth_token");
-      localStorage.removeItem("auth_refresh_token");
+      clearAccessToken();
       localStorage.removeItem("auth_user");
       window.dispatchEvent(new Event("edusphere:session-expired"));
     }
