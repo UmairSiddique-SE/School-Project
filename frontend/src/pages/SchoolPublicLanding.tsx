@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useScroll, useSpring } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Award, BookOpen, Building2, Calendar,
+  ArrowLeft, ArrowRight, ArrowUp, Award, BookOpen, Building2, Calendar,
   CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Compass,
   ExternalLink, GraduationCap, Mail, MapPin, Menu, Phone,
-  ShieldCheck, Sparkles, Users, X, ZoomIn,
+  Quote, ShieldCheck, Sparkles, Users, X, ZoomIn,
 } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
@@ -52,6 +52,18 @@ export default function SchoolPublicLanding() {
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [activeWing, setActiveWing] = useState<"early" | "primary" | "secondary" | "cocurricular">("early");
+  const [inquiry, setInquiry] = useState({ parentName: "", studentName: "", phone: "", grade: "" });
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [showTopBtn, setShowTopBtn] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 24, restDelta: 0.001 });
+
+  useEffect(() => {
+    const onScroll = () => setShowTopBtn(window.scrollY > 450);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!schoolSlug) {
@@ -166,7 +178,12 @@ export default function SchoolPublicLanding() {
   const loginBase = `/${school.slug}/login`;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-teal-600 selection:text-white">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 selection:bg-teal-600 selection:text-white [background-image:radial-gradient(#cbd5e1_0.8px,transparent_0.8px)] [background-size:24px_24px]">
+      {/* Scroll Progress Bar */}
+      <motion.div
+        className="fixed top-0 left-0 right-0 h-1 z-50 origin-left"
+        style={{ scaleX, background: `linear-gradient(90deg, ${primary}, ${accent})` }}
+      />
       {/* Top Utility Bar */}
       <div className="bg-slate-900 text-slate-200 text-[11px] py-2 px-4 hidden sm:block">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
@@ -440,15 +457,99 @@ export default function SchoolPublicLanding() {
             { title: "Modern Campus", desc: "Well-equipped classrooms, science & computer labs, and safe learning spaces.", icon: Building2 },
             { title: "Digital Parent Connect", desc: "Real-time attendance, exam results, homework, and fee updates via SchoolOS.", icon: ShieldCheck },
             { title: "Holistic Growth", desc: "Balanced focus on academics, discipline, leadership, and co-curriculars.", icon: Award },
-          ].map((item) => (
-            <div key={item.title} className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs hover:shadow-md transition space-y-3">
-              <div className="h-11 w-11 rounded-2xl flex items-center justify-center text-white" style={{ backgroundColor: primary }}>
+          ].map((item, idx) => (
+            <motion.div
+              key={item.title}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.4, delay: idx * 0.06 }}
+              whileHover={{ y: -4 }}
+              className="rounded-3xl border border-slate-200 bg-white/90 backdrop-blur-sm p-6 shadow-xs hover:shadow-lg transition space-y-3"
+            >
+              <div className="h-11 w-11 rounded-2xl flex items-center justify-center text-white shadow-sm" style={{ backgroundColor: primary }}>
                 <item.icon size={20} />
               </div>
               <h3 className="text-base font-black text-slate-900">{item.title}</h3>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{item.desc}</p>
-            </div>
+            </motion.div>
           ))}
+        </div>
+      </section>
+
+      {/* Interactive Academic Wings */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-10 shadow-sm space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>Academic Framework</p>
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Structured Learning Wings</h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: "early", label: "Early Years" },
+                { id: "primary", label: "Primary Wing" },
+                { id: "secondary", label: "Middle & High" },
+                { id: "cocurricular", label: "Co-Curriculars" },
+              ].map((tab) => {
+                const active = activeWing === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveWing(tab.id as any)}
+                    className={`rounded-xl px-4 py-2 text-xs font-black transition ${
+                      active ? "text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                    style={active ? { backgroundColor: primary } : undefined}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {(() => {
+            const wings = {
+              early: {
+                title: "Early Years & Montessori Foundation",
+                subtitle: "Playgroup, Nursery & Prep — joyful discovery, phonics, numeracy, and social confidence.",
+                points: ["Activity-based sensory learning", "Dedicated caring early-childhood educators", "Safe, colorful, child-friendly classrooms"],
+              },
+              primary: {
+                title: "Primary School (Grades 1 – 5)",
+                subtitle: "Building strong core literacy, mathematics, science curiosity, and Islamic & moral values.",
+                points: ["Concept-first teaching methodology", "Weekly reading, writing & STEM projects", "Regular parent-teacher progress updates"],
+              },
+              secondary: {
+                title: "Middle & High School (Grades 6 – 10)",
+                subtitle: "Rigorous board & concept preparation with practical science and computer labs.",
+                points: ["Subject-specialist faculty & lab practicals", "Structured monthly assessments & test series", "Career & academic counseling"],
+              },
+              cocurricular: {
+                title: "Sports, Debates & Character Building",
+                subtitle: "Developing leadership, teamwork, public speaking, and physical fitness beyond textbooks.",
+                points: ["Inter-house debates, quizzes & science fairs", "Organized sports & physical education", "Community service & leadership clubs"],
+              },
+            }[activeWing];
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center rounded-2xl bg-slate-50 border border-slate-200/80 p-6">
+                <div className="lg:col-span-7 space-y-2">
+                  <h3 className="text-xl font-black text-slate-900">{wings.title}</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">{wings.subtitle}</p>
+                </div>
+                <div className="lg:col-span-5 space-y-2.5">
+                  {wings.points.map((pt) => (
+                    <div key={pt} className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-slate-800 bg-white rounded-xl border border-slate-200 px-3.5 py-2.5">
+                      <CheckCircle2 size={16} className="shrink-0" style={{ color: primary }} />
+                      <span>{pt}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </section>
 
@@ -610,6 +711,70 @@ export default function SchoolPublicLanding() {
                 </div>
               ))}
             </div>
+
+            {/* Quick Admission Inquiry Bar */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const digits = String(contactPhone || "").replace(/\D/g, "");
+                const waPhone = digits.startsWith("0") && digits.length >= 10 ? `92${digits.slice(1)}` : digits;
+                const msg = `Assalam-o-Alaikum, I would like to inquire about admission at ${school.name}.\nParent Name: ${inquiry.parentName || "N/A"}\nStudent Name: ${inquiry.studentName || "N/A"}\nPhone: ${inquiry.phone || "N/A"}\nTarget Class: ${inquiry.grade || "N/A"}`;
+                if (waPhone) {
+                  window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+                } else if (contactEmail) {
+                  window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(`Admission Inquiry - ${school.name}`)}&body=${encodeURIComponent(msg)}`;
+                }
+              }}
+              className="rounded-2xl border border-slate-200 bg-white p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end shadow-xs"
+            >
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Parent Name</label>
+                <input
+                  required
+                  value={inquiry.parentName}
+                  onChange={(e) => setInquiry((p) => ({ ...p, parentName: e.target.value }))}
+                  placeholder="e.g. Tariq Mahmood"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Student Name</label>
+                <input
+                  required
+                  value={inquiry.studentName}
+                  onChange={(e) => setInquiry((p) => ({ ...p, studentName: e.target.value }))}
+                  placeholder="e.g. Bilal Tariq"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Mobile Number</label>
+                <input
+                  required
+                  type="tel"
+                  value={inquiry.phone}
+                  onChange={(e) => setInquiry((p) => ({ ...p, phone: e.target.value }))}
+                  placeholder="0300-1234567"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Class Applying For</label>
+                <input
+                  value={inquiry.grade}
+                  onChange={(e) => setInquiry((p) => ({ ...p, grade: e.target.value }))}
+                  placeholder="e.g. Grade 5"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full rounded-xl py-2.5 px-4 text-xs font-black text-white shadow-md hover:brightness-110 transition"
+                style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
+              >
+                Send Admission Inquiry
+              </button>
+            </form>
           </div>
         </div>
       </section>
@@ -646,6 +811,85 @@ export default function SchoolPublicLanding() {
           </div>
         </section>
       )}
+
+      {/* Parent Voices & FAQ Accordion */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 space-y-14">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Parent Testimonials */}
+          <div className="lg:col-span-5 space-y-4">
+            <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: primary }}>Community Trust</p>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">What Parents Say</h2>
+            <div className="space-y-4 pt-2">
+              {[
+                {
+                  quote: "The teachers are attentive and the SchoolOS portal keeps us updated on attendance, homework, and exam results every single day.",
+                  author: "Parent of Grade 7 Student",
+                },
+                {
+                  quote: "Strong focus on both academics and moral character. Our children genuinely enjoy coming to campus.",
+                  author: "Parent of Grade 3 Student",
+                },
+              ].map((t, i) => (
+                <div key={i} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
+                  <Quote size={18} style={{ color: primary }} />
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
+                  <p className="text-xs font-black text-slate-900">— {t.author}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Interactive FAQ Accordion */}
+          <div className="lg:col-span-7 space-y-4">
+            <p className="text-xs font-black uppercase tracking-[0.2em]" style={{ color: accent }}>Admissions &amp; Portal FAQ</p>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Frequently Asked Questions</h2>
+            <div className="space-y-3 pt-2">
+              {[
+                {
+                  q: "How do I apply for admission for the 2026–2027 session?",
+                  a: "Fill out the Quick Admission Inquiry form above or visit our campus admission office. Our team will schedule a friendly placement assessment and parent interaction.",
+                },
+                {
+                  q: "How do parents and students access the online portal?",
+                  a: "Upon admission, every student receives a Friendly Login ID and password. Click 'Portal Login' in the top bar to view attendance, timetables, homework, and fee receipts.",
+                },
+                {
+                  q: "What safety and campus facilities are provided?",
+                  a: "Our campus features dedicated academic blocks, science and computer labs, supervised activity areas, and strict visitor verification.",
+                },
+              ].map((faq, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={faq.q} className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left text-xs sm:text-sm font-black text-slate-900 hover:bg-slate-50 transition"
+                    >
+                      <span>{faq.q}</span>
+                      <ChevronDown size={16} className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                    </button>
+                    <AnimatePresence>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden"
+                        >
+                          <p className="px-5 pb-4 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100 pt-3">
+                            {faq.a}
+                          </p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Contact & Location (Light Theme) */}
       <section id="contact" className="bg-slate-100 border-t border-slate-200 text-slate-900 py-16 sm:py-20">
@@ -694,6 +938,24 @@ export default function SchoolPublicLanding() {
           </div>
         </div>
       </section>
+
+      {/* Back to Top Button */}
+      <AnimatePresence>
+        {showTopBtn && (
+          <motion.button
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.85 }}
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="fixed bottom-6 right-6 z-40 h-11 w-11 rounded-2xl text-white shadow-xl flex items-center justify-center hover:brightness-110 transition"
+            style={{ background: `linear-gradient(135deg, ${primary}, ${accent})` }}
+            aria-label="Back to top"
+          >
+            <ArrowUp size={18} />
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Lightbox Modal */}
       <AnimatePresence>
