@@ -203,6 +203,38 @@ export class GoogleClassroomService {
     return { courseId: mapping.googleCourseId, results };
   }
 
+  async enrollSectionStudents(user: any, sectionId: string) {
+    const adminConnection = await this.connection(user, 'SCHOOL_ADMIN');
+    const mapping = await this.prisma.googleClassroomCourse.findFirst({
+      where: { schoolId: user.schoolId, sectionId },
+      include: { section: { include: { students: { where: { deletedAt: null, isActive: true }, select: { id: true, name: true, email: true } } } } },
+    });
+    if (!mapping) throw new NotFoundException('Google Classroom course not created for this section');
+
+    const results = [];
+    for (const student of mapping.section.students) {
+      if (!student.email?.trim()) {
+        results.push({ studentId: student.id, name: student.name, status: 'SKIPPED', message: 'Student email is missing' });
+        continue;
+      }
+      try {
+        await this.google(adminConnection, `/courses/${mapping.googleCourseId}/students`, 'POST', { userId: student.email });
+        results.push({ studentId: student.id, email: student.email, status: 'ENROLLED' });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Enrollment failed';
+        results.push({ studentId: student.id, email: student.email, status: /already exists|ALREADY_EXISTS/i.test(message) ? 'ALREADY_ENROLLED' : 'FAILED', message });
+      }
+    }
+    return {
+      courseId: mapping.googleCourseId,
+      total: results.length,
+      enrolled: results.filter((item) => item.status === 'ENROLLED').length,
+      skipped: results.filter((item) => item.status === 'SKIPPED').length,
+      failed: results.filter((item) => item.status === 'FAILED').length,
+      results,
+    };
+  }
+
   async listCourses(user: any) {
     if (user.role === 'SCHOOL_ADMIN') return this.prisma.googleClassroomCourse.findMany({ where: { schoolId: user.schoolId },
       include: { section: { include: { class: true } } }, orderBy: { name: 'asc' } });
