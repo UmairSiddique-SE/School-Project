@@ -1,0 +1,33 @@
+import { Link } from "react-router-dom";
+import { ArrowLeft, FileCheck2 } from "lucide-react";
+
+const sections = [
+  { title: "1. Agreement and eligibility", body: "These Terms of Service govern access to the SchoolOS school-management platform. By accessing or using SchoolOS, you agree to these terms on behalf of yourself or, where applicable, the school or organisation you are authorised to represent. If you do not have authority to accept these terms for a school, you must not create or manage that school's workspace." },
+  { title: "2. School workspaces and accounts", body: "A school workspace is intended for use by the school and its authorised administrators, teachers, staff, students and parents. Users must provide accurate information, keep login credentials confidential, use only their own accounts and promptly report suspected account compromise. School administrators are responsible for assigning roles, managing invitations and removing access when a user no longer needs it." },
+  { title: "3. School responsibility for records", body: "The school is responsible for the accuracy, lawfulness and appropriateness of information it enters into SchoolOS, including student, guardian, staff, attendance, academic and financial records. The school must provide required notices and obtain permissions or other lawful authority for processing information, especially information about children. SchoolOS provides software tools and does not replace the school's professional, educational or statutory responsibilities." },
+  { title: "4. Acceptable use", body: "You must not misuse the platform, attempt to access another school's data, bypass authentication or role restrictions, upload malicious code, interfere with service operation, use the platform for unlawful discrimination or harassment, or submit information you are not authorised to share. You must comply with applicable laws and the policies of any connected third-party service." },
+  { title: "5. Google Classroom and other integrations", body: "Optional integrations may connect SchoolOS with third-party services such as Google Classroom. When an authorised user enables an integration, that user and the school are responsible for reviewing the permissions requested and ensuring the connected account is appropriate. Third-party services are operated under their own terms and may change availability, permissions or functionality independently of SchoolOS." },
+  { title: "6. Content and permissions", body: "The school and its users retain responsibility for the records, documents, images and other content they submit. You grant SchoolOS permission to host, process, transmit and display that content only as needed to operate, secure and support the platform for the relevant school. You must have the rights and permissions necessary to submit the content." },
+  { title: "7. Availability and changes", body: "We aim to keep SchoolOS available and reliable, but uninterrupted or error-free service cannot be guaranteed. Maintenance, security events, third-party outages or circumstances outside our reasonable control may affect availability. Features may be updated, changed or discontinued as the platform develops. We will take reasonable steps to communicate material service changes where appropriate." },
+  { title: "8. Suspension and termination", body: "Access may be restricted or suspended where reasonably necessary to protect users, schools, platform security, comply with law, investigate misuse or address a material breach of these terms. Schools should maintain appropriate copies of records they are required to retain. On termination, access to the workspace may end and information will be handled in accordance with the Privacy Policy and applicable retention obligations." },
+  { title: "9. Intellectual property", body: "SchoolOS and its software, branding, design and documentation are protected by applicable intellectual property laws. These terms do not transfer ownership of the platform to users. Subject to these terms, users receive a limited, non-exclusive, non-transferable right to use the platform for the school's internal educational and administrative purposes." },
+  { title: "10. Disclaimers and limitation", body: "SchoolOS is provided as a software service to support school administration. To the extent permitted by applicable law, the platform is provided without guarantees that every feature will meet every school's specific requirements. Schools remain responsible for reviewing records, decisions, fee calculations, attendance, grades and communications produced through the platform. Nothing in these terms excludes rights or liabilities that cannot lawfully be excluded." },
+  { title: "11. Updates and contact", body: "We may update these terms as the service changes. Continued use after updated terms are published constitutes acceptance where permitted by applicable law. Questions about these terms may be sent to hafizumairsiddiqie786@gmail.com." },
+];
+
+export default function TermsOfServicePage() {
+  return <main className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16">
+      <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:text-blue-900"><ArrowLeft size={16}/> Back to SchoolOS</Link>
+      <header className="mt-10 rounded-3xl border border-blue-100 bg-white p-7 shadow-sm sm:p-10">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><FileCheck2 size={25}/></div>
+        <p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-blue-700">SchoolOS · Legal</p>
+        <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Terms of Service</h1>
+        <p className="mt-3 text-sm text-slate-500">Last updated: 4 December 2026</p>
+        <p className="mt-6 max-w-2xl text-sm leading-7 text-slate-600">These terms explain the rules for using SchoolOS and the responsibilities of schools and authorised users.</p>
+      </header>
+      <div className="mt-7 space-y-5">{sections.map((section) => <section key={section.title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7"><h2 className="text-lg font-bold">{section.title}</h2><p className="mt-3 text-sm leading-7 text-slate-600">{section.body}</p></section>)}</div>
+      <p className="mt-8 text-xs leading-6 text-slate-500">These terms are a general service document and are not a substitute for legal advice. They should be reviewed for the laws and commercial arrangements applicable to your school.</p>
+    </div>
+  </main>;
+}
