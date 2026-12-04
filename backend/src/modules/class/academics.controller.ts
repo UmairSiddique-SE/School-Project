@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Delete, Patch, Body, Param, UseGuards,
+  Controller, Get, Post, Delete, Patch, Body, Param, Query, UseGuards,
 } from '@nestjs/common';
 import { AcademicsService } from './academics.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -12,6 +12,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 export class AcademicsController {
   constructor(private readonly academicsService: AcademicsService) {}
 
+  @Get('homework/sections') @Roles('SCHOOL_ADMIN', 'TEACHER')
+  getHomeworkSections(@CurrentUser() user: any, @Query('subjectId') subjectId?: string) { return this.academicsService.getHomeworkSections(user.schoolId, user, subjectId); }
   @Get('homework') @Roles('SCHOOL_ADMIN', 'TEACHER', 'STUDENT')
   getHomework(@CurrentUser() user: any) { return this.academicsService.getHomework(user.schoolId, user); }
   @Post('homework') @Roles('SCHOOL_ADMIN', 'TEACHER')
