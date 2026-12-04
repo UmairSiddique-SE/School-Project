@@ -49,6 +49,14 @@ export class GoogleClassroomController {
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Post('courses/:sectionId/enroll-students')
+  @Roles('SCHOOL_ADMIN')
+  enrollStudents(@CurrentUser() user: any, @Param('sectionId') sectionId: string) {
+    if (!sectionId) throw new BadRequestException('sectionId is required');
+    return this.service.enrollSectionStudents(user, sectionId);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get('courses')
   @Roles('SCHOOL_ADMIN', 'TEACHER')
   courses(@CurrentUser() user: any) { return this.service.listCourses(user); }
