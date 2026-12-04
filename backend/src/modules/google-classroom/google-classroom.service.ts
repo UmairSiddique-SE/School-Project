@@ -367,13 +367,14 @@ export class GoogleClassroomService {
     const checked = allSubmissions.filter((item) => item.status === 'CHECKED').length;
     const now = Date.now();
     const overdueMissing = homeworks.reduce((total, item) => {
-      if (new Date(item.dueDate).getTime() >= now) return total;
+      if (!item.googleCourseWorkId || new Date(item.dueDate).getTime() >= now) return total;
       const submitted = new Set(item.submissions.filter((submission) => submission.status === 'SUBMITTED' || submission.status === 'CHECKED').map((submission) => submission.studentId));
       return total + Math.max(0, item.section.students.length - submitted.size);
     }, 0);
     const courseSummaries = courses.map((course) => {
       const assignments = homeworks.filter((item) => item.sectionId === course.sectionId);
       const missing = assignments.reduce((total, item) => {
+        if (!item.googleCourseWorkId) return total;
         const submitted = new Set(item.submissions.map((submission) => submission.studentId));
         return total + Math.max(0, item.section.students.length - submitted.size);
       }, 0);
