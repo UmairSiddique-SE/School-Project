@@ -256,11 +256,6 @@ export default function SchoolPublicLanding() {
   const [activeSlide, setActiveSlide] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
-  const [requiresCleanLoad] = useState(() => typeof window !== "undefined" && Boolean((window as Window & { __schoolOSMarketingAssistantLoaded?: boolean }).__schoolOSMarketingAssistantLoaded));
-
-  useEffect(() => {
-    if (requiresCleanLoad) window.location.replace(window.location.href);
-  }, [requiresCleanLoad]);
 
   useEffect(() => {
     document.documentElement.classList.add("school-site-scroll");
@@ -268,7 +263,6 @@ export default function SchoolPublicLanding() {
   }, []);
 
   useEffect(() => {
-    if (requiresCleanLoad) return;
     if (!schoolSlug) {
       setError("School website not found.");
       setLoading(false);
@@ -307,7 +301,7 @@ export default function SchoolPublicLanding() {
       });
 
     return () => { cancelled = true; };
-  }, [schoolSlug, requiresCleanLoad]);
+  }, [schoolSlug]);
 
   const reportFailedImage = useCallback((url: string) => {
     setFailedImages((current) => {
@@ -434,8 +428,6 @@ export default function SchoolPublicLanding() {
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [menuOpen, portalMenuOpen]);
-
-  if (requiresCleanLoad) return null;
 
   if (loading) {
     return (

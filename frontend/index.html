@@ -60,19 +60,5 @@
   <body class="bg-background text-foreground antialiased selection:bg-cyan-500 selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      (function () {
-        // The platform assistant belongs to the SchoolOS marketing experience,
-        // not to individual public school websites.
-        if (/^\/school\/[^/]+\/?$/.test(window.location.pathname)) return;
-        var assistant = document.createElement("script");
-        assistant.async = true;
-        assistant.src = "https://storage.googleapis.com/mychatbot-widget-assets/v1/assistant/assistant.js";
-        assistant.dataset.key = "wa_pk_K1JncerusVS3AUEERw6wTh";
-        assistant.dataset.schoolosMarketingAssistant = "true";
-        (window).__schoolOSMarketingAssistantLoaded = true;
-        document.body.appendChild(assistant);
-      })();
-    </script>
   </body>
 </html>
