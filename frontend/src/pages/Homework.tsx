@@ -133,7 +133,7 @@ export default function Homework() {
     try {
       const [homeworkRes, sectionsRes, subjectsRes] = await Promise.all([
         apiClient.get('/academics/homework').catch(() => ({ data: [] })),
-        apiClient.get('/classes/sections').catch(() => ({ data: [] })),
+        apiClient.get('/academics/homework/sections').catch(() => ({ data: [] })),
         apiClient.get('/classes/subjects').catch(() => ({ data: [] })),
       ]);
       setItems(Array.isArray(homeworkRes.data) ? homeworkRes.data : []);
@@ -575,7 +575,16 @@ export default function Homework() {
               <select
                 required
                 value={form.subjectId}
-                onChange={(e) => setForm({ ...form, subjectId: e.target.value })}
+                onChange={async (e) => {
+                  const subjectId = e.target.value;
+                  setForm((prev) => ({ ...prev, subjectId, sectionIds: [] }));
+                  try {
+                    const response = await apiClient.get(`/academics/homework/sections${subjectId ? `?subjectId=${encodeURIComponent(subjectId)}` : ''}`);
+                    setSections(Array.isArray(response.data) ? response.data : []);
+                  } catch {
+                    toast.error('Unable to load sections for this subject');
+                  }
+                }}
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background text-xs text-foreground outline-none focus:border-primary"
               >
                 <option value="">-- Choose Subject --</option>
