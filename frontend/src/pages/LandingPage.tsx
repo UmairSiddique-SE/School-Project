@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import "@/styles/landing.css";
 import { Navbar, type ModalType } from "@/components/landing/Navbar";
@@ -21,6 +21,14 @@ export default function LandingPage() {
 
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
+
+  useEffect(() => {
+    const prev = document.documentElement.style.background;
+    document.documentElement.style.background = theme === "dark" ? "#07111f" : "#f5f7ff";
+    return () => {
+      document.documentElement.style.background = prev;
+    };
+  }, [theme]);
 
   return (
     <div
