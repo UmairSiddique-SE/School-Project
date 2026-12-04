@@ -17,7 +17,7 @@ export class SchoolRequestService {
         city: dto.city || null,
         address: dto.address || null,
         subdomain: dto.subdomain?.trim().toLowerCase() || null,
-        requestedPlan: dto.plan || 'FREE_TRIAL',
+        requestedPlan: dto.plan || 'PROFESSIONAL',
         notes: dto.notes || null,
         status: 'PENDING',
       },
