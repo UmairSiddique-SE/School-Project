@@ -6,6 +6,34 @@ import { GoogleClassroomService } from '../google-classroom/google-classroom.ser
 export class AcademicsService {
   constructor(private readonly prisma: PrismaService, private readonly googleClassroom: GoogleClassroomService) {}
 
+  async getHomeworkSections(schoolId: string, user: any, subjectId?: string) {
+    const where: any = { class: { schoolId }, deletedAt: null };
+    let eligibleClassIds: string[] | undefined;
+    if (user?.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { schoolId, email: { equals: user.email, mode: 'insensitive' }, deletedAt: null, isActive: true },
+        select: { id: true },
+      });
+      if (!teacher) throw new NotFoundException('Teacher profile not found');
+      const assignments = await this.prisma.classSubject.findMany({
+        where: { teacherId: teacher.id, ...(subjectId ? { subjectId } : {}) },
+        select: { classId: true },
+      });
+      eligibleClassIds = [...new Set(assignments.map((item) => item.classId))];
+    } else if (subjectId) {
+      const assignments = await this.prisma.classSubject.findMany({
+        where: { subjectId, teacherId: { not: null }, class: { schoolId } },
+        select: { classId: true },
+      });
+      eligibleClassIds = [...new Set(assignments.map((item) => item.classId))];
+    }
+    if (eligibleClassIds) where.classId = { in: eligibleClassIds };
+    return this.prisma.section.findMany({
+      where, include: { class: { select: { id: true, name: true } } },
+      orderBy: [{ class: { name: 'asc' } }, { name: 'asc' }],
+    });
+  }
+
   async getHomework(schoolId: string, user?: any) {
     const where: any = { schoolId };
     if (user?.role === 'STUDENT') {
