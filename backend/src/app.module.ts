@@ -20,6 +20,7 @@ import { BuildingModule } from './modules/building/building.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { MediaModule } from './modules/media/media.module';
 import { GatePassModule } from './modules/gate-pass/gate-pass.module';
+import { GoogleClassroomModule } from './modules/google-classroom/google-classroom.module';
 import { StudentAccountInterceptor } from './common/interceptors/student-account-interceptor';
 import { validateConfig } from './config/env.config';
 
@@ -43,6 +44,7 @@ import { validateConfig } from './config/env.config';
     NotificationModule,
     MediaModule,
     GatePassModule,
+    GoogleClassroomModule,
   ],
   controllers: [AppController],
   providers: [
