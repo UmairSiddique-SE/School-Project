@@ -125,6 +125,8 @@ export class SchoolApprovalService {
       ...result.updatedRequest,
       school: { id: existingSchool.id, name: existingSchool.name, slug: existingSchool.slug },
       loginPath: `/${existingSchool.slug}/login`,
+      schoolUrl: `https://${existingSchool.slug}.schoolos.click`,
+      loginUrl: `https://${existingSchool.slug}.schoolos.click/school-login/${existingSchool.slug}`,
       activationStatus: 'ACTIVE',
     };
   }
