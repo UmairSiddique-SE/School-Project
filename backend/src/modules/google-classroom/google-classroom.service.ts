@@ -235,6 +235,51 @@ export class GoogleClassroomService {
     };
   }
 
+  async publishHomework(user: any, homework: any) {
+    const mapping = await this.prisma.googleClassroomCourse.findFirst({
+      where: { schoolId: user.schoolId, sectionId: homework.sectionId },
+    });
+    if (!mapping) {
+      return this.prisma.homework.update({ where: { id: homework.id }, data: {
+        googleSyncStatus: 'COURSE_NOT_CREATED', googleSyncError: 'School Admin has not created the Google Classroom course for this section',
+      } });
+    }
+    const connection = await this.prisma.googleClassroomConnection.findFirst({
+      where: { schoolId: user.schoolId, userId: user.id },
+    });
+    if (!connection) {
+      return this.prisma.homework.update({ where: { id: homework.id }, data: {
+        googleSyncStatus: 'NOT_CONNECTED', googleSyncError: 'Connect your Google account to publish this assignment to Classroom',
+      } });
+    }
+
+    try {
+      const due = new Date(homework.dueDate);
+      const payload: any = {
+        title: homework.title,
+        description: homework.description || '',
+        workType: 'ASSIGNMENT',
+        state: 'PUBLISHED',
+        dueDate: { year: due.getUTCFullYear(), month: due.getUTCMonth() + 1, day: due.getUTCDate() },
+      };
+      if (homework.attachmentUrl) {
+        payload.materials = [{ link: { url: homework.attachmentUrl, title: 'Homework attachment' } }];
+      }
+      const coursework = await this.google(connection, `/courses/${mapping.googleCourseId}/courseWork`, 'POST', payload);
+      return this.prisma.homework.update({ where: { id: homework.id }, data: {
+        googleCourseWorkId: coursework.id,
+        googleClassroomUrl: coursework.alternateLink || mapping.alternateLink || null,
+        googleSyncStatus: 'PUBLISHED',
+        googleSyncError: null,
+      } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Google Classroom publication failed';
+      return this.prisma.homework.update({ where: { id: homework.id }, data: {
+        googleSyncStatus: 'FAILED', googleSyncError: message.slice(0, 500),
+      } });
+    }
+  }
+
   async listCourses(user: any) {
     if (user.role === 'SCHOOL_ADMIN') return this.prisma.googleClassroomCourse.findMany({ where: { schoolId: user.schoolId },
       include: { section: { include: { class: true } } }, orderBy: { name: 'asc' } });
