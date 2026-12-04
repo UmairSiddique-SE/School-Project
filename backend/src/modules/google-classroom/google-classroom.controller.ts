@@ -57,6 +57,11 @@ export class GoogleClassroomController {
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Get('overview')
+  @Roles('SCHOOL_ADMIN')
+  overview(@CurrentUser() user: any) { return this.service.getOverview(user); }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
   @Get('courses')
   @Roles('SCHOOL_ADMIN', 'TEACHER')
   courses(@CurrentUser() user: any) { return this.service.listCourses(user); }
