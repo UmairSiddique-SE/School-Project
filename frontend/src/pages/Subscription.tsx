@@ -54,7 +54,7 @@ function loadImage(source: string): Promise<HTMLImageElement> { return new Promi
 
 export default function Subscription() {
   const { user } = useAuth();
-  const [activePlan, setActivePlan] = useState(user?.plan || 'FREE_TRIAL');
+  const [activePlan, setActivePlan] = useState(user?.plan || 'PROFESSIONAL');
   const [plans, setPlans] = useState<any[]>([]);
   const [proof, setProof] = useState('');
   const [proofName, setProofName] = useState('');
@@ -63,7 +63,7 @@ export default function Subscription() {
   const [method, setMethod] = useState('Bank Transfer');
   const [reference, setReference] = useState('');
 
-  useEffect(() => setActivePlan(user?.plan || 'FREE_TRIAL'), [user?.plan]);
+  useEffect(() => setActivePlan(user?.plan || 'PROFESSIONAL'), [user?.plan]);
   useEffect(() => { apiClient.get('/public/plans').then(({ data }) => setPlans(Array.isArray(data) ? data.filter((plan: any) => plan.isActive) : [])).catch(() => toast.error('Unable to load subscription plans')); }, []);
 
   const fallbackPlans: any[] = [];
@@ -82,7 +82,7 @@ export default function Subscription() {
 
   const handleUpgrade = async (plan: any) => {
     const planKey = String(plan.planKey || plan.name || '').toUpperCase();
-    const isFreeTrial = planKey === 'FREE_TRIAL';
+    const isFreeTrial = false;
     const isCurrentActivePlan = planKey === activePlan && user?.activationStatus === 'ACTIVE';
     if (isCurrentActivePlan && isFreeTrial) return;
     if (user?.role !== 'SCHOOL_ADMIN' || !user.schoolId) { toast.info(`Selected ${plan.name} plan.`); return; }
@@ -110,7 +110,7 @@ export default function Subscription() {
 
     <div className="flex flex-col gap-4 rounded-3xl bg-gradient-to-br from-violet-600 to-indigo-700 p-6 text-white shadow-xl md:flex-row md:items-center md:justify-between md:p-8"><div><div className="flex items-center gap-2"><span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold uppercase tracking-widest">{user?.activationStatus === 'PAYMENT_PENDING' ? 'Payment Pending' : 'Active Plan'}</span><ShieldCheck size={18} /></div><h2 className="mt-3 text-3xl font-black">{activePlan} Plan</h2><p className="mt-1 text-sm text-white/70">Billing changes become active after Super Admin payment verification.</p></div><div className="flex items-center gap-2 text-sm font-bold text-white/80"><Calendar size={18} /> Live subscription status</div></div>
 
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-3">{visiblePlans.map((plan, index) => { const planKey = String(plan.planKey || plan.name || '').toUpperCase(); const isCurrent = planKey === activePlan; const isRenewableCurrent = isCurrent && planKey !== 'FREE_TRIAL' && user?.role === 'SCHOOL_ADMIN' && user?.activationStatus === 'ACTIVE'; const price = Number(plan.price) || 0; return <motion.div key={planKey} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .05 }} className={`relative flex flex-col justify-between rounded-3xl border-2 ${planKey === 'PROFESSIONAL' ? 'border-primary shadow-lg shadow-primary/10' : 'border-border'} bg-card p-6`}>
+    <div className="mx-auto grid max-w-2xl grid-cols-1 gap-6">{visiblePlans.map((plan, index) => { const planKey = String(plan.planKey || plan.name || '').toUpperCase(); const isCurrent = planKey === activePlan; const isRenewableCurrent = isCurrent && planKey !== 'FREE_TRIAL' && user?.role === 'SCHOOL_ADMIN' && user?.activationStatus === 'ACTIVE'; const price = Number(plan.price) || 0; return <motion.div key={planKey} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * .05 }} className={`relative flex flex-col justify-between rounded-3xl border-2 ${planKey === 'PROFESSIONAL' ? 'border-primary shadow-lg shadow-primary/10' : 'border-border'} bg-card p-6`}>
       {plan.badge && <span className="absolute right-3 top-3 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-black uppercase text-primary-foreground">{plan.badge}</span>}
       <div><h3 className="flex items-center gap-1.5 text-lg font-extrabold text-foreground">{plan.star && <Star size={16} className="fill-amber-500 text-amber-500" />}{plan.name}</h3><div className="my-4 flex items-baseline gap-1"><span className="text-3xl font-black text-foreground">{price === 0 ? 'Free' : `PKR ${price.toLocaleString()}`}</span><span className="text-xs text-muted-foreground">{plan.period}</span></div><ul className="my-5 space-y-2 text-xs text-muted-foreground">{(plan.features || []).map((feature: string) => <li key={feature} className="flex items-center gap-2"><CheckCircle2 size={13} className="shrink-0 text-primary" />{feature}</li>)}</ul></div>
       <button onClick={() => handleUpgrade(plan)} disabled={(!isRenewableCurrent && isCurrent) || submitting || proofBusy} className="w-full rounded-xl bg-primary py-2.5 text-xs font-bold text-primary-foreground disabled:cursor-default disabled:bg-accent disabled:text-accent-foreground">{submitting ? 'Submitting...' : isRenewableCurrent ? 'Renew Plan' : isCurrent ? 'Current Active Plan' : 'Select Plan'}</button>
