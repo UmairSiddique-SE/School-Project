@@ -368,7 +368,7 @@ export class GoogleClassroomService {
     const now = Date.now();
     const overdueMissing = homeworks.reduce((total, item) => {
       if (new Date(item.dueDate).getTime() >= now) return total;
-      const submitted = new Set(item.submissions.map((submission) => submission.studentId));
+      const submitted = new Set(item.submissions.filter((submission) => submission.status === 'SUBMITTED' || submission.status === 'CHECKED').map((submission) => submission.studentId));
       return total + Math.max(0, item.section.students.length - submitted.size);
     }, 0);
     const courseSummaries = courses.map((course) => {
