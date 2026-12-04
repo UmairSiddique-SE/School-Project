@@ -866,7 +866,6 @@ export default function ClassesLive() {
                         <thead className="bg-slate-100 dark:bg-slate-800/70 dark:bg-muted/40 text-slate-500 dark:text-muted-foreground uppercase text-[10px] font-black border-b border-border/60">
                           <tr>
                             <th className="p-3">Subject</th>
-                            <th className="p-3">Code</th>
                             <th className="p-3">Assigned Faculty</th>
                             {canManage && <th className="p-3 text-right">Action</th>}
                           </tr>
@@ -875,7 +874,6 @@ export default function ClassesLive() {
                           {(selectedClass.subjects || []).map((as) => (
                             <tr key={as.id} className="hover:bg-slate-50 dark:bg-muted/20">
                               <td className="p-3 font-bold text-slate-900 dark:text-foreground">{as.subject.name}</td>
-                              <td className="p-3 text-slate-500 dark:text-muted-foreground">{as.subject.code || '—'}</td>
                               <td className="p-3">
                                 {as.teacher ? (
                                   <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500">
@@ -965,9 +963,6 @@ export default function ClassesLive() {
                         <div>
                           <h3 className="font-black text-base text-foreground leading-snug">{sub.name}</h3>
                           <div className="flex items-center gap-2 mt-1">
-                            <span className="text-xs font-mono font-bold bg-muted px-2 py-0.5 rounded-md text-slate-900 dark:text-foreground">
-                              {sub.code || 'NO-CODE'}
-                            </span>
                             <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
                               isOpt
                                 ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
