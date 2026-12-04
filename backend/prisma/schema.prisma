@@ -69,6 +69,8 @@ model School {
   teachers           Teacher[]
   routes             TransportRoute[]
   users              User[]
+  googleClassroomConnections GoogleClassroomConnection[]
+  googleClassroomCourses GoogleClassroomCourse[]
 
   @@index([slug])
   @@index([deletedAt])
@@ -199,6 +201,7 @@ model User {
   passwordResetTokens PasswordResetToken[]
   refreshTokens       RefreshToken[]
   school              School?              @relation(fields: [schoolId], references: [id])
+  googleClassroomConnections GoogleClassroomConnection[]
 
   @@index([schoolId])
   @@index([email])
@@ -294,6 +297,7 @@ model Section {
   teacher     Teacher?     @relation("ClassTeacher", fields: [teacherId], references: [id])
   students    Student[]
   timetables  Timetable[]
+  googleClassroomCourse GoogleClassroomCourse?
 
   @@index([classId])
 }
@@ -1096,4 +1100,41 @@ model Room {
 
   @@unique([roomNo, buildingId])
   @@index([buildingId])
+}
+
+
+model GoogleClassroomConnection {
+  id                String   @id @default(uuid())
+  schoolId          String
+  userId            String
+  googleEmail       String
+  role              String   // SCHOOL_ADMIN or TEACHER
+  accessToken       String
+  refreshToken      String?
+  tokenExpiresAt    DateTime?
+  scopes            String?
+  connectedAt       DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  school            School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, userId])
+  @@index([schoolId, role])
+}
+
+model GoogleClassroomCourse {
+  id                String   @id @default(uuid())
+  schoolId          String
+  sectionId         String   @unique
+  googleCourseId    String   @unique
+  name              String
+  sectionName       String?
+  alternateLink     String?
+  syncStatus        String   @default("ACTIVE")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  school            School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  section           Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
 }
