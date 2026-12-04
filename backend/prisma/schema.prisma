@@ -858,6 +858,10 @@ model Homework {
   sectionId     String
   subjectId     String
   teacherId     String
+  googleCourseWorkId String?
+  googleClassroomUrl String?
+  googleSyncStatus String?
+  googleSyncError String?
   school        School               @relation(fields: [schoolId], references: [id])
   section       Section              @relation(fields: [sectionId], references: [id])
   subject       Subject              @relation(fields: [subjectId], references: [id])
