@@ -31,7 +31,7 @@ const getCurrentTenantSlug = (): string | null => {
 
   const segments = window.location.pathname.split("/").filter(Boolean);
   const reservedPaths = new Set(["portal", "login", "register-school", "admin-login", "admin", "onboarding", "super-admin", "404", "school-offline"]);
-  const pathSlug = segments[0] === "school-login" ? segments[1] : segments[0];
+  const pathSlug = segments[0] === "school-login" || segments[0] === "school" ? segments[1] : segments[0];
   if (!pathSlug || reservedPaths.has(pathSlug)) return null;
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(pathSlug) ? pathSlug : null;
 };
