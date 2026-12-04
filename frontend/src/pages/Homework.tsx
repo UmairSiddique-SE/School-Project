@@ -154,7 +154,7 @@ export default function Homework() {
     }
     setSaving(true);
     try {
-      await apiClient.post('/academics/homework', {
+      const response = await apiClient.post('/academics/homework', {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         dueDate: form.dueDate,
@@ -162,7 +162,10 @@ export default function Homework() {
         subjectId: form.subjectId,
         attachmentUrl: form.attachmentUrl.trim() || undefined,
       });
-      toast.success('Homework assigned to selected sections successfully');
+      const published = (response.data?.homework || []).filter((item: any) => item.googleSyncStatus === 'PUBLISHED').length;
+      const total = response.data?.createdCount || form.sectionIds.length;
+      toast.success(`Homework assigned to ${total} section(s)${published ? ` · ${published} published to Google Classroom` : ''}`);
+      if (published < total) toast.warning('Some Classroom assignments were not published. Check Google Classroom connection and course setup.');
       setForm({
         title: '',
         description: '',
