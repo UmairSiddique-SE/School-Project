@@ -172,7 +172,7 @@ type TeacherAttendanceRow = {
   studentId: string;
   name: string;
   rollNo?: string | null;
-  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE';
+  status: 'PRESENT' | 'ABSENT' | 'LATE' | 'LEAVE' | null;
   attendanceRate?: string | null;
 };
 
@@ -239,7 +239,7 @@ function Attendance() {
       if (!Array.isArray(response.data?.students)) {
         throw new Error('Attendance response did not contain a student roster.');
       }
-      setRecords(response.data.students);
+      setRecords([...response.data.students].sort((a: TeacherAttendanceRow, b: TeacherAttendanceRow) => String(a.rollNo || '').localeCompare(String(b.rollNo || ''), undefined, { numeric: true, sensitivity: 'base' })));
     } catch (error: any) {
       if (requestId !== attendanceRequest.current) return;
       setRecords([]);
@@ -267,10 +267,14 @@ function Attendance() {
   };
 
   const saveAttendance = async () => {
-    if (!records.length) return;
+    const markedRecords = records.filter(record => Boolean(record.status));
+    if (!markedRecords.length) {
+      toast.error('Please mark at least one student before saving attendance.');
+      return;
+    }
     setSaving(true);
     try {
-      await apiClient.post('/attendance', { sectionId: selectedSection, date, records, notifyParents });
+      await apiClient.post('/attendance', { sectionId: selectedSection, date, records: markedRecords, notifyParents });
       toast.success('Attendance published & notifications dispatched!');
     } catch (error: any) {
       toast.error(error?.response?.data?.message || 'Unable to save attendance.');
@@ -383,7 +387,7 @@ function Attendance() {
 
           <div className="bg-card border border-border rounded-3xl overflow-hidden shadow-xl">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted/20 flex-wrap gap-2">
-              <p className="font-bold text-foreground text-sm">{records.length} Students in Section</p>
+              <p className="font-bold text-foreground text-sm">{records.length} Students in Section · {records.filter(r => r.status).length} Marked · {records.filter(r => !r.status).length} Unmarked</p>
               <div className="flex gap-3 text-xs font-bold">
                 <span className="text-emerald-500">{records.filter(r => r.status === 'PRESENT').length} Present</span>
                 <span className="text-rose-500">{records.filter(r => r.status === 'ABSENT').length} Absent</span>
@@ -394,7 +398,7 @@ function Attendance() {
 
             <div className="divide-y divide-border">
               {filteredRecords.map((r, i) => {
-                const cfg = statusConfig[r.status] || statusConfig.PRESENT;
+                const cfg = r.status ? statusConfig[r.status] : { icon: AlertCircle, color: 'text-muted-foreground', bg: 'bg-muted border-border' };
                 const StatusIcon = cfg.icon;
                 const recordIdx = records.findIndex(rec => rec.studentId === r.studentId);
                 return (
@@ -409,8 +413,9 @@ function Attendance() {
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="font-bold text-foreground text-sm">{r.name}</p>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono font-bold">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono font-bold inline-flex items-center gap-1">
                             #{r.rollNo}
+                            {r.status && <Check size={11} className="text-emerald-500" aria-label="Attendance marked" />}
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -424,7 +429,7 @@ function Attendance() {
                       className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-sm border ${cfg.bg} ${cfg.color} hover:scale-105 active:scale-95`}
                     >
                       <StatusIcon size={14} />
-                      <span>{r.status}</span>
+                      <span>{r.status || 'UNMARKED'}</span>
                     </button>
                   </div>
                 );

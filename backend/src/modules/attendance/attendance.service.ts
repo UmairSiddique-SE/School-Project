@@ -27,10 +27,10 @@ export class AttendanceService {
     await this.assertTeacherSectionAccess(schoolId, section.teacherId, user);
     const date = new Date(dateStr); if (Number.isNaN(date.getTime())) throw new BadRequestException('Invalid attendance date');
     const start = new Date(date); start.setHours(0, 0, 0, 0); const end = new Date(date); end.setHours(23, 59, 59, 999);
-    const students = await this.prisma.student.findMany({ where: { sectionId, schoolId, deletedAt: null }, orderBy: { name: 'asc' } });
+    const students = await this.prisma.student.findMany({ where: { sectionId, schoolId, deletedAt: null }, orderBy: [{ rollNo: 'asc' }, { name: 'asc' }] });
     const records = await this.prisma.attendance.findMany({ where: { sectionId, schoolId, date: { gte: start, lte: end } } });
     // Return the shape consumed by the School Panel: students + existing records.
-    return { students: students.map((student) => ({ studentId: student.id, id: student.id, name: student.name, rollNo: student.rollNo, admissionNo: student.admissionNo, sectionId, date, status: records.find((r) => r.studentId === student.id)?.status || 'PRESENT', remarks: records.find((r) => r.studentId === student.id)?.remarks || '' })), records: records.map((record) => ({ studentId: record.studentId, status: record.status, remarks: record.remarks || '' })), sectionId, date };
+    return { students: students.map((student) => ({ studentId: student.id, id: student.id, name: student.name, rollNo: student.rollNo, admissionNo: student.admissionNo, sectionId, date, status: records.find((r) => r.studentId === student.id)?.status ?? null, remarks: records.find((r) => r.studentId === student.id)?.remarks || '' })), records: records.map((record) => ({ studentId: record.studentId, status: record.status, remarks: record.remarks || '' })), sectionId, date };
   }
 
   async markAttendance(schoolId: string, data: any, user?: any) {
@@ -38,7 +38,7 @@ export class AttendanceService {
     if (!data.records.length) throw new BadRequestException('At least one attendance record is required');
     const date = new Date(data.date); if (Number.isNaN(date.getTime())) throw new BadRequestException('Invalid attendance date');
     const statusValues = new Set(['PRESENT', 'ABSENT', 'LATE', 'LEAVE']);
-    for (const record of data.records) { if (!record?.studentId || typeof record.studentId !== 'string') throw new BadRequestException('Every attendance record must have a valid studentId'); if (!statusValues.has(String(record.status || 'PRESENT').toUpperCase())) throw new BadRequestException('Attendance status must be PRESENT, ABSENT, LATE, or LEAVE'); if (record.remarks !== undefined && record.remarks !== null && String(record.remarks).length > 500) throw new BadRequestException('Attendance remarks cannot exceed 500 characters'); }
+    for (const record of data.records) { if (!record?.studentId || typeof record.studentId !== 'string') throw new BadRequestException('Every attendance record must have a valid studentId'); if (!statusValues.has(String(record.status || '').toUpperCase())) throw new BadRequestException('Attendance status must be PRESENT, ABSENT, LATE, or LEAVE'); if (record.remarks !== undefined && record.remarks !== null && String(record.remarks).length > 500) throw new BadRequestException('Attendance remarks cannot exceed 500 characters'); }
     const section = await this.prisma.section.findFirst({ where: { id: data.sectionId, deletedAt: null, class: { schoolId, deletedAt: null } }, select: { id: true, name: true, teacherId: true } });
     if (!section) throw new BadRequestException('Section does not belong to this school');
     await this.assertTeacherSectionAccess(schoolId, section.teacherId, user);
@@ -48,7 +48,7 @@ export class AttendanceService {
     if (students.length !== studentIds.length) throw new BadRequestException('One or more students do not belong to this school/section');
     const academicYear = await this.prisma.academicYear.findFirst({ where: { schoolId, isCurrent: true } });
     const normalizedDate = data.date.length === 10 ? `${data.date}T00:00:00` : data.date; const dateKey = String(data.date).slice(0, 10);
-    const saved = await this.prisma.$transaction(data.records.map((r: any) => { const status = String(r.status || 'PRESENT').toUpperCase(); return this.prisma.attendance.upsert({ where: { id: `${data.sectionId}-${r.studentId}-${dateKey}` }, create: { id: `${data.sectionId}-${r.studentId}-${dateKey}`, date: new Date(normalizedDate), status, remarks: r.remarks ? String(r.remarks).trim() : null, schoolId, sectionId: data.sectionId, studentId: r.studentId, academicYearId: academicYear?.id || null }, update: { status, remarks: r.remarks ? String(r.remarks).trim() : null } }); }));
+    const saved = await this.prisma.$transaction(data.records.map((r: any) => { const status = String(r.status).toUpperCase(); return this.prisma.attendance.upsert({ where: { id: `${data.sectionId}-${r.studentId}-${dateKey}` }, create: { id: `${data.sectionId}-${r.studentId}-${dateKey}`, date: new Date(normalizedDate), status, remarks: r.remarks ? String(r.remarks).trim() : null, schoolId, sectionId: data.sectionId, studentId: r.studentId, academicYearId: academicYear?.id || null }, update: { status, remarks: r.remarks ? String(r.remarks).trim() : null } }); }));
     if (data.notifyParents !== false) {
       const admins = await this.prisma.user.findMany({ where: { schoolId, role: 'SCHOOL_ADMIN', isActive: true, deletedAt: null }, select: { id: true } });
       const intendedEmails = Array.from(new Set(students.flatMap((student) => [...(student.email ? [student.email] : []), ...student.parents.map((parent) => parent.parent.email).filter((email): email is string => Boolean(email))])));
