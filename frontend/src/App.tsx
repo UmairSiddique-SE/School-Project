@@ -37,7 +37,6 @@ const BuildingManagement = lazy(() => import("@/pages/BuildingManagement"));
 const StudentPortal = lazy(() => import("@/pages/StudentPortal"));
 const SuperAdminDashboard = lazy(() => import("@/pages/SuperAdminDashboard"));
 const SchoolLogin = lazy(() => import("@/pages/SchoolLogin"));
-const SchoolPublicPage = lazy(() => import("@/pages/SchoolPublicPage"));
 const SchoolOfflinePage = lazy(() => import("@/pages/SchoolOfflinePage"));
 const RegisterSchool = lazy(() => import("@/pages/RegisterSchoolPremium"));
 const SchoolPlanSelection = lazy(() => import("@/pages/SchoolPlanSelection"));
@@ -90,7 +89,7 @@ export default function App() {
           <SyncProvider>
             <Suspense fallback={<PageLoader />}>
               <Routes>
-                <Route path="/" element={getSchoolSubdomainSlug() ? <SchoolPublicPage slug={getSchoolSubdomainSlug()!} /> : <LandingPage />} />
+                <Route path="/" element={getSchoolSubdomainSlug() ? <SchoolPublicLanding /> : <LandingPage />} />
                 <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                 <Route path="/terms-of-service" element={<TermsOfServicePage />} />
                 <Route path="/portal" element={<PortalSelector />} />
