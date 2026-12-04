@@ -60,7 +60,7 @@ export async function bootstrapApp() {
   const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
     .trim()
     .toLowerCase()
-    .replace(/^\\.+|\\.+$/g, '');
+    .replace(/^\.+|\.+$/g, '');
 
   app.enableCors({
     origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
