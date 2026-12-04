@@ -11,9 +11,7 @@ function startOfDay(d: Date): Date { return new Date(d.getFullYear(), d.getMonth
 function addDays(d: Date, days: number): Date { return new Date(d.getTime() + days * 86400000); }
 
 const DEFAULT_PLANS = [
-  { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, currency: 'PKR', period: '3 days', maxStudents: 20, maxTeachers: 15, storageMb: 1024, supportTier: 'Email', features: JSON.stringify(['Up to 20 students', 'Up to 15 staff', '1 campus', 'Core features', 'Email support']) },
   { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 999999, maxTeachers: 999999, storageMb: 10240, supportTier: 'Email + Chat', features: JSON.stringify(['Unlimited students', 'Unlimited staff', 'Full reports', 'Fee management', 'Email + Chat support']) },
-  { planKey: 'PREMIUM', name: 'Premium', price: 5000, currency: 'PKR', period: 'per month', maxStudents: 999999, maxTeachers: 999999, storageMb: 512000, supportTier: 'Dedicated', features: JSON.stringify(['Unlimited students', 'Unlimited staff', 'Unlimited platform features', '500 GB storage', 'Dedicated support']) },
 ];
 
 const DEFAULT_TEMPLATES = [
@@ -29,8 +27,7 @@ const DEFAULT_SETTINGS = [
   { key: 'platform.maintenance', value: 'false', type: 'toggle', label: 'Maintenance Mode', description: 'Put the platform in maintenance mode.', category: 'platform' },
   { key: 'platform.name', value: 'SchoolOS ERP', type: 'text', label: 'Platform Name', description: 'Platform display name.', category: 'platform' },
   { key: 'platform.supportEmail', value: 'support@schoolos.app', type: 'text', label: 'Support Email', description: 'Support email address.', category: 'platform' },
-  { key: 'subscription.defaultPlan', value: 'FREE_TRIAL', type: 'select', label: 'Default Plan', description: 'Default registration plan.', category: 'subscription' },
-  { key: 'subscription.trialDays', value: '3', type: 'number', label: 'Free Trial Duration (days)', description: 'Free trial duration.', category: 'subscription' },
+  { key: 'subscription.defaultPlan', value: 'PROFESSIONAL', type: 'select', label: 'Default Plan', description: 'Default registration plan.', category: 'subscription' },
   { key: 'subscription.expiryWarningDays', value: '7', type: 'number', label: 'Expiry Warning (days before)', description: 'Expiry warning window.', category: 'subscription' },
   { key: 'subscription.autoSuspend', value: 'false', type: 'toggle', label: 'Auto-Suspend on Expiry', description: 'Suspend schools after expiry.', category: 'subscription' },
   { key: 'email.smtpHost', value: 'smtp.gmail.com', type: 'text', label: 'SMTP Host', description: 'SMTP host.', category: 'email' },
@@ -106,9 +103,18 @@ export class AdminService {
     };
   }
 
-  async getPlans() { await this.seedDefaults(); const plans = await this.prisma.platformPlan.findMany({ orderBy: { price: 'asc' } }); return plans.map((p) => ({ ...p, features: JSON.parse(p.features || '[]') })); }
+  async getPlans() {
+    await this.seedDefaults();
+    const plans = await this.prisma.platformPlan.findMany({
+      where: { planKey: 'PROFESSIONAL', isActive: true },
+      orderBy: { price: 'asc' },
+    });
+    return plans.map((p) => ({ ...p, features: JSON.parse(p.features || '[]') }));
+  }
 
   async updatePlan(id: string, data: any) {
+    const existing = await this.prisma.platformPlan.findUnique({ where: { id }, select: { planKey: true } });
+    if (!existing || existing.planKey !== 'PROFESSIONAL') throw new NotFoundException('Only the active Professional plan can be managed');
     const updateData: any = {};
     if (data.name !== undefined) updateData.name = String(data.name);
     if (data.price !== undefined) updateData.price = Number(data.price);
@@ -122,7 +128,11 @@ export class AdminService {
     return this.prisma.platformPlan.update({ where: { id }, data: updateData });
   }
 
-  async getSettings() { await this.seedDefaults(); return this.prisma.platformSetting.findMany({ orderBy: [{ category: 'asc' }, { key: 'asc' }] }); }
+  async getSettings() {
+    await this.seedDefaults();
+    const settings = await this.prisma.platformSetting.findMany({ orderBy: [{ category: 'asc' }, { key: 'asc' }] });
+    return settings.filter((setting) => setting.key !== 'subscription.trialDays');
+  }
   async updateSettings(updates: { key: string; value: string }[]) { for (const update of updates) await this.updateSetting(update.key, update.value); return { success: true }; }
   async updateSetting(key: string, value: string) { return this.prisma.platformSetting.upsert({ where: { key }, create: { key, value }, update: { value } }); }
 
@@ -140,7 +150,7 @@ export class AdminService {
       city: data.city || null,
       address: data.address || null,
       subdomain: data.subdomain || data.slug,
-      requestedPlan: data.requestedPlan || 'FREE_TRIAL',
+      requestedPlan: 'PROFESSIONAL',
       notes: data.notes || null,
       status: 'PENDING',
     } });
