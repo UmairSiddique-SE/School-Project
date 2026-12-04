@@ -78,7 +78,7 @@ export class RegisterSchoolDto {
 
   /** Public SchoolOS registration currently supports one paid plan only. */
   @IsOptional()
-  @IsIn(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'])
+  @IsIn(['PROFESSIONAL'])
   requestedPlan?: string;
 }
 
