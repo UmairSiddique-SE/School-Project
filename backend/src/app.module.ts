@@ -1,9 +1,8 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DatabaseModule } from './modules/database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { SchoolModule } from './modules/school/school.module';
@@ -20,14 +19,12 @@ import { BuildingModule } from './modules/building/building.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { MediaModule } from './modules/media/media.module';
 import { GatePassModule } from './modules/gate-pass/gate-pass.module';
-import { GoogleClassroomModule } from './modules/google-classroom/google-classroom.module';
 import { StudentAccountInterceptor } from './common/interceptors/student-account-interceptor';
-import { validateConfig } from './config/env.config';
+import { TenantMiddleware } from './common/middleware/tenant.middleware';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateConfig }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     AuthModule,
     SchoolModule,
@@ -44,13 +41,18 @@ import { validateConfig } from './config/env.config';
     NotificationModule,
     MediaModule,
     GatePassModule,
-    GoogleClassroomModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    TenantMiddleware,
     { provide: APP_INTERCEPTOR, useClass: StudentAccountInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(TenantMiddleware)
+      .forRoutes({ path: '{*splat}', method: RequestMethod.ALL });
+  }
+}
