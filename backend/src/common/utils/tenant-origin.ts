@@ -36,7 +36,7 @@ export function isAllowedSchoolOrigin(
     const normalizedRoot = rootDomain
       .trim()
       .toLowerCase()
-      .replace(/^\\.+|\\.+$/g, '');
+      .replace(/^\.+|\.+$/g, '');
     if (!normalizedRoot) return false;
 
     const suffix = `.${normalizedRoot}`;
