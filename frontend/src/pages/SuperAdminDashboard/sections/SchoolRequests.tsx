@@ -141,7 +141,7 @@ export default function SchoolRequests() {
       toast.success('School request submitted successfully.');
       setShowAdd(false);
       setWizardStep(1);
-      setAddForm({ schoolName: '', ownerName: '', email: '', phone: '', city: '', state: '', requestedPlan: 'FREE_TRIAL', notes: '' });
+      setAddForm({ schoolName: '', ownerName: '', email: '', phone: '', city: '', state: '', requestedPlan: 'PROFESSIONAL', notes: '' });
       fetchRequests();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to submit request');
