@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, ArrowUp, BookOpen, Building2, Calendar,
   CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Compass,
   ExternalLink, FileText, FlaskConical, GraduationCap, Library,
   Mail, MapPin, Menu, MessageSquare, Monitor, Phone, Quote,
-  ShieldCheck, Sparkles, Trees, Users, X, ZoomIn,
+  ShieldCheck, Trees, Users, X, ZoomIn,
 } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
@@ -53,6 +53,14 @@ interface SchoolPublicData {
 
 const isValidColor = (value?: string) => /^#[0-9a-f]{6}$/i.test(value || "");
 
+function optimizeCloudinaryUrl(url?: string | null, width = 1200): string {
+  if (!url) return "";
+  if (url.includes("res.cloudinary.com") && url.includes("/upload/") && !url.includes("f_auto")) {
+    return url.replace("/upload/", `/upload/f_auto,q_auto,w_${width}/`);
+  }
+  return url;
+}
+
 function formatWhatsAppDigits(raw?: string | null): string {
   const digits = String(raw || "").replace(/\D/g, "");
   if (!digits) return "";
@@ -72,21 +80,10 @@ export default function SchoolPublicLanding() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const [showTopBtn, setShowTopBtn] = useState(false);
 
-  // Real Backend Admission Inquiry State
-  const [admissionForm, setAdmissionForm] = useState({
-    parentName: "",
-    studentName: "",
-    phone: "",
-    email: "",
-    grade: "",
-    message: "",
-  });
-  const [admissionSubmitting, setAdmissionSubmitting] = useState(false);
-  const [admissionStatus, setAdmissionStatus] = useState<{ ok: boolean; msg: string } | null>(null);
-
-  // Real Backend Contact Inquiry State
+  // Contact Enquiry State
   const [contactForm, setContactForm] = useState({
     parentName: "",
     phone: "",
@@ -96,8 +93,14 @@ export default function SchoolPublicLanding() {
   const [contactSubmitting, setContactSubmitting] = useState(false);
   const [contactStatus, setContactStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 160, damping: 26, restDelta: 0.001 });
+
   useEffect(() => {
-    const onScroll = () => setShowTopBtn(window.scrollY > 500);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 24);
+      setShowTopBtn(window.scrollY > 500);
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
@@ -121,7 +124,6 @@ export default function SchoolPublicLanding() {
         }
         setSchool(data);
 
-        // Dynamic SEO Title, Meta Description, Canonical, OpenGraph & JSON-LD
         const citySuffix = data.city ? ` in ${data.city}` : "";
         const seoTitle = `${data.name} | Quality Education${citySuffix}`;
         const seoDesc =
@@ -158,7 +160,6 @@ export default function SchoolPublicLanding() {
         }
         canonical.setAttribute("href", canonicalUrl);
 
-        // EducationalOrganization JSON-LD
         const ldId = "school-public-jsonld";
         let ldScript = document.getElementById(ldId) as HTMLScriptElement | null;
         if (!ldScript) {
@@ -227,6 +228,15 @@ export default function SchoolPublicLanding() {
   const royal = isValidColor(school?.themeColor) ? school!.themeColor! : "#174B83";
   const gold = isValidColor(school?.accentColor) ? school!.accentColor! : "#C6A15B";
 
+  const fadeUp = prefersReducedMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 24 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: false, amount: 0.15 },
+        transition: { duration: 0.5, ease: "easeOut" as const },
+      };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#FAFAF7] flex flex-col items-center justify-center gap-4 text-[#10243A]">
@@ -273,10 +283,10 @@ export default function SchoolPublicLanding() {
   const waDigits = formatWhatsAppDigits(contactPhone);
   const loginBase = `/${school.slug}/login`;
 
-  const heroImage = school.heroImageUrl || gallery[0] || "";
-  const introImage = school.headerImageUrl || gallery[1] || gallery[0] || "";
+  // Never use school logo as a campus/classroom photo
+  const heroImage = optimizeCloudinaryUrl(school.heroImageUrl || gallery[0] || "", 1600);
+  const introImage = optimizeCloudinaryUrl(school.headerImageUrl || gallery[1] || gallery[0] || "", 1000);
 
-  // Derive real campus facilities from school.buildings
   const derivedFacilities = (() => {
     const blds = school.buildings || [];
     if (blds.length === 0) return [];
@@ -303,27 +313,6 @@ export default function SchoolPublicLanding() {
     return items;
   })();
 
-  const handleAdmissionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAdmissionSubmitting(true);
-    setAdmissionStatus(null);
-    try {
-      const res = await apiClient.post(`/public/tenant/slug/${encodeURIComponent(school.slug)}/inquiry`, {
-        ...admissionForm,
-        type: "ADMISSION",
-      });
-      setAdmissionStatus({ ok: true, msg: res.data?.message || "Admission inquiry submitted successfully." });
-      setAdmissionForm({ parentName: "", studentName: "", phone: "", email: "", grade: "", message: "" });
-    } catch (err: any) {
-      setAdmissionStatus({
-        ok: false,
-        msg: err?.response?.data?.message || "Unable to submit inquiry right now. Please contact the school office directly.",
-      });
-    } finally {
-      setAdmissionSubmitting(false);
-    }
-  };
-
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setContactSubmitting(true);
@@ -348,7 +337,15 @@ export default function SchoolPublicLanding() {
   const hasNewsOrEvents = (school.announcements?.length || 0) > 0 || (school.events?.length || 0) > 0;
 
   return (
-    <div className="min-h-screen bg-[#FAFAF7] text-[#10243A] antialiased selection:bg-[#174B83] selection:text-white">
+    <div className="min-h-screen bg-[#FAFAF7] text-[#10243A] antialiased scroll-smooth selection:bg-[#174B83] selection:text-white">
+      {/* Scroll Progress Indicator */}
+      {!prefersReducedMotion && (
+        <motion.div
+          className="fixed top-0 left-0 right-0 h-[3px] z-50 origin-left"
+          style={{ scaleX, backgroundColor: gold }}
+        />
+      )}
+
       {/* 1. Top Institutional Utility Bar */}
       <div className="bg-[#10243A] text-slate-200 text-[11px] py-2 px-4 border-b border-white/10">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
@@ -384,12 +381,16 @@ export default function SchoolPublicLanding() {
       </div>
 
       {/* 2. Sticky Institutional Navigation */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200">
+      <header
+        className={`sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 transition-shadow duration-300 ${
+          scrolled ? "shadow-md" : ""
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex items-center justify-between gap-4">
-          <a href="#home" className="flex items-center gap-3 min-w-0">
+          <a href="#home" className="flex items-center gap-3 min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#174B83] rounded-lg">
             <div className="h-11 w-11 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
               {school.logoUrl ? (
-                <img src={school.logoUrl} alt={`${school.name} official crest`} className="h-full w-full object-contain p-1" />
+                <img src={optimizeCloudinaryUrl(school.logoUrl, 200)} alt={`${school.name} official crest`} className="h-full w-full object-contain p-1" />
               ) : (
                 <span className="text-sm font-bold tracking-wider" style={{ color: navy }}>{initials || "SC"}</span>
               )}
@@ -417,7 +418,7 @@ export default function SchoolPublicLanding() {
           <div className="flex items-center gap-2.5">
             <a
               href="#admissions"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#10243A] px-3.5 py-2 text-xs font-semibold text-[#10243A] hover:bg-[#10243A] hover:text-white transition"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#10243A] px-3.5 py-2 text-xs font-semibold text-[#10243A] hover:bg-[#10243A] hover:text-white active:scale-[0.98] transition"
             >
               Apply for Admission
             </a>
@@ -426,7 +427,7 @@ export default function SchoolPublicLanding() {
               <button
                 type="button"
                 onClick={() => setPortalMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white transition hover:opacity-95"
+                className="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white active:scale-[0.98] transition hover:opacity-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B]"
                 style={{ backgroundColor: royal }}
                 aria-expanded={portalMenuOpen}
               >
@@ -505,10 +506,13 @@ export default function SchoolPublicLanding() {
         </AnimatePresence>
       </header>
 
-      {/* 3. Cinematic Editorial Hero Section (Single Strong Image, No Auto Slider) */}
+      {/* 3. Cinematic Editorial Hero Section (Single Strong Image) */}
       <section id="home" className="relative bg-[#10243A] text-white overflow-hidden">
         {heroImage && (
-          <img
+          <motion.img
+            initial={prefersReducedMotion ? false : { scale: 1.04, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
             src={heroImage}
             alt={`${school.name} campus`}
             className="absolute inset-0 h-full w-full object-cover object-center"
@@ -518,23 +522,23 @@ export default function SchoolPublicLanding() {
           className="absolute inset-0"
           style={{
             background: heroImage
-              ? "linear-gradient(90deg, rgba(16,36,58,0.92) 0%, rgba(16,36,58,0.78) 55%, rgba(16,36,58,0.55) 100%)"
+              ? "linear-gradient(90deg, rgba(16,36,58,0.92) 0%, rgba(16,36,58,0.76) 55%, rgba(16,36,58,0.52) 100%)"
               : "linear-gradient(135deg, #10243A 0%, #174B83 100%)",
           }}
         />
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-36">
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
+            transition={{ duration: 0.55 }}
             className="max-w-2xl space-y-6"
           >
             <p className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: gold }}>
               Welcome to {school.name}
             </p>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-tight leading-[1.12] font-serif">
+            <h1 className="text-[clamp(2rem,4.5vw,3.5rem)] font-bold tracking-tight leading-[1.1] font-serif">
               {school.heroTitle || "Inspiring Young Minds. Building Brighter Futures."}
             </h1>
 
@@ -546,15 +550,15 @@ export default function SchoolPublicLanding() {
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
               <a
                 href="#admissions"
-                className="inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-xs sm:text-sm font-semibold text-[#10243A] shadow-sm transition hover:brightness-105"
+                className="group inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-xs sm:text-sm font-semibold text-[#10243A] shadow-sm transition hover:brightness-105 active:scale-[0.98]"
                 style={{ backgroundColor: gold }}
               >
                 <span>Explore Admissions</span>
-                <ArrowRight size={16} />
+                <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </a>
               <a
                 href="#about"
-                className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-6 py-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-white/20 transition"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-6 py-3.5 text-xs sm:text-sm font-semibold text-white hover:bg-white/20 active:scale-[0.98] transition"
               >
                 <span>Discover Our School</span>
               </a>
@@ -568,16 +572,20 @@ export default function SchoolPublicLanding() {
       </section>
 
       {/* 4. School Introduction (About Us) */}
-      <section id="about" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+      <motion.section
+        id="about"
+        {...fadeUp}
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24"
+      >
         <div className={`grid grid-cols-1 ${introImage ? "lg:grid-cols-12" : ""} gap-10 lg:gap-14 items-center`}>
           {introImage && (
             <div className="lg:col-span-6">
-              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm aspect-[4/3]">
+              <div className="group relative rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm aspect-[4/3]">
                 <img
                   src={introImage}
                   alt={`${school.name} learning environment`}
                   loading="lazy"
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
                 />
               </div>
             </div>
@@ -587,7 +595,7 @@ export default function SchoolPublicLanding() {
             <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>
               About Our School
             </p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">
+            <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif leading-tight">
               Tradition of Academic Rigor &amp; Character Building
             </h2>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
@@ -600,7 +608,7 @@ export default function SchoolPublicLanding() {
               </p>
             )}
 
-            <div className="grid grid-cols-2 gap-4 pt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-3">
               {[
                 "Educational Philosophy",
                 "Structured Learning Environment",
@@ -617,20 +625,20 @@ export default function SchoolPublicLanding() {
             <div className="pt-2">
               <a
                 href="#academics"
-                className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold hover:underline"
+                className="group inline-flex items-center gap-2 text-xs sm:text-sm font-bold hover:underline"
                 style={{ color: royal }}
               >
                 <span>Explore Academic Programs</span>
-                <ArrowRight size={15} />
+                <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
               </a>
             </div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* 5. Principal's Message (Shown only when configured by school) */}
       {(school.principalName || school.principalMessage) && (
-        <section className="bg-[#F3F5F8] border-y border-slate-200 py-16 sm:py-20">
+        <motion.section {...fadeUp} className="bg-[#F3F5F8] border-y border-slate-200 py-16 sm:py-20">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-xl border border-slate-200 bg-white p-8 sm:p-12 shadow-sm space-y-6">
               <div className="flex items-center gap-3">
@@ -650,16 +658,16 @@ export default function SchoolPublicLanding() {
               </div>
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* 6. Academic Programs (Actual classes configured by school) */}
-      <section id="academics" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
+      <motion.section id="academics" {...fadeUp} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
         <div className="max-w-2xl space-y-2">
           <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>
             Academic Programs
           </p>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">
+          <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif">
             Educational Levels Offered
           </h2>
           <p className="text-sm text-slate-600">
@@ -669,13 +677,18 @@ export default function SchoolPublicLanding() {
 
         {school.classes && school.classes.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {school.classes.map((cls) => (
-              <div
+            {school.classes.map((cls, idx) => (
+              <motion.div
                 key={cls.id}
-                className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:border-[#174B83]/50 transition space-y-3"
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: false, amount: 0.15 }}
+                transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.3) }}
+                whileHover={prefersReducedMotion ? undefined : { y: -4 }}
+                className="group rounded-xl border border-slate-200 bg-white p-6 shadow-xs hover:shadow-md hover:border-[#174B83]/50 transition space-y-3"
               >
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F3F5F8] text-[#174B83]">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F3F5F8] text-[#174B83] group-hover:bg-[#10243A] group-hover:text-white transition">
                     <BookOpen size={18} />
                   </span>
                   {cls.numeric !== null && (
@@ -691,10 +704,10 @@ export default function SchoolPublicLanding() {
                   className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
                   style={{ color: royal }}
                 >
-                  <span>Inquire for {cls.name}</span>
-                  <ArrowRight size={13} />
+                  <span>Explore {cls.name}</span>
+                  <ArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
                 </a>
-              </div>
+              </motion.div>
             ))}
           </div>
         ) : (
@@ -702,16 +715,16 @@ export default function SchoolPublicLanding() {
             Academic grade levels are managed by {school.name} administration. Contact our admissions office for class availability.
           </div>
         )}
-      </section>
+      </motion.section>
 
       {/* 7. Why Choose Our School */}
-      <section className="bg-[#F3F5F8] border-y border-slate-200 py-16 sm:py-20">
+      <motion.section {...fadeUp} className="bg-[#F3F5F8] border-y border-slate-200 py-16 sm:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>
               Our Strengths
             </p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">
+            <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif">
               Why Families Trust {school.name}
             </h2>
           </div>
@@ -721,33 +734,49 @@ export default function SchoolPublicLanding() {
               { title: "Quality Education", desc: "Structured syllabus, regular assessments, and transparent progress tracking.", icon: BookOpen },
               { title: "Character Development", desc: "Strong emphasis on ethics, discipline, respect, and civic responsibility.", icon: Compass },
               { title: "Parent-School Partnership", desc: "Dedicated online portal keeping parents informed on attendance and academics.", icon: ShieldCheck },
-            ].map((item) => (
-              <div key={item.title} className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs">
+            ].map((item, idx) => (
+              <motion.div
+                key={item.title}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: false, amount: 0.15 }}
+                transition={{ duration: 0.4, delay: idx * 0.06 }}
+                whileHover={prefersReducedMotion ? undefined : { y: -4 }}
+                className="rounded-xl border border-slate-200 bg-white p-6 space-y-3 shadow-xs hover:shadow-md transition"
+              >
                 <div className="h-10 w-10 rounded-lg bg-[#10243A] text-white flex items-center justify-center">
                   <item.icon size={18} style={{ color: gold }} />
                 </div>
                 <h3 className="text-sm font-bold text-[#10243A]">{item.title}</h3>
                 <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* 8. Campus & Facilities (Actual buildings & lab flags) */}
       {derivedFacilities.length > 0 && (
-        <section id="facilities" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
+        <motion.section id="facilities" {...fadeUp} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
           <div className="max-w-2xl space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>
               Campus Infrastructure
             </p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">
+            <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif">
               Campus &amp; Facilities
             </h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {derivedFacilities.map((fac) => (
-              <div key={fac.title} className="rounded-xl border border-slate-200 bg-white p-6 flex items-start gap-4 shadow-xs">
+            {derivedFacilities.map((fac, idx) => (
+              <motion.div
+                key={fac.title}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: false, amount: 0.15 }}
+                transition={{ duration: 0.4, delay: Math.min(idx * 0.05, 0.3) }}
+                whileHover={prefersReducedMotion ? undefined : { y: -3 }}
+                className="rounded-xl border border-slate-200 bg-white p-6 flex items-start gap-4 shadow-xs hover:shadow-md transition"
+              >
                 <div className="h-10 w-10 rounded-lg bg-[#F3F5F8] text-[#174B83] flex items-center justify-center shrink-0">
                   <fac.icon size={18} />
                 </div>
@@ -755,194 +784,95 @@ export default function SchoolPublicLanding() {
                   <h3 className="text-sm font-bold text-[#10243A]">{fac.title}</h3>
                   <p className="text-xs text-slate-600 leading-relaxed">{fac.detail}</p>
                 </div>
-              </div>
+              </motion.div>
             ))}
           </div>
-        </section>
+        </motion.section>
       )}
 
-      {/* 9. Admissions Section (Real Backend Enquiry Integration) */}
-      <section id="admissions" className="bg-[#10243A] text-white py-16 sm:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
-          <div className="lg:col-span-6 space-y-6">
+      {/* 9. Admissions Information (Clean Editorial — No Enquiry Form) */}
+      <motion.section id="admissions" {...fadeUp} className="bg-[#10243A] text-white py-16 sm:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="max-w-3xl space-y-4">
             <p className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: gold }}>
               Admissions
             </p>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight font-serif">
+            <h2 className="text-[clamp(1.65rem,3.2vw,2.5rem)] font-bold tracking-tight font-serif">
               Begin Your Child&apos;s Journey Towards Excellence.
             </h2>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
               We welcome applications from families seeking a disciplined, supportive, and academically strong learning environment.
             </p>
+          </div>
 
-            <div className="space-y-4 pt-2">
-              <div className="rounded-lg border border-white/15 bg-white/5 p-4 space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: gold }}>
-                  Admission Process
-                </h3>
-                <ol className="text-xs sm:text-sm text-slate-200 space-y-1.5 list-decimal list-inside">
-                  <li>Submit an Admission Enquiry online or at the campus office.</li>
-                  <li>Schedule an age-appropriate assessment and parent interaction.</li>
-                  <li>Complete enrollment &amp; receive your official Student Portal credentials.</li>
-                </ol>
-              </div>
-
-              <div className="rounded-lg border border-white/15 bg-white/5 p-4 space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: gold }}>
-                  <FileText size={14} /> Required Documents
-                </h3>
-                <ul className="text-xs sm:text-sm text-slate-200 space-y-1 list-disc list-inside">
-                  <li>Student B-Form / Birth Certificate copy</li>
-                  <li>Parent / Guardian CNIC copy</li>
-                  <li>Previous school report card / leaving certificate (if applicable)</li>
-                  <li>Two recent passport-size photographs</li>
-                </ul>
-              </div>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="rounded-xl border border-white/15 bg-white/5 p-6 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: gold }}>
+                1. Admission Process
+              </h3>
+              <ol className="text-xs sm:text-sm text-slate-200 space-y-2 list-decimal list-inside leading-relaxed">
+                <li>Visit the campus Admissions Office or contact us by phone.</li>
+                <li>Complete the official admission registration &amp; placement check.</li>
+                <li>Receive your Admission Slip and School Portal credentials.</li>
+              </ol>
             </div>
 
-            {contactPhone && (
+            <div className="rounded-xl border border-white/15 bg-white/5 p-6 space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: gold }}>
+                <FileText size={14} /> 2. Required Documents
+              </h3>
+              <ul className="text-xs sm:text-sm text-slate-200 space-y-2 list-disc list-inside leading-relaxed">
+                <li>Student B-Form / Birth Certificate copy</li>
+                <li>Parent / Guardian CNIC copy</li>
+                <li>Previous school report card / leaving certificate</li>
+                <li>Two recent passport-size photographs</li>
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-white/15 bg-white/5 p-6 flex flex-col justify-between space-y-4">
+              <div className="space-y-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: gold }}>
+                  3. Admissions Desk
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  {school.classes && school.classes.length > 0
+                    ? `Currently enrolling across ${school.classes.length} academic levels.`
+                    : "Reach out to our campus office for grade availability and fee details."}
+                </p>
+              </div>
               <div className="flex flex-wrap gap-3 pt-2">
-                <a
-                  href={`tel:${contactPhone}`}
-                  className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-2.5 text-xs font-semibold text-white hover:bg-white/10 transition"
-                >
-                  <Phone size={14} /> Contact Admissions Office
-                </a>
+                {contactPhone && (
+                  <a
+                    href={`tel:${contactPhone}`}
+                    className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold text-[#10243A] hover:brightness-105 transition"
+                    style={{ backgroundColor: gold }}
+                  >
+                    <Phone size={14} /> Contact Admissions Office
+                  </a>
+                )}
                 {waDigits && (
                   <a
                     href={`https://wa.me/${waDigits}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 transition"
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 transition"
                   >
-                    <MessageSquare size={14} /> WhatsApp Admissions
+                    <MessageSquare size={14} /> WhatsApp Office
                   </a>
                 )}
               </div>
-            )}
-          </div>
-
-          {/* Real Backend Admission Enquiry Form */}
-          <div className="lg:col-span-6">
-            <form
-              onSubmit={handleAdmissionSubmit}
-              className="rounded-xl bg-white text-[#10243A] p-6 sm:p-8 shadow-xl space-y-4"
-            >
-              <div className="space-y-1 border-b border-slate-100 pb-4">
-                <h3 className="text-lg font-bold">Admission Enquiry Form</h3>
-                <p className="text-xs text-slate-500">
-                  Submit your details directly to {school.name}&apos;s admission office.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Parent / Guardian Name *</label>
-                  <input
-                    required
-                    value={admissionForm.parentName}
-                    onChange={(e) => setAdmissionForm((p) => ({ ...p, parentName: e.target.value }))}
-                    placeholder="Full name"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Student Name *</label>
-                  <input
-                    required
-                    value={admissionForm.studentName}
-                    onChange={(e) => setAdmissionForm((p) => ({ ...p, studentName: e.target.value }))}
-                    placeholder="Child's full name"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Mobile Number *</label>
-                  <input
-                    required
-                    type="tel"
-                    value={admissionForm.phone}
-                    onChange={(e) => setAdmissionForm((p) => ({ ...p, phone: e.target.value }))}
-                    placeholder="0300-1234567"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">Class Applying For</label>
-                  {school.classes && school.classes.length > 0 ? (
-                    <select
-                      value={admissionForm.grade}
-                      onChange={(e) => setAdmissionForm((p) => ({ ...p, grade: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] bg-white focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                    >
-                      <option value="">Select Class</option>
-                      {school.classes.map((c) => (
-                        <option key={c.id} value={c.name}>{c.name}</option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      value={admissionForm.grade}
-                      onChange={(e) => setAdmissionForm((p) => ({ ...p, grade: e.target.value }))}
-                      placeholder="e.g. Grade 5"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                    />
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Email Address (Optional)</label>
-                <input
-                  type="email"
-                  value={admissionForm.email}
-                  onChange={(e) => setAdmissionForm((p) => ({ ...p, email: e.target.value }))}
-                  placeholder="parent@example.com"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Notes / Questions</label>
-                <textarea
-                  rows={3}
-                  value={admissionForm.message}
-                  onChange={(e) => setAdmissionForm((p) => ({ ...p, message: e.target.value }))}
-                  placeholder="Any specific question regarding admission or schedule..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs text-[#10243A] focus:outline-none focus:ring-2 focus:ring-[#174B83]"
-                />
-              </div>
-
-              {admissionStatus && (
-                <div
-                  className={`rounded-lg p-3 text-xs font-semibold ${
-                    admissionStatus.ok ? "bg-emerald-50 text-emerald-800 border border-emerald-200" : "bg-rose-50 text-rose-800 border border-rose-200"
-                  }`}
-                >
-                  {admissionStatus.msg}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={admissionSubmitting}
-                className="w-full rounded-lg py-3 text-xs sm:text-sm font-bold text-white transition hover:opacity-95 disabled:opacity-60"
-                style={{ backgroundColor: royal }}
-              >
-                {admissionSubmitting ? "Submitting Enquiry..." : "Apply for Admission"}
-              </button>
-            </form>
+            </div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* 10. News & Events (Real School Announcements & Events) */}
-      <section id="news" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
+      <motion.section id="news" {...fadeUp} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 space-y-10">
         <div className="max-w-2xl space-y-2">
           <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>
             Campus Updates
           </p>
-          <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">
+          <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif">
             News &amp; Events
           </h2>
         </div>
@@ -950,7 +880,7 @@ export default function SchoolPublicLanding() {
         {hasNewsOrEvents ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {(school.announcements || []).map((ann) => (
-              <article key={ann.id} className="rounded-xl border border-slate-200 bg-white p-6 space-y-2.5 shadow-xs">
+              <article key={ann.id} className="rounded-xl border border-slate-200 bg-white p-6 space-y-2.5 shadow-xs hover:shadow-md transition">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                   <span className="uppercase tracking-wider" style={{ color: royal }}>Announcement</span>
                   <span>{new Date(ann.publishedAt).toLocaleDateString()}</span>
@@ -960,7 +890,7 @@ export default function SchoolPublicLanding() {
               </article>
             ))}
             {(school.events || []).map((evt) => (
-              <article key={evt.id} className="rounded-xl border border-slate-200 bg-white p-6 space-y-2.5 shadow-xs">
+              <article key={evt.id} className="rounded-xl border border-slate-200 bg-white p-6 space-y-2.5 shadow-xs hover:shadow-md transition">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                   <span className="inline-flex items-center gap-1 uppercase tracking-wider" style={{ color: gold }}>
                     <Calendar size={12} /> School Event
@@ -982,16 +912,16 @@ export default function SchoolPublicLanding() {
             No published announcements or upcoming public events at this time.
           </div>
         )}
-      </section>
+      </motion.section>
 
       {/* 11. Photo Gallery (Only approved school gallery photos) */}
       {gallery.length > 0 && (
-        <section id="gallery" className="bg-[#F3F5F8] border-t border-slate-200 py-16 sm:py-24">
+        <motion.section id="gallery" {...fadeUp} className="bg-[#F3F5F8] border-t border-slate-200 py-16 sm:py-24">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="flex items-end justify-between gap-4">
               <div className="space-y-2">
                 <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>Campus Life</p>
-                <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">Photo Gallery</h2>
+                <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif">Photo Gallery</h2>
               </div>
               <span className="text-xs font-semibold text-slate-500">{gallery.length} Photographs</span>
             </div>
@@ -1005,7 +935,7 @@ export default function SchoolPublicLanding() {
                   className="group relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-white shadow-xs focus:outline-none focus:ring-2 focus:ring-[#174B83]"
                 >
                   <img
-                    src={url}
+                    src={optimizeCloudinaryUrl(url, 800)}
                     alt={`${school.name} campus photograph ${idx + 1}`}
                     loading="lazy"
                     className="h-full w-full object-cover group-hover:scale-105 transition duration-500"
@@ -1017,16 +947,16 @@ export default function SchoolPublicLanding() {
               ))}
             </div>
           </div>
-        </section>
+        </motion.section>
       )}
 
       {/* 12. Contact Section */}
-      <section id="contact" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
+      <motion.section id="contact" {...fadeUp} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <div className="lg:col-span-5 space-y-6">
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: royal }}>Contact Us</p>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-[#10243A] font-serif">
+              <h2 className="text-[clamp(1.6rem,3vw,2.35rem)] font-bold tracking-tight text-[#10243A] font-serif">
                 Get in Touch with {school.name}
               </h2>
             </div>
@@ -1153,7 +1083,7 @@ export default function SchoolPublicLanding() {
               <button
                 type="submit"
                 disabled={contactSubmitting}
-                className="rounded-lg px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:opacity-95 disabled:opacity-60"
+                className="rounded-lg px-6 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
                 style={{ backgroundColor: navy }}
               >
                 {contactSubmitting ? "Sending..." : "Submit Message"}
@@ -1161,7 +1091,7 @@ export default function SchoolPublicLanding() {
             </form>
           </div>
         </div>
-      </section>
+      </motion.section>
 
       {/* 13. Institutional Footer */}
       <footer className="bg-[#10243A] text-slate-300 border-t border-white/10">
@@ -1170,7 +1100,7 @@ export default function SchoolPublicLanding() {
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-lg bg-white flex items-center justify-center overflow-hidden shrink-0">
                 {school.logoUrl ? (
-                  <img src={school.logoUrl} alt={`${school.name} logo`} className="h-full w-full object-contain p-1" />
+                  <img src={optimizeCloudinaryUrl(school.logoUrl, 200)} alt={`${school.name} logo`} className="h-full w-full object-contain p-1" />
                 ) : (
                   <span className="text-xs font-bold text-[#10243A]">{initials || "SC"}</span>
                 )}
@@ -1195,7 +1125,7 @@ export default function SchoolPublicLanding() {
           <div className="space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-white">Admissions &amp; Portals</h4>
             <ul className="space-y-2 text-xs">
-              <li><a href="#admissions" className="hover:text-white transition">Apply for Admission</a></li>
+              <li><a href="#admissions" className="hover:text-white transition">Admissions Information</a></li>
               <li><Link to={`${loginBase}?portal=STUDENT`} className="hover:text-white transition">Student Portal</Link></li>
               <li><Link to={`${loginBase}?portal=PARENT`} className="hover:text-white transition">Parent Portal</Link></li>
               <li><Link to={`${loginBase}?portal=SCHOOL_ADMIN`} className="hover:text-white transition">Staff Login</Link></li>
@@ -1221,16 +1151,21 @@ export default function SchoolPublicLanding() {
       </footer>
 
       {/* Back to Top */}
-      {showTopBtn && (
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="fixed bottom-6 right-6 z-40 h-10 w-10 rounded-lg bg-[#10243A] text-white shadow-lg flex items-center justify-center hover:bg-[#174B83] transition"
-          aria-label="Back to top"
-        >
-          <ArrowUp size={16} />
-        </button>
-      )}
+      <AnimatePresence>
+        {showTopBtn && (
+          <motion.button
+            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="fixed bottom-6 right-6 z-40 h-10 w-10 rounded-lg bg-[#10243A] text-white shadow-lg flex items-center justify-center hover:bg-[#174B83] transition"
+            aria-label="Back to top"
+          >
+            <ArrowUp size={16} />
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       {/* Lightbox Modal */}
       <AnimatePresence>
@@ -1277,7 +1212,7 @@ export default function SchoolPublicLanding() {
               </>
             )}
             <img
-              src={gallery[lightboxIndex]}
+              src={optimizeCloudinaryUrl(gallery[lightboxIndex], 1600)}
               alt={`${school.name} campus photograph ${lightboxIndex + 1}`}
               onClick={(e) => e.stopPropagation()}
               className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
