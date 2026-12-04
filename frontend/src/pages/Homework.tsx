@@ -672,7 +672,7 @@ export default function Homework() {
               {evalList.map((st, i) => (
                 <div
                   key={st.id}
-                  className="p-3 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3 rounded-xl border border-slate-200 dark:border-border bg-white dark:bg-background flex flex-col gap-3"
                 >
                   <div className="flex items-center gap-3">
                     <span className="w-6 h-6 rounded-lg bg-violet-100 text-violet-700 font-bold text-xs flex items-center justify-center shrink-0">
@@ -716,6 +716,13 @@ export default function Homework() {
                       className="w-24 px-2 py-1 rounded-lg border border-slate-200 dark:border-border bg-transparent text-[11px] text-foreground outline-none focus:border-primary"
                     />
                   </div>
+                  <input
+                    type="text"
+                    placeholder="Teacher feedback (optional)"
+                    value={st.feedback}
+                    onChange={(e) => setEvalList(prev => prev.map((item, idx) => idx === i ? { ...item, feedback: e.target.value } : item))}
+                    className="w-full rounded-lg border border-slate-200 dark:border-border bg-transparent px-2 py-1.5 text-[11px] text-foreground outline-none focus:border-primary"
+                  />
                 </div>
               ))}
             </div>
