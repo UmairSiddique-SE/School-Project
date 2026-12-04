@@ -124,7 +124,7 @@ export class SchoolService {
           phone: data.phone || null, address: data.address || null, city: data.city || null,
           state: data.state || null, country: data.country || 'Pakistan', isActive: true,
         } });
-        const planKey = data.plan || 'FREE_TRIAL';
+        const planKey = data.plan || 'PROFESSIONAL';
         const plan = await tx.platformPlan.findUnique({ where: { planKey: planKey } });
         if (!plan || !plan.isActive) throw new ConflictException('Selected plan is unavailable');
         const endDate = this.calculateEndDate(new Date(), plan.period);
