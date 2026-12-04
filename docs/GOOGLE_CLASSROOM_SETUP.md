@@ -16,7 +16,7 @@
 4. Create an OAuth 2.0 Web application client.
 5. Add the exact backend callback URL from `GOOGLE_OAUTH_REDIRECT_URI` to Authorized redirect URIs.
 6. Add the OAuth client ID and secret to the backend hosting environment only. Never expose them in frontend variables.
-7. Request only the Classroom scopes needed by the enabled features. Google may require OAuth verification before external schools can authorize the application.
+7. Request the Classroom scopes configured in the backend, including course, roster, coursework, student-submission read, and profile-email access. Google may require OAuth verification before external schools can authorize the application.
 
 ## Backend environment
 
@@ -35,12 +35,13 @@ Do not commit real credentials. The example values in `.env.example` are placeho
 1. School Admin opens **Google Classroom** in SchoolOS and connects the school's designated Google account.
 2. Admin selects **Create missing classrooms**. SchoolOS creates a course for every active class section that has not already been mapped.
 3. Admin selects **Invite teachers** on each class. Invitations go to active teachers assigned to that class in SchoolOS.
-4. Each teacher connects their own Google account using the email address that received the invitation, then accepts the co-teacher invitation in Google Classroom.
-5. Verify course access in Google Classroom before enabling assignment publishing for that teacher.
+4. Admin selects **Enroll students** on each course. Active SchoolOS students with email addresses are enrolled; missing emails are reported as skipped.
+5. Each teacher connects their own Google account using the email address that received the invitation, then accepts the co-teacher invitation in Google Classroom.
+6. A teacher selects one or more sections in **Homework** and publishes the assignment. SchoolOS creates a separate homework record and Classroom assignment in each selected section.
 
 ## Current implementation boundary
 
-Implemented in this branch: OAuth connection/disconnection, encrypted token storage, one course per section, teacher co-teacher invitations, active student roster enrollment, multi-section SchoolOS homework assignment, and best-effort publishing to the matching Google Classroom courses. Each SchoolOS homework record stores its Classroom sync status and assignment link. If Classroom is not configured or publishing fails, the SchoolOS homework record is still saved and remains visible in SchoolOS. Student submission synchronization, grade/feedback synchronization, parent visibility and admin analytics are follow-on work and are not enabled yet.
+Implemented in this branch: OAuth connection/disconnection, encrypted token storage, one course per section, teacher co-teacher invitations, active student roster enrollment, multi-section SchoolOS homework assignment, and best-effort publishing to matching Google Classroom courses. SchoolOS stores each assignment's Classroom sync status and link. Teachers can sync student submissions into SchoolOS, review submitted Drive files, save status/marks/feedback, and return numeric marks to Google Classroom when a connected teacher/admin account has permission. Teacher feedback is currently stored in SchoolOS only; it is not posted as a Classroom private comment. If Classroom is not configured or publishing fails, the SchoolOS homework record is still saved and remains visible in SchoolOS. Parent visibility and school-wide analytics are not included yet.
 
 ## Operational and privacy notes
 
