@@ -24,33 +24,49 @@ export class AcademicsService {
 
   async createHomework(schoolId: string, teacherEmail: string | null, data: any) {
     if (!data.title?.trim() || !data.dueDate) throw new BadRequestException('Title and due date are required');
-    if (!data.sectionId || !data.subjectId) throw new BadRequestException('Section and subject are required');
+    const sectionIds: string[] = Array.isArray(data.sectionIds) && data.sectionIds.length
+      ? [...new Set(data.sectionIds.map((id: unknown) => String(id).trim()).filter(Boolean))]
+      : data.sectionId ? [String(data.sectionId)] : [];
+    if (!sectionIds.length || !data.subjectId) throw new BadRequestException('At least one section and a subject are required');
     const dueDate = new Date(data.dueDate);
     if (Number.isNaN(dueDate.getTime())) throw new BadRequestException('Invalid due date');
-    const [section, subject] = await Promise.all([
-      this.prisma.section.findFirst({ where: { id: data.sectionId, class: { schoolId }, deletedAt: null } }),
-      this.prisma.subject.findFirst({ where: { id: data.subjectId, schoolId, deletedAt: null } }),
-    ]);
-    if (!section) throw new NotFoundException('Section not found');
+
+    const sections = await this.prisma.section.findMany({
+      where: { id: { in: sectionIds }, class: { schoolId }, deletedAt: null },
+      include: { class: true },
+    });
+    if (sections.length !== sectionIds.length) throw new NotFoundException('One or more selected sections were not found in this school');
+
+    const subject = await this.prisma.subject.findFirst({ where: { id: data.subjectId, schoolId, deletedAt: null } });
     if (!subject) throw new NotFoundException('Subject not found');
+
     let effectiveTeacherId: string | undefined = data.teacherId ? String(data.teacherId) : undefined;
     if (teacherEmail) {
       const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: teacherEmail, deletedAt: null, isActive: true } });
       if (!teacher) throw new NotFoundException('Teacher profile not found');
       effectiveTeacherId = teacher.id;
     }
-    if (effectiveTeacherId) {
-      const teacher = await this.prisma.teacher.findFirst({ where: { id: effectiveTeacherId, schoolId, deletedAt: null } });
-      if (!teacher) throw new NotFoundException('Teacher not found');
-      const assignment = await this.prisma.classSubject.findFirst({ where: { classId: section.classId, subjectId: data.subjectId, teacherId: effectiveTeacherId } });
-      if (!assignment) throw new ForbiddenException('Teacher is not assigned to this subject for the selected class');
-    }
     if (!effectiveTeacherId) throw new BadRequestException('Teacher is required');
-    return this.prisma.homework.create({ data: {
+
+    const teacher = await this.prisma.teacher.findFirst({ where: { id: effectiveTeacherId, schoolId, deletedAt: null, isActive: true } });
+    if (!teacher) throw new NotFoundException('Teacher not found');
+
+    const assignments = await this.prisma.classSubject.findMany({
+      where: { classId: { in: sections.map((section) => section.classId) }, subjectId: data.subjectId, teacherId: effectiveTeacherId },
+      select: { classId: true },
+    });
+    const assignedClassIds = new Set(assignments.map((assignment) => assignment.classId));
+    const unauthorized = sections.filter((section) => !assignedClassIds.has(section.classId));
+    if (unauthorized.length) {
+      throw new ForbiddenException(`You are not assigned to this subject for: ${unauthorized.map((section) => `${section.class.name} - ${section.name}`).join(', ')}`);
+    }
+
+    const created = await this.prisma.$transaction(sectionIds.map((sectionId) => this.prisma.homework.create({ data: {
       title: data.title.trim(), description: data.description?.trim() || '', dueDate,
-      attachmentUrl: data.attachmentUrl || null, schoolId, sectionId: data.sectionId,
-      subjectId: data.subjectId, teacherId: effectiveTeacherId,
-    } });
+      attachmentUrl: data.attachmentUrl || null, schoolId, sectionId,
+      subjectId: data.subjectId, teacherId: effectiveTeacherId!,
+    }, include: { section: { include: { class: true } }, subject: true, teacher: { select: { id: true, name: true } } } })));
+    return { createdCount: created.length, homework: created };
   }
 
   async deleteHomework(id: string, schoolId: string, teacherEmail?: string) {
