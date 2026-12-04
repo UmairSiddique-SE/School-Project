@@ -339,9 +339,9 @@ export class GoogleClassroomService {
     const mapping = await this.prisma.googleClassroomCourse.findFirst({ where: { schoolId: user.schoolId, sectionId: homework.sectionId } });
     if (!mapping) return { synced: false, reason: 'Classroom course mapping is missing' };
     const connection = await this.connection(user);
-    await this.google(connection,
-      `/courses/${mapping.googleCourseId}/courseWork/${homework.googleCourseWorkId}/studentSubmissions/${googleSubmissionId}?updateMask=assignedGrade,state`,
-      'PATCH', { assignedGrade: grade, state: 'RETURNED' });
+    const submissionPath = `/courses/${mapping.googleCourseId}/courseWork/${homework.googleCourseWorkId}/studentSubmissions/${googleSubmissionId}`;
+    await this.google(connection, `${submissionPath}?updateMask=assignedGrade`, 'PATCH', { assignedGrade: grade });
+    await this.google(connection, `${submissionPath}:return`, 'POST', {});
     return { synced: true };
   }
 
