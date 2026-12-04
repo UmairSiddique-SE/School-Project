@@ -21,6 +21,8 @@ type HomeworkItem = {
   teacher?: { id: string; name: string } | null;
   googleClassroomUrl?: string | null;
   googleSyncStatus?: string | null;
+  googleCourseWorkId?: string | null;
+  submissions?: Array<{ studentId: string; fileUrl?: string | null; grade?: string | null; feedback?: string | null; status?: string }>;
   createdAt?: string;
 };
 
@@ -40,8 +42,9 @@ export default function Homework() {
   const [search, setSearch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('ALL');
   const [evaluatingItem, setEvaluatingItem] = useState<HomeworkItem | null>(null);
-  const [evalList, setEvalList] = useState<Array<{ id: string; name: string; rollNo: string; status: 'SUBMITTED' | 'PENDING' | 'CHECKED'; marks: string; feedback: string }>>([]);
+  const [evalList, setEvalList] = useState<Array<{ id: string; name: string; rollNo: string; status: 'SUBMITTED' | 'PENDING' | 'CHECKED'; marks: string; feedback: string; fileUrl?: string | null }>>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+  const [savingEvaluation, setSavingEvaluation] = useState(false);
 
   const openEvaluation = async (hw: HomeworkItem) => {
     setEvaluatingItem(hw);
@@ -54,21 +57,52 @@ export default function Homework() {
       }
       const res = await apiClient.get(`/attendance/section/${secId}`);
       const students = Array.isArray(res.data?.students) ? res.data.students : [];
+      const savedSubmissions = new Map((hw.submissions || []).map((submission) => [submission.studentId, submission]));
       setEvalList(
-        students.map((st: any, idx: number) => ({
-          id: st.id,
-          name: st.name,
-          rollNo: st.rollNo || String(idx + 1),
-          status: 'PENDING' as const,
-          marks: '',
-          feedback: '',
-        }))
+        students.map((st: any, idx: number) => {
+          const saved = savedSubmissions.get(st.id);
+          return {
+            id: st.id,
+            name: st.name,
+            rollNo: st.rollNo || String(idx + 1),
+            status: (saved?.status === 'CHECKED' || saved?.status === 'SUBMITTED' ? saved.status : 'PENDING') as 'PENDING' | 'SUBMITTED' | 'CHECKED',
+            marks: saved?.grade || '',
+            feedback: saved?.feedback || '',
+            fileUrl: saved?.fileUrl || null,
+          };
+        })
       );
     } catch {
       setEvalList([]);
     } finally {
       setLoadingStudents(false);
     }
+  };
+
+  const syncClassroomSubmissions = async (hw: HomeworkItem) => {
+    try {
+      const { data } = await apiClient.post(`/academics/homework/${hw.id}/sync-classroom-submissions`);
+      toast.success(`Classroom submissions synced: ${data.synced}, unmatched: ${data.unmatched}`);
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to sync Classroom submissions');
+    }
+  };
+
+  const saveEvaluations = async () => {
+    if (!evaluatingItem) return;
+    setSavingEvaluation(true);
+    try {
+      const { data } = await apiClient.patch(`/academics/homework/${evaluatingItem.id}/submissions`, {
+        submissions: evalList.map((item) => ({ studentId: item.id, status: item.status, grade: item.marks, feedback: item.feedback })),
+      });
+      toast.success(`Saved ${data.saved} student evaluation(s)${data.googleSynced ? ` · ${data.googleSynced} grades returned to Classroom` : ''}`);
+      if (data.googleSyncFailed) toast.warning(`${data.googleSyncFailed} Classroom grade(s) could not sync`);
+      setEvaluatingItem(null);
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to save homework evaluations');
+    } finally { setSavingEvaluation(false); }
   };
 
   const shareHomeworkWhatsApp = (hw: HomeworkItem) => {
@@ -455,6 +489,11 @@ export default function Homework() {
                       <ExternalLink size={13} /> Open Google Classroom
                     </a>
                   )}
+                  {canManage && h.googleCourseWorkId && (
+                    <button onClick={() => void syncClassroomSubmissions(h)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:underline">
+                      <RefreshCw size={13} /> Sync student submissions
+                    </button>
+                  )}
 
                   <div className="pt-2 flex items-center gap-2">
                     <button
@@ -643,6 +682,7 @@ export default function Homework() {
                       <p className="text-xs font-bold text-foreground">{st.name}</p>
                       <p className="text-[10px] text-muted-foreground">Roll #{st.rollNo}</p>
                     </div>
+                    {st.fileUrl && <a href={st.fileUrl} target="_blank" rel="noreferrer" className="text-[10px] font-semibold text-blue-600 hover:underline">Open submitted file</a>}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -689,13 +729,11 @@ export default function Homework() {
               Close
             </button>
             <button
-              onClick={() => {
-                toast.success('Homework evaluations & grades saved successfully');
-                setEvaluatingItem(null);
-              }}
-              className="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold shadow-md shadow-violet-600/20"
+              onClick={() => void saveEvaluations()}
+              disabled={savingEvaluation}
+              className="px-5 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-xs font-bold shadow-md shadow-violet-600/20 disabled:opacity-60"
             >
-              Save Grades
+              {savingEvaluation ? 'Saving…' : 'Save Grades & Feedback'}
             </button>
           </div>
         </div>
