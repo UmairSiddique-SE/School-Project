@@ -36,10 +36,15 @@ export class AcademicsService {
 
   async getHomework(schoolId: string, user?: any) {
     const where: any = { schoolId };
+    let studentId: string | undefined;
     if (user?.role === 'STUDENT') {
-      const student = await this.prisma.student.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true, sectionId: true } });
+      const student = await this.prisma.student.findFirst({
+        where: { schoolId, email: user.email, deletedAt: null },
+        select: { id: true, sectionId: true },
+      });
       if (!student?.sectionId) return [];
       where.sectionId = student.sectionId;
+      studentId = student.id;
     } else if (user?.role === 'TEACHER') {
       const teacher = await this.prisma.teacher.findFirst({
         where: { schoolId, email: user.email, deletedAt: null, isActive: true },
@@ -48,7 +53,20 @@ export class AcademicsService {
       if (!teacher) throw new NotFoundException('Teacher profile not found');
       where.teacherId = teacher.id;
     }
-    return this.prisma.homework.findMany({ where, include: { section: { include: { class: true } }, subject: true, teacher: true, submissions: { ...(user?.role === 'STUDENT' ? { where: { studentId: (await this.prisma.student.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } }))?.id || '__none__' } } : {}), include: { student: { select: { id: true, name: true, rollNo: true } } }, orderBy: { submittedAt: 'desc' } } }, orderBy: { createdAt: 'desc' } });
+    return this.prisma.homework.findMany({
+      where,
+      include: {
+        section: { include: { class: true } },
+        subject: true,
+        teacher: true,
+        submissions: {
+          ...(studentId ? { where: { studentId } } : {}),
+          include: { student: { select: { id: true, name: true, rollNo: true } } },
+          orderBy: { submittedAt: 'desc' },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async createHomework(schoolId: string, teacherEmail: string | null, data: any, creatorUser?: any) {
