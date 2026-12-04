@@ -105,7 +105,7 @@ export class GoogleClassroomService {
         tokenExpiresAt: tokens.expires_in ? new Date(Date.now() + tokens.expires_in * 1000) : null, scopes: tokens.scope || '' },
     });
     const frontend = this.config.get<string>('FRONTEND_URL') || 'https://schoolos-pro.vercel.app';
-    return { redirectUrl: frontend.replace(/\/$/, '') + '/settings?integration=google-classroom&connected=1' };
+    return { redirectUrl: frontend.replace(/\/$/, '') + '/google-classroom?connected=1' };
   }
 
   private async accessToken(connection: any): Promise<string> {
