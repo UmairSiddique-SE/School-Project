@@ -23,10 +23,14 @@ export default function LandingPage() {
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
 
   useEffect(() => {
-    const prev = document.documentElement.style.background;
-    document.documentElement.style.background = theme === "dark" ? "#07111f" : "#f5f7ff";
+    const prevHtmlBg = document.documentElement.style.background;
+    const prevBodyBg = document.body.style.background;
+    const bg = theme === "dark" ? "#07111f" : "#f5f7ff";
+    document.documentElement.style.background = bg;
+    document.body.style.background = bg;
     return () => {
-      document.documentElement.style.background = prev;
+      document.documentElement.style.background = prevHtmlBg;
+      document.body.style.background = prevBodyBg;
     };
   }, [theme]);
 
@@ -35,6 +39,13 @@ export default function LandingPage() {
       className={`schoolos-landing schoolos-grid-bg ${
         theme === "dark" ? "schoolos-dark" : "schoolos-light"
       }`}
+      style={{
+        background:
+          theme === "dark"
+            ? "radial-gradient(ellipse at 12% 4%, rgba(30, 105, 143, 0.28), transparent 36%), radial-gradient(ellipse at 90% 18%, rgba(94, 72, 160, 0.24), transparent 38%), linear-gradient(145deg, #07111f 0%, #0b1c2d 48%, #15182e 100%)"
+            : "radial-gradient(ellipse at 9% 5%, rgba(143, 208, 225, 0.34), transparent 34%), radial-gradient(ellipse at 92% 12%, rgba(190, 174, 238, 0.3), transparent 36%), linear-gradient(145deg, #f8fbff 0%, #eff3ff 52%, #f7f1ff 100%)",
+        color: theme === "dark" ? "#f4f7ff" : "#17243a",
+      }}
     >
       <motion.div
         style={{ scaleX: progress }}
