@@ -116,6 +116,18 @@ export class PublicService {
           select: { id: true, name: true, buildingType: true, hasComputerLab: true, hasScienceLab: true, hasLibrary: true, hasPlayground: true },
           take: 8,
         },
+        announcements: {
+          where: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+          orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
+          take: 4,
+          select: { id: true, title: true, content: true, publishedAt: true, isPinned: true },
+        },
+        events: {
+          where: { isPublic: true },
+          orderBy: { startDate: 'desc' },
+          take: 4,
+          select: { id: true, title: true, description: true, startDate: true, endDate: true, location: true },
+        },
       },
     });
     if (!school) throw new NotFoundException(`School with slug "${slug}" not found`);
@@ -196,6 +208,18 @@ export class PublicService {
           select: { id: true, name: true, buildingType: true, hasComputerLab: true, hasScienceLab: true, hasLibrary: true, hasPlayground: true },
           take: 8,
         },
+        announcements: {
+          where: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+          orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
+          take: 4,
+          select: { id: true, title: true, content: true, publishedAt: true, isPinned: true },
+        },
+        events: {
+          where: { isPublic: true },
+          orderBy: { startDate: 'desc' },
+          take: 4,
+          select: { id: true, title: true, description: true, startDate: true, endDate: true, location: true },
+        },
       },
     });
     if (!school) throw new NotFoundException(`No school found for domain "${domain}"`);
@@ -218,5 +242,77 @@ export class PublicService {
       return { success: false, message: 'All fields are required.' };
     }
     return { success: true, message: 'Your message has been received. We will get back to you within 24 hours.' };
+  }
+
+  async submitSchoolInquiry(
+    slug: string,
+    data: {
+      parentName: string;
+      studentName?: string;
+      phone: string;
+      email?: string;
+      grade?: string;
+      message?: string;
+      type?: 'ADMISSION' | 'CONTACT';
+    },
+  ) {
+    const parentName = String(data.parentName || '').trim();
+    const phone = String(data.phone || '').trim();
+    if (!parentName || !phone) {
+      return { success: false, message: 'Name and phone number are required.' };
+    }
+
+    const school = await this.prisma.school.findFirst({
+      where: { slug, deletedAt: null, isActive: true },
+      select: { id: true, name: true },
+    });
+    if (!school) throw new NotFoundException(`School "${slug}" not found`);
+
+    const recipients = await this.prisma.user.findMany({
+      where: {
+        schoolId: school.id,
+        deletedAt: null,
+        isActive: true,
+        role: { in: ['SCHOOL_ADMIN', 'RECEPTIONIST'] },
+      },
+      select: { id: true },
+      take: 5,
+    });
+
+    const isAdmission = data.type !== 'CONTACT';
+    const title = isAdmission
+      ? `New Admission Inquiry: ${data.studentName || parentName}`
+      : `Website Contact Inquiry: ${parentName}`;
+
+    const details = [
+      `Parent/Sender: ${parentName}`,
+      data.studentName ? `Student: ${data.studentName}` : null,
+      `Phone: ${phone}`,
+      data.email ? `Email: ${data.email}` : null,
+      data.grade ? `Class: ${data.grade}` : null,
+      data.message ? `Message: ${data.message}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    if (recipients.length > 0) {
+      await this.prisma.notification.createMany({
+        data: recipients.map((u) => ({
+          schoolId: school.id,
+          userId: u.id,
+          type: isAdmission ? 'ADMISSION_INQUIRY' : 'WEBSITE_CONTACT',
+          title,
+          message: details,
+          link: '/students',
+        })),
+      });
+    }
+
+    return {
+      success: true,
+      message: isAdmission
+        ? 'Your admission inquiry has been submitted to the school office.'
+        : 'Your message has been sent to the school administration.',
+    };
   }
 }

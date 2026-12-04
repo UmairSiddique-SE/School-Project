@@ -22,5 +22,5 @@ export default function StudentCredentialsBridge() {
     return () => window.removeEventListener('edusphere:student-credentials', handleCredentials);
   }, []);
 
-  return <StudentCredentialsDialog credentials={credentials} onClose={() => setCredentials(null)} />;
+  return null;
 }

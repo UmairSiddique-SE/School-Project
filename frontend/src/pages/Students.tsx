@@ -563,8 +563,7 @@ export default function Students() {
     }
   };
 
-  const copyWhatsAppCredentials = (student: any, creds: any) => {
-    const text = `*🎒 ${user?.schoolName || 'SchoolOS Academy'} — Student Admission & Portal Credentials*
+  const buildWhatsAppCredentialsText = (student: any, creds: any) => `*🎒 ${user?.schoolName || 'SchoolOS Academy'} — Student Admission & Portal Credentials*
 ----------------------------------------
 *Student Name:* ${student.name}
 *Admission No:* ${student.admissionNo || 'N/A'}
@@ -573,19 +572,58 @@ export default function Students() {
 ----------------------------------------
 *🔑 Student Portal Online Login Details:*
 • *Login ID:* ${creds.loginId}
-• *Portal Email:* ${creds.fullEmail || student.email || 'N/A'}
 • *Password:* ${creds.password}
 • *Portal URL:* ${window.location.origin}/${user?.schoolSlug || ''}/login
 ----------------------------------------
 _Please keep these credentials safe for viewing attendance, exam report cards, homework, and fee receipts._`;
 
-    navigator.clipboard.writeText(text);
+  const formatWhatsAppNumber = (raw?: string) => {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0') && digits.length >= 10) return `92${digits.slice(1)}`;
+    if (digits.startsWith('3') && digits.length === 10) return `92${digits}`;
+    return digits;
+  };
+
+  const openWhatsAppCredentials = (student: any, creds: any, overridePhone?: string) => {
+    const rawPhone = overridePhone ?? student.parentPhone ?? student.phone ?? '';
+    const formatted = formatWhatsAppNumber(rawPhone);
+    if (!formatted) {
+      toast.error('Please enter a valid WhatsApp number');
+      return;
+    }
+    const text = buildWhatsAppCredentialsText(student, creds);
+    window.open(`https://wa.me/${formatted}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyWhatsAppCredentials = (student: any, creds: any) => {
+    navigator.clipboard.writeText(buildWhatsAppCredentialsText(student, creds));
     toast.success('Credentials copied to clipboard (WhatsApp/SMS ready)!');
   };
 
-  const printAdmissionSlip = (student: any, creds?: any) => {
-    const popup = window.open('', '_blank', 'width=800,height=950');
+  const printAdmissionSlip = (student: any, _creds?: any) => {
+    const popup = window.open('', '_blank', 'width=850,height=980');
     if (!popup) return toast.error('Pop-up blocked. Please allow pop-ups to print admission slip.');
+
+    const schoolName = user?.schoolName || 'SchoolOS International Academy';
+    const schoolLogo = (user as any)?.schoolLogo || '';
+    const schoolInitials = schoolName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0]?.toUpperCase() || '')
+      .join('');
+    const fatherName =
+      student.parents?.[0]?.parent?.fatherName ||
+      student.parents?.[0]?.parent?.guardianName ||
+      student.fatherName ||
+      'N/A';
+    const primaryMobile =
+      student.parents?.[0]?.parent?.fatherMobile1 ||
+      student.parents?.[0]?.parent?.guardianMobile ||
+      student.parentPhone ||
+      student.phone ||
+      'N/A';
 
     const html = `<!DOCTYPE html>
 <html>
@@ -593,72 +631,85 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
   <title>Official Admission Slip - ${student.name}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm; }
-    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #1e293b; margin: 0; padding: 20px; line-height: 1.5; font-size: 13px; }
-    .header { text-align: center; border-bottom: 2px solid #0891b2; padding-bottom: 12px; margin-bottom: 20px; position: relative; }
-    .school-name { font-size: 24px; font-weight: 800; color: #0e7490; margin: 0; text-transform: uppercase; letter-spacing: 1px; }
-    .slip-title { font-size: 14px; font-weight: 700; color: #475569; margin: 4px 0 0; text-transform: uppercase; letter-spacing: 2px; }
-    .grid { display: grid; grid-template-columns: 1fr 140px; gap: 20px; margin-bottom: 20px; }
-    .photo-box { width: 130px; height: 150px; border: 2px dashed #94a3b8; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #f8fafc; }
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #0f172a; margin: 0; padding: 18px; line-height: 1.45; font-size: 12.5px; background: #fff; }
+    .sheet { border: 2px solid #0e7490; border-radius: 10px; padding: 20px 22px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 2.5px solid #0e7490; padding-bottom: 14px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .logo-box { width: 64px; height: 64px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #f8fafc; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+    .logo-box img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+    .logo-fallback { font-size: 20px; font-weight: 900; color: #0e7490; letter-spacing: 1px; }
+    .school-name { font-size: 21px; font-weight: 900; color: #0e7490; margin: 0; text-transform: uppercase; letter-spacing: 0.6px; }
+    .slip-title { font-size: 12px; font-weight: 700; color: #334155; margin: 2px 0 0; text-transform: uppercase; letter-spacing: 1.6px; }
+    .meta-badge { text-align: right; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 8px; padding: 8px 12px; }
+    .meta-badge .adm { font-family: monospace; font-size: 13px; font-weight: 800; color: #0369a1; }
+    .meta-badge .sub { font-size: 10.5px; color: #475569; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 1fr 132px; gap: 18px; margin-bottom: 16px; }
+    .photo-box { width: 132px; height: 156px; border: 1.5px solid #94a3b8; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #f8fafc; }
     .photo-box img { width: 100%; height: 100%; object-fit: cover; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-    th, td { border: 1px solid #cbd5e1; padding: 8px 12px; font-size: 12px; text-align: left; }
-    th { background: #f1f5f9; font-weight: 700; color: #334155; width: 35%; }
-    .section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; color: #0891b2; margin: 16px 0 8px; border-left: 4px solid #0891b2; padding-left: 8px; }
-    .creds-box { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
-    .creds-title { font-weight: 800; color: #166534; font-size: 12px; text-transform: uppercase; margin-bottom: 6px; }
-    .signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-top: 50px; text-align: center; }
-    .sig-line { border-top: 1.5px solid #64748b; padding-top: 6px; font-size: 11px; font-weight: 700; color: #475569; }
-    @media print { body { padding: 0; } }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+    th, td { border: 1px solid #cbd5e1; padding: 7px 11px; font-size: 12px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 700; color: #334155; width: 32%; }
+    .section-title { font-size: 12px; font-weight: 800; text-transform: uppercase; color: #0e7490; margin: 14px 0 8px; border-left: 4px solid #0e7490; padding-left: 8px; letter-spacing: 0.5px; }
+    .declaration { font-size: 11px; color: #475569; margin-top: 14px; background: #f8fafc; border-left: 3px solid #0e7490; padding: 8px 12px; border-radius: 0 6px 6px 0; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; margin-top: 46px; text-align: center; }
+    .sig-line { border-top: 1.5px solid #475569; padding-top: 6px; font-size: 11px; font-weight: 700; color: #334155; }
+    @media print { body { padding: 0; } .sheet { border-width: 1.5px; } }
   </style>
 </head>
 <body>
-  <div class="header">
-    <h1 class="school-name">${user?.schoolName || 'SchoolOS International Academy'}</h1>
-    <p class="slip-title">Official Student Admission Slip & Record</p>
-    <p style="font-size: 11px; color: #64748b; margin: 2px 0 0;">Session: ${student.session || currentSession} | Date: ${new Date().toLocaleDateString()}</p>
-  </div>
+  <div class="sheet">
+    <div class="header">
+      <div class="brand">
+        <div class="logo-box">
+          ${schoolLogo ? `<img src="${schoolLogo}" alt="School Logo" />` : `<span class="logo-fallback">${schoolInitials || 'SO'}</span>`}
+        </div>
+        <div>
+          <h1 class="school-name">${schoolName}</h1>
+          <p class="slip-title">Official Student Admission Slip &amp; Record</p>
+        </div>
+      </div>
+      <div class="meta-badge">
+        <div class="adm">${student.admissionNo || 'N/A'}</div>
+        <div class="sub">Session: ${student.session || currentSession}</div>
+        <div class="sub">Issued: ${new Date().toLocaleDateString()}</div>
+      </div>
+    </div>
 
-  <div class="grid">
+    <div class="section-title">Student &amp; Academic Information</div>
+    <div class="grid">
+      <table>
+        <tr><th>Student Full Name</th><td><strong>${student.name}</strong></td></tr>
+        <tr><th>Admission Number</th><td><strong style="color: #0e7490; font-family: monospace;">${student.admissionNo || 'N/A'}</strong></td></tr>
+        <tr><th>Class &amp; Section</th><td>${student.section?.className || 'Class'} — Section ${student.section?.name || 'A'}</td></tr>
+        <tr><th>Roll Number</th><td><strong>#${student.rollNo || 'N/A'}</strong></td></tr>
+        <tr><th>Date of Birth / Gender</th><td>${student.dateOfBirth ? new Date(student.dateOfBirth).toLocaleDateString() : 'N/A'} (${student.gender || 'N/A'})</td></tr>
+        <tr><th>B-Form / CNIC</th><td>${student.bFormNumber || 'N/A'}</td></tr>
+        ${student.bloodGroup ? `<tr><th>Blood Group</th><td>${student.bloodGroup}</td></tr>` : ''}
+        ${student.previousSchool ? `<tr><th>Previous School</th><td>${student.previousSchool}</td></tr>` : ''}
+      </table>
+      <div class="photo-box">
+        ${student.avatarUrl ? `<img src="${student.avatarUrl}" alt="Photo" />` : '<span style="color:#94a3b8; font-size:10px; font-weight:700;">STUDENT PHOTO</span>'}
+      </div>
+    </div>
+
+    <div class="section-title">Parent &amp; Guardian Details</div>
     <table>
-      <tr><th>Student Full Name</th><td><strong>${student.name}</strong></td></tr>
-      <tr><th>Admission Number</th><td><strong style="color: #0e7490; font-family: monospace;">${student.admissionNo || 'N/A'}</strong></td></tr>
-      <tr><th>Class & Section</th><td>${student.section?.className || 'Class'} — Section ${student.section?.name || 'A'}</td></tr>
-      <tr><th>Roll Number</th><td><strong>${student.rollNo || 'N/A'}</strong></td></tr>
-      <tr><th>Date of Birth / Gender</th><td>${student.dateOfBirth ? new Date(student.dateOfBirth).toLocaleDateString() : 'N/A'} (${student.gender || 'Not provided'})</td></tr>
-      <tr><th>B-Form / CNIC</th><td>${student.bFormNumber || 'N/A'}</td></tr>
+      <tr><th>Father / Guardian Name</th><td>${fatherName}</td></tr>
+      <tr><th>Primary Mobile Number</th><td>${primaryMobile}</td></tr>
+      <tr><th>Emergency Contact</th><td>${student.emergencyContact || 'N/A'}</td></tr>
+      <tr><th>Residential Address</th><td>${student.currentAddress || student.address || 'N/A'}</td></tr>
     </table>
-    <div class="photo-box">
-      ${student.avatarUrl ? `<img src="${student.avatarUrl}" alt="Photo" />` : '<span style="color:#94a3b8; font-size:10px; font-weight:700;">STUDENT PHOTO</span>'}
+
+    <div class="declaration">
+      <strong>Declaration:</strong> Certified that all information provided above is accurate according to the official school admission register. The student has been enrolled under the rules and regulations of ${schoolName}.
     </div>
-  </div>
 
-  <div class="section-title">Parent & Guardian Details</div>
-  <table>
-    <tr><th>Father / Guardian Name</th><td>${student.parents?.[0]?.parent?.fatherName || student.parents?.[0]?.parent?.guardianName || student.fatherName || 'N/A'}</td></tr>
-    <tr><th>Primary Mobile Number</th><td>${student.parents?.[0]?.parent?.fatherMobile1 || student.parents?.[0]?.parent?.guardianMobile || student.phone || 'N/A'}</td></tr>
-    <tr><th>Residential Address</th><td>${student.currentAddress || student.address || 'N/A'}</td></tr>
-    <tr><th>Emergency Contact</th><td>${student.emergencyContact || 'N/A'}</td></tr>
-  </table>
-
-  ${creds ? `
-  <div class="creds-box">
-    <div class="creds-title">🔑 Student Portal Online Login Credentials</div>
-    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 12px;">
-      <div><strong>Login ID:</strong> <span style="font-family: monospace;">${creds.loginId}</span></div>
-      <div><strong>Portal Email:</strong> <span style="font-family: monospace;">${creds.fullEmail || student.email || 'N/A'}</span></div>
-      <div><strong>Password:</strong> <span style="font-family: monospace; font-weight: bold; color: #15803d;">${creds.password}</span></div>
+    <div class="signatures">
+      <div class="sig-line">Parent / Guardian Signature</div>
+      <div class="sig-line">Admission Officer</div>
+      <div class="sig-line">Principal / Headmaster Stamp</div>
     </div>
-  </div>
-  ` : ''}
-
-  <div style="font-size: 11px; color: #64748b; margin-top: 16px; border-left: 2px solid #94a3b8; padding-left: 8px;">
-    <strong>Declaration:</strong> Certified that all information provided above is correct according to the official school admission register. Student has been enrolled under the rules and regulations of the institution.
-  </div>
-
-  <div class="signatures">
-    <div class="sig-line">Parent / Guardian Signature</div>
-    <div class="sig-line">Admission Officer</div>
-    <div class="sig-line">Principal / Headmaster Stamp</div>
   </div>
 
   <script>window.onload = function() { window.print(); };</script>
@@ -3609,16 +3660,10 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl border border-cyan-200 bg-white dark:bg-slate-900 p-3 shadow-sm">
                     <span className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">🎓 Friendly Login ID:</span>
-                    <span className="font-mono font-bold text-sm text-cyan-950 break-all">{admittedModal.creds.loginId}</span>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 shadow-sm">
-                    <span className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">📧 Portal Email:</span>
-                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-foreground break-all">
-                      {admittedModal.creds.fullEmail || admittedModal.student.email || 'N/A'}
-                    </span>
+                    <span className="font-mono font-bold text-sm text-cyan-950 dark:text-cyan-200 break-all">{admittedModal.creds.loginId}</span>
                   </div>
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 shadow-sm">
                     <span className="text-[10px] font-bold uppercase text-amber-800 block mb-0.5">🔑 8-Digit Password:</span>
@@ -3631,15 +3676,52 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                 </p>
               </div>
 
+              {/* WhatsApp Direct Send & Another Number */}
+              <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/20 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200">
+                    Parent WhatsApp: <span className="font-mono">{admittedModal.student.parentPhone || admittedModal.student.phone || 'Not provided'}</span>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openWhatsAppCredentials(admittedModal.student, admittedModal.creds)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-black text-white shadow-sm hover:bg-emerald-700 transition"
+                    >
+                      <Share2 size={14} /> Send on WhatsApp
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyWhatsAppCredentials(admittedModal.student, admittedModal.creds)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 transition"
+                    >
+                      Copy Message
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/40">
+                  <input
+                    type="tel"
+                    placeholder="Or enter another WhatsApp number (e.g. 03001234567)"
+                    defaultValue=""
+                    id="alt-whatsapp-input"
+                    className="flex-1 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-900 dark:text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById('alt-whatsapp-input') as HTMLInputElement | null;
+                      openWhatsAppCredentials(admittedModal.student, admittedModal.creds, el?.value || '');
+                    }}
+                    className="rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700 transition shrink-0"
+                  >
+                    Send Another
+                  </button>
+                </div>
+              </div>
+
               {/* Quick Actions Bar */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => copyWhatsAppCredentials(admittedModal.student, admittedModal.creds)}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-xs font-black text-white shadow-lg shadow-emerald-600/25 hover:brightness-110 transition"
-                >
-                  <Share2 size={16} /> Copy WhatsApp Message for Parent
-                </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
 
                 <button
                   type="button"
