@@ -877,6 +877,8 @@ model HomeworkSubmission {
   remarks     String?
   submittedAt DateTime @default(now())
   grade       String?
+  status      String   @default("PENDING")
+  googleSubmissionId String?
   homeworkId  String
   studentId   String
   homework    Homework @relation(fields: [homeworkId], references: [id])
