@@ -54,9 +54,19 @@ const STUDENT_ONLY = ["STUDENT"];
 const PARENT_ONLY = ["PARENT"];
 const ACADEMIC_READ = ["SCHOOL_ADMIN", "TEACHER"];
 
+const getSchoolSubdomainSlug = () => {
+  if (typeof window === "undefined") return null;
+  const hostname = window.location.hostname.toLowerCase();
+  const rootDomain = "schoolos.click";
+  if (!hostname.endsWith(`.${rootDomain}`)) return null;
+  const slug = hostname.slice(0, -(rootDomain.length + 1));
+  const reserved = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug) && !reserved.has(slug) ? slug : null;
+};
+
 export default function App() {
   return <ThemeProvider><AuthProvider><BrowserRouter><Suspense fallback={<PageLoader />}><Routes>
-    <Route path="/" element={<LandingPage />} /><Route path="/portal" element={<PortalSelector />} /><Route path="/school-login" element={<SchoolLogin />} /><Route path="/school-login/:schoolSlug" element={<LoginPage />} /><Route path="/:schoolSlug/offline" element={<SchoolOfflinePage />} /><Route path="/school-offline/:schoolSlug" element={<SchoolOfflinePage />} /><Route path="/register-school" element={<RegisterSchool />} /><Route path="/register-school/plans" element={<SchoolPlanSelection />} /><Route path="/register-school/form" element={<RegisterSchool />} /><Route path="/admin-login" element={<AdminLogin />} /><Route path="/admin" element={<AdminLogin />} /><Route path="/admin/login" element={<AdminLogin />} />
+    <Route path="/" element={getSchoolSubdomainSlug() ? <Navigate to={`/school-login/${getSchoolSubdomainSlug()}`} replace /> : <LandingPage />} /><Route path="/portal" element={<PortalSelector />} /><Route path="/school-login" element={<SchoolLogin />} /><Route path="/school-login/:schoolSlug" element={<LoginPage />} /><Route path="/:schoolSlug/offline" element={<SchoolOfflinePage />} /><Route path="/school-offline/:schoolSlug" element={<SchoolOfflinePage />} /><Route path="/register-school" element={<RegisterSchool />} /><Route path="/register-school/plans" element={<SchoolPlanSelection />} /><Route path="/register-school/form" element={<RegisterSchool />} /><Route path="/admin-login" element={<AdminLogin />} /><Route path="/admin" element={<AdminLogin />} /><Route path="/admin/login" element={<AdminLogin />} />
     <Route path="/onboarding" element={<ProtectedRoute allowedRoles={["SCHOOL_ADMIN"]}><Onboarding /></ProtectedRoute>} />
     <Route path="/super-admin" element={<ProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SuperAdminDashboard /></ProtectedRoute>} />
     <Route path="/:schoolSlug/parent-portal" element={<ProtectedRoute allowedRoles={PARENT_ONLY}><ParentPortal /></ProtectedRoute>} />
