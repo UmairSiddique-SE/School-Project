@@ -714,7 +714,7 @@ export default function Homework() {
 
                     <input
                       type="text"
-                      placeholder="Marks (e.g. 10/10)"
+                      placeholder="Numeric marks (e.g. 10)"
                       value={st.marks}
                       onChange={(e) => {
                         const val = e.target.value;
