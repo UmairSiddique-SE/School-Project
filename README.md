@@ -9,7 +9,7 @@
 
 SchoolOS is a full-stack, cloud-hosted school management platform designed for real-world commercial deployment. It is **not** a university project or demo app.
 
-**Business model:** One paid plan — **Professional at PKR 3,000/month**.
+**Business model:** One paid plan — **Professional at PKR 3,000/month**, with unlimited students and staff.
 
 ### Who uses it
 - Private schools, academies, secondary colleges in Pakistan
@@ -188,7 +188,7 @@ npm run build
 
 | Plan | Price | Features |
 |------|-------|----------|
-| **Professional** | PKR 3,000/month | Up to 500 students, unlimited staff, full reports, fee management, email+chat support |
+| **Professional** | PKR 3,000/month | Unlimited students and staff, full reports, fee management, email + chat support |
 
 Super Admin manually reviews and approves each school registration after payment verification.
 
