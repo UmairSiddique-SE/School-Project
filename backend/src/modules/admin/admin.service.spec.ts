@@ -55,7 +55,7 @@ describe('AdminService database viewer tenant filters', () => {
     await service.getDatabaseRecords('sections', 'school-1');
 
     expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ class: { schoolId: 'school-1' }, deletedAt: null }),
+      where: expect.objectContaining({ AND: [{ class: { schoolId: 'school-1' } }], deletedAt: null }),
     }));
   });
 
