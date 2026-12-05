@@ -108,7 +108,14 @@ export class GoogleClassroomService {
     const school = await this.prisma.school.findUnique({ where: { id: payload.schoolId }, select: { slug: true } });
     if (!school?.slug) throw new NotFoundException('School workspace could not be found after Google authorization');
     const frontend = this.config.get<string>('FRONTEND_URL') || 'https://schoolos.click';
-    return { redirectUrl: `${frontend.replace(/\/$/, '')}/${school.slug}/google-classroom?connected=1` };
+    const rootDomain = (this.config.get<string>('ROOT_DOMAIN') || 'schoolos.click')
+      .trim()
+      .toLowerCase()
+      .replace(/^\.+|\.+$/g, '');
+    const tenantFrontend = frontend.startsWith('http://localhost')
+      ? `${frontend.replace(/\/$/, '')}/${school.slug}`
+      : `https://${school.slug}.${rootDomain}`;
+    return { redirectUrl: `${tenantFrontend}/google-classroom?connected=1` };
   }
 
   private async accessToken(connection: any): Promise<string> {
