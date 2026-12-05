@@ -162,7 +162,7 @@ npm run dev
 ## Production Deployment
 
 ### Backend
-Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `FRONTEND_URL`, `CORS_ORIGINS`, and SMTP/Cloudinary credentials on the host. Do not use the credentials from `docker-compose.yml` in production.
+Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `ROOT_DOMAIN=schoolos.click`, `FRONTEND_URL=https://schoolos.click`, `CORS_ORIGINS=https://schoolos.click,https://www.schoolos.click`, and SMTP/Cloudinary credentials on the host. Do not use the credentials from `docker-compose.yml` in production.
 
 Deployed on Railway / Render / VPS with:
 ```bash
