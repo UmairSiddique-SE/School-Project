@@ -46,10 +46,12 @@ describe('AuthController refresh cookie security', () => {
       refreshToken: 'refresh-token',
       user: { id: 'user-1', role: 'SCHOOL_ADMIN' },
     });
+    const request = { headers: {}, get: () => undefined } as any;
     const response = { cookie: jest.fn(), clearCookie: jest.fn() } as any;
 
     const result = await controller.login(
       { email: 'admin@school.test', password: 'password' },
+      request,
       response,
     );
 
@@ -126,10 +128,12 @@ describe('AuthController refresh cookie security', () => {
       refreshToken: 'refresh-token',
       user: { id: 'user-1', role: 'SCHOOL_ADMIN' },
     });
+    const request = { headers: {}, get: () => undefined } as any;
     const response = { cookie: jest.fn(), clearCookie: jest.fn() } as any;
 
     await controller.login(
       { email: 'admin@school.test', password: 'password' },
+      request,
       response,
     );
 
