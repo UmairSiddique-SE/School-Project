@@ -130,7 +130,7 @@ export class AuthController {
   ) {
     const result = await this.authService.login(dto, this.readTrustedDeviceCookie(request));
     if ('refreshToken' in result && result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
-    if ('trustedDeviceToken' in result && result.trustedDeviceToken) this.setTrustedDeviceCookie(response, result.trustedDeviceToken);
+    if ('trustedDeviceToken' in result && result.trustedDeviceToken) this.setTrustedDeviceCookie(response, result.trustedDeviceToken as string);
     const { refreshToken: _refreshToken, trustedDeviceToken: _trustedDeviceToken, ...safeResult } = result as any;
     void _refreshToken;
     void _trustedDeviceToken;
