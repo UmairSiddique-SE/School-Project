@@ -1,3 +1,4 @@
+/// <reference types="jest" />
 import { maskCnic, normalizeCnic } from './cnic.util';
 
 describe('cnic.util', () => {
