@@ -21,6 +21,7 @@ import {
   ChangePasswordDto,
 } from './dto/auth.dto';
 import { v4 as uuidv4 } from 'uuid';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { JwtPayload } from './strategies/jwt.strategy';
 import { parseDurationMs } from '../../config/env.config';
 
@@ -36,7 +37,7 @@ export class AuthService {
     private readonly mailService: MailService,
   ) {}
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, trustedDeviceToken?: string) {
     const rawIdentifier = dto.email ? String(dto.email).trim() : '';
     const identifier = rawIdentifier.toLowerCase();
     const cleanId = identifier.replace(/[^a-z0-9]/g, '');
@@ -300,6 +301,56 @@ export class AuthService {
     if (!user.emailVerified) {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
+
+    // Password is valid. Require a second factor unless this browser presents
+    // a valid, unexpired HttpOnly trusted-device cookie issued after email OTP.
+    const trustedDeviceHash = trustedDeviceToken
+      ? createHash('sha256').update(trustedDeviceToken).digest('hex')
+      : null;
+    const trustedDevice = trustedDeviceHash
+      ? await this.prisma.trustedDevice.findFirst({
+          where: {
+            userId: user.id,
+            tokenHash: trustedDeviceHash,
+            expiresAt: { gt: new Date() },
+          },
+        })
+      : null;
+
+    if (!trustedDevice) {
+      const otp = String(randomInt(100000, 1000000));
+      const challengeId = uuidv4();
+      await this.prisma.loginOtpChallenge.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      await this.prisma.loginOtpChallenge.create({
+        data: {
+          id: challengeId,
+          userId: user.id,
+          otpHash: await bcrypt.hash(otp, 10),
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        },
+      });
+      const sent = await this.mailService.sendLoginOtp(user.email, otp);
+      if (!sent) {
+        await this.prisma.loginOtpChallenge.update({
+          where: { id: challengeId },
+          data: { usedAt: new Date() },
+        });
+        throw new BadRequestException('We could not send a sign-in code. Please try again shortly.');
+      }
+      return {
+        verificationRequired: true,
+        loginChallengeId: challengeId,
+        email: user.email.replace(/^(.).+(@.+)$/, '$1••••$2'),
+        message: 'A verification code was sent to your registered email.',
+      };
+    }
+    await this.prisma.trustedDevice.update({
+      where: { id: trustedDevice.id },
+      data: { lastUsedAt: new Date() },
+    });
     const subscription = user.school?.subscription;
     if (
       subscription &&
@@ -342,6 +393,98 @@ export class AuthService {
         phone: user.phone,
         lastLoginAt: now,
       },
+      ...tokens,
+    };
+  }
+
+  async verifyLoginOtp(challengeId: string, submittedOtp: string) {
+    const challenge = await this.prisma.loginOtpChallenge.findUnique({
+      where: { id: challengeId },
+      include: {
+        user: {
+          include: {
+            school: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                code: true,
+                isActive: true,
+                subscription: { select: { plan: true, status: true, endDate: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!challenge || challenge.usedAt || challenge.expiresAt <= new Date()) {
+      throw new UnauthorizedException('This sign-in code has expired. Please sign in again.');
+    }
+    const attempts = challenge.attempts + 1;
+    await this.prisma.loginOtpChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts, ...(attempts >= 5 ? { usedAt: new Date() } : {}) },
+    });
+    if (attempts > 5 || !(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
+      throw new UnauthorizedException(
+        attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
+      );
+    }
+    if (!challenge.user.isActive || !challenge.user.emailVerified) {
+      throw new UnauthorizedException('This account is not active for sign-in.');
+    }
+    if (challenge.user.school && !challenge.user.school.isActive) {
+      throw new UnauthorizedException('This school portal is currently unavailable.');
+    }
+
+    const now = new Date();
+    await this.prisma.loginOtpChallenge.update({
+      where: { id: challenge.id },
+      data: { usedAt: now },
+    });
+    const trustedDeviceToken = randomBytes(32).toString('hex');
+    await this.prisma.trustedDevice.create({
+      data: {
+        userId: challenge.userId,
+        tokenHash: createHash('sha256').update(trustedDeviceToken).digest('hex'),
+        expiresAt: new Date(now.getTime() + 30 * DAY_MS),
+        lastUsedAt: now,
+      },
+    });
+    await this.prisma.user.update({
+      where: { id: challenge.userId },
+      data: { lastLoginAt: now },
+    });
+    const tokens = await this.generateTokens(
+      challenge.user.id,
+      challenge.user.email,
+      challenge.user.role,
+      challenge.user.schoolId ?? undefined,
+    );
+    const subscription = challenge.user.school?.subscription;
+    const activationStatus = challenge.user.school
+      ? subscription?.status === 'ACTIVE' && subscription.endDate > now
+        ? 'ACTIVE'
+        : ['STUDENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(challenge.user.role) && challenge.user.school.isActive
+          ? 'ACTIVE'
+          : 'PAYMENT_PENDING'
+      : 'ACTIVE';
+    return {
+      user: {
+        id: challenge.user.id,
+        name: challenge.user.name,
+        email: challenge.user.email,
+        loginId: challenge.user.loginId || undefined,
+        role: challenge.user.role,
+        schoolId: challenge.user.schoolId,
+        schoolName: challenge.user.school?.name,
+        schoolSlug: challenge.user.school?.slug,
+        activationStatus,
+        plan: subscription?.plan,
+        phone: challenge.user.phone,
+        lastLoginAt: now,
+      },
+      trustedDeviceToken,
       ...tokens,
     };
   }
