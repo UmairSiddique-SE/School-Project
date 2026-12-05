@@ -570,7 +570,7 @@ function OtpForm({
         <div className="mt-4 rounded-xl border border-cyan-200 bg-white/80 px-4 py-3 text-left dark:border-cyan-400/15 dark:bg-slate-950/40">
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Your SchoolOS portal</p>
           <p className="mt-1 break-all text-sm font-bold text-cyan-700 dark:text-cyan-300">
-            https://${schoolSlug}.schoolos.click
+            https://{schoolSlug}.schoolos.click
           </p>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">This address is reserved for your school and becomes available after Super Admin approval.</p>
         </div>
