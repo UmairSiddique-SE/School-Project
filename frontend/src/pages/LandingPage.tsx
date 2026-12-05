@@ -6,6 +6,9 @@ import { Hero } from "@/components/landing/Hero";
 import { SocialProof } from "@/components/landing/SocialProof";
 import { FeaturesToolkit } from "@/components/landing/FeaturesToolkit";
 import { Showcase } from "@/components/landing/Showcase";
+import { PortalsShowcase } from "@/components/landing/PortalsShowcase";
+import { PrintsShowcase } from "@/components/landing/PrintsShowcase";
+import { JoinSteps } from "@/components/landing/JoinSteps";
 import { CampusesDirectory } from "@/components/landing/CampusesDirectory";
 import { Benefits } from "@/components/landing/Benefits";
 import { Testimonials } from "@/components/landing/Testimonials";
@@ -78,9 +81,12 @@ export default function LandingPage() {
         <Hero onOpenModal={setModalType} />
         <SocialProof />
         <Showcase onOpenModal={setModalType} />
+        <PortalsShowcase onOpenModal={setModalType} />
         <FeaturesToolkit />
+        <PrintsShowcase />
         <CampusesDirectory onOpenModal={setModalType} />
         <Benefits onOpenModal={setModalType} />
+        <JoinSteps onOpenModal={setModalType} />
         <Testimonials />
         <Pricing onOpenModal={setModalType} />
         <FAQ />
