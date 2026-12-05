@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { OverviewDto } from './dto/overview.dto';
@@ -196,8 +197,11 @@ export class AdminService {
   }
 
   async changePlan(id: string, planKey: string, _actor?: any) {
-    const plan = await this.prisma.platformPlan.findUnique({ where: { planKey } });
-    if (!plan) throw new NotFoundException('Plan not found');
+    if (planKey !== 'PROFESSIONAL') {
+      throw new BadRequestException('SchoolOS offers one subscription plan: Professional.');
+    }
+    const plan = await this.prisma.platformPlan.findFirst({ where: { planKey: 'PROFESSIONAL', isActive: true } });
+    if (!plan) throw new NotFoundException('The Professional plan is currently unavailable');
     return this.prisma.subscription.update({ where: { schoolId: id }, data: { plan: plan.planKey, amount: plan.price, currency: plan.currency, status: 'ACTIVE' } });
   }
 

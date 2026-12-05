@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  CreditCard, Zap, Award, Sparkles, Edit2, Loader2,
+  CreditCard, Award, Edit2, Loader2,
   Calendar, RefreshCw, X, CircleDashed, CheckCircle2, ArrowUpRight, AlertTriangle
 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
 
 const planMeta: Record<string, { gradient: string; icon: React.ComponentType<any>; badge?: string }> = {
-  FREE_TRIAL:   { gradient: 'from-slate-500 to-slate-600', icon: Zap },
-  PROFESSIONAL: { gradient: 'from-violet-600 to-purple-600', icon: Award, badge: 'Popular' },
-  PREMIUM:      { gradient: 'from-amber-500 to-orange-600', icon: Sparkles, badge: 'Enterprise' },
+  PROFESSIONAL: { gradient: 'from-violet-600 to-purple-600', icon: Award, badge: 'ALL-INCLUSIVE' },
 };
 
 interface Plan {
@@ -40,8 +38,6 @@ export default function Subscriptions() {
   const [selectedSchool, setSelectedSchool] = useState<any>(null);
   const [extendModal, setExtendModal] = useState(false);
   const [extendDays, setExtendDays] = useState(30);
-  const [changePlanModal, setChangePlanModal] = useState(false);
-  const [newPlan, setNewPlan] = useState('PROFESSIONAL');
   const [savingAction, setSavingAction] = useState(false);
 
   const fetchData = () => {
@@ -86,18 +82,6 @@ export default function Subscriptions() {
       toast.success(`Subscription extended by ${extendDays} days`);
       setExtendModal(false); fetchData();
     } catch { toast.error('Failed to extend subscription'); }
-    finally { setSavingAction(false); }
-  };
-
-  const handleChangePlan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSchool) return;
-    setSavingAction(true);
-    try {
-      await apiClient.patch(`/schools/${selectedSchool.id}/change-plan`, { plan: newPlan });
-      toast.success(`Plan changed to ${plans.find(p => p.planKey === newPlan)?.name || newPlan}`);
-      setChangePlanModal(false); fetchData();
-    } catch { toast.error('Failed to change plan'); }
     finally { setSavingAction(false); }
   };
 
@@ -251,12 +235,6 @@ export default function Subscriptions() {
                       >
                         <Calendar size={12} /> Extend
                       </button>
-                      <button
-                        onClick={() => { setSelectedSchool(s); setNewPlan(s.subscription?.plan === 'PROFESSIONAL' ? 'PREMIUM' : 'PROFESSIONAL'); setChangePlanModal(true); }}
-                        className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:opacity-90 transition-all"
-                      >
-                        Change Plan
-                      </button>
                     </div>
                   </motion.div>
                 );
@@ -319,33 +297,6 @@ export default function Subscriptions() {
         )}
       </AnimatePresence>
 
-      {/* ── Change Plan Modal ── */}
-      <AnimatePresence>
-        {changePlanModal && selectedSchool && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-            <motion.form initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }}
-              onSubmit={handleChangePlan} className="w-full max-w-md bg-card border border-border rounded-3xl p-7 shadow-2xl">
-              <div className="flex items-center justify-between mb-5">
-                <div>
-                  <h3 className="text-lg font-black text-foreground">Change Subscription Plan</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">{selectedSchool.name}</p>
-                </div>
-                <button type="button" onClick={() => setChangePlanModal(false)} className="p-2 rounded-xl hover:bg-accent text-muted-foreground transition-all"><X size={18} /></button>
-              </div>
-              <label className={labelCls}>Select New Plan</label>
-              <select value={newPlan} onChange={e => setNewPlan(e.target.value)} className={inputCls + ' cursor-pointer'}>
-                {plans.map(p => <option key={p.planKey} value={p.planKey}>{p.name} — PKR {p.price.toLocaleString()}</option>)}
-              </select>
-              <div className="flex gap-3 mt-5">
-                <button type="button" onClick={() => setChangePlanModal(false)} className="flex-1 py-2.5 rounded-xl border border-border text-foreground font-bold text-sm hover:bg-accent transition-all">Cancel</button>
-                <button disabled={savingAction} type="submit" className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-black text-sm shadow-sm shadow-violet-500/25 disabled:opacity-60 transition-all">
-                  {savingAction ? 'Saving…' : 'Change Plan'}
-                </button>
-              </div>
-            </motion.form>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
