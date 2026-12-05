@@ -124,7 +124,7 @@ export class SchoolApprovalService {
     const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
       .trim()
       .toLowerCase()
-      .replace(/^\\.+|\\.+$/g, '');
+      .replace(/^\.+|\.+$/g, '');
 
     return {
       ...result.updatedRequest,
