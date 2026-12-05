@@ -231,7 +231,7 @@ export class PublicService {
       ...school,
       adminContact: {
         name: adminUser?.name || 'School Administration',
-        email: adminUser?.email || school.email || 'admin@schoolos.app',
+        email: adminUser?.email || school.email || 'admin@schoolos.click',
         phone: adminUser?.phone || school.phone || '+92 300 0000000',
         address: school.address || (school.city ? `${school.city}, ${school.country || 'Pakistan'}` : 'Campus Address'),
       },
