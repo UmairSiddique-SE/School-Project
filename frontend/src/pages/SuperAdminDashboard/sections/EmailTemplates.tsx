@@ -224,8 +224,8 @@ export default function EmailTemplates() {
                 <div className="flex items-center gap-2 mb-4 pb-4 border-b border-border">
                   <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center"><Mail size={14} className="text-primary" /></div>
                   <div>
-                    <p className="text-xs font-bold text-foreground">EduSphere Platform</p>
-                    <p className="text-xs text-muted-foreground">noreply@edusphere.app</p>
+                    <p className="text-xs font-bold text-foreground">SchoolOS Platform</p>
+                    <p className="text-xs text-muted-foreground">support@schoolos.click</p>
                   </div>
                 </div>
                 <p className="font-bold text-foreground text-sm mb-4">{selected.subject}</p>
