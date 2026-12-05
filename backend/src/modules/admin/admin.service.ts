@@ -3,8 +3,10 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { OverviewDto } from './dto/overview.dto';
 
 function startOfMonth(d: Date): Date { return new Date(d.getFullYear(), d.getMonth(), 1); }
@@ -39,7 +41,10 @@ const DEFAULT_SETTINGS = [
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async seedDefaults() {
     if ((await this.prisma.platformPlan.count()) === 0) {
@@ -141,6 +146,23 @@ export class AdminService {
   async createEmailTemplate(data: any) { return this.prisma.emailTemplate.create({ data: { name: data.name, subject: data.subject, category: data.category || 'General', body: data.body || '', variables: JSON.stringify(data.variables || []) } }); }
   async updateEmailTemplate(id: string, data: any) { return this.prisma.emailTemplate.update({ where: { id }, data: { name: data.name, subject: data.subject, category: data.category, body: data.body, variables: data.variables ? JSON.stringify(data.variables) : undefined } }); }
   async deleteEmailTemplate(id: string) { return this.prisma.emailTemplate.delete({ where: { id } }); }
+
+  async sendEmailTemplateTest(id: string, to: string) {
+    const template = await this.prisma.emailTemplate.findUnique({ where: { id } });
+    if (!template) throw new NotFoundException('Email template not found');
+
+    const connected = await this.mailService.verifyConnection();
+    if (!connected) {
+      throw new ServiceUnavailableException('SchoolOS could not connect to the configured email provider. Check the SMTP settings in Render.');
+    }
+
+    try {
+      await this.mailService.sendTemplateTest(to, template.subject, template.body);
+      return { success: true, template: template.name, sentTo: to };
+    } catch {
+      throw new ServiceUnavailableException('The email provider connection is available, but the test message could not be sent. Check the sender domain and provider delivery logs.');
+    }
+  }
 
   async createSchoolRequest(data: any) {
     return this.prisma.schoolRequest.create({ data: {
@@ -288,6 +310,7 @@ export class AdminService {
     subscriptions: { model: 'subscription', label: 'Subscriptions' },
     onboardingPayments: { model: 'onboardingPayment', label: 'Onboarding Payments' },
     schoolRequests: { model: 'schoolRequest', label: 'School Registration Requests' },
+    pendingSchoolRegistrations: { model: 'pendingSchoolRegistration', label: 'Pending School Registrations', sensitive: true },
     buildings: { model: 'building', label: 'Buildings' },
     rooms: { model: 'room', label: 'Rooms' },
     supportTickets: { model: 'supportTicket', label: 'Support Tickets' },
@@ -299,7 +322,7 @@ export class AdminService {
     return Object.entries(this.databaseEntityMap).map(([key, meta]) => ({ key, label: meta.label, sensitive: Boolean(meta.sensitive) }));
   }
 
-  async getDatabaseRecords(entity: string, schoolId?: string, search?: string, page = 1, limit = 50) {
+  async getDatabaseRecords(entity: string, schoolId?: string, search?: string, page = 1, limit = 50, includeDeleted = false) {
     const meta = this.databaseEntityMap[entity];
     if (!meta) throw new NotFoundException('Database entity not found');
     const model: any = (this.prisma as any)[meta.model];
@@ -311,9 +334,40 @@ export class AdminService {
       'school','user','student','teacher','parent','staff','academicYear','class','subject',
       'attendance','exam','feeStructure','feePayment','accountEntry','leaveRequest','payroll',
       'book','transportRoute','hostel','announcement','notification','homework','event',
-      'gatePass','onboardingPayment','building',
+      'gatePass','onboardingPayment','building','auditLog',
     ];
-    if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
+    if (schoolId && meta.model === 'school') where.id = schoolId;
+    else if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
+    else if (schoolId) {
+      // Models without a direct schoolId must still respect the selected tenant.
+      // OR scopes are used where records can be reached through either parent.
+      const relationScopes: Record<string, any> = {
+        section: { class: { schoolId } },
+        classSubject: { class: { schoolId } },
+        timetable: { section: { class: { schoolId } } },
+        examResult: { OR: [{ exam: { schoolId } }, { student: { schoolId } }] },
+        bookIssue: { OR: [{ book: { schoolId } }, { student: { schoolId } }] },
+        vehicle: { route: { schoolId } },
+        transportAssignment: { OR: [{ student: { schoolId } }, { vehicle: { route: { schoolId } } }] },
+        hostelRoom: { hostel: { schoolId } },
+        hostelAllocation: { OR: [{ student: { schoolId } }, { room: { hostel: { schoolId } } }] },
+        homeworkSubmission: { OR: [{ homework: { schoolId } }, { student: { schoolId } }] },
+        document: { student: { schoolId } },
+        room: { building: { schoolId } },
+      };
+      const relationScope = relationScopes[meta.model];
+      if (relationScope) where.AND = [relationScope];
+      if (['schoolRequest', 'pendingSchoolRegistration', 'supportTicket', 'ticketReply'].includes(meta.model)) {
+        const selectedSchool = await this.prisma.school.findUnique({
+          where: { id: schoolId },
+          select: { slug: true },
+        });
+        const schoolSlug = selectedSchool?.slug || '__no_matching_school__';
+        if (meta.model === 'schoolRequest') where.subdomain = schoolSlug;
+        if (meta.model === 'pendingSchoolRegistration' || meta.model === 'supportTicket') where.schoolSlug = schoolSlug;
+        if (meta.model === 'ticketReply') where.ticket = { schoolSlug };
+      }
+    }
     if (search?.trim()) {
       const q = search.trim();
       const fields: Record<string, string[]> = {
@@ -337,6 +391,7 @@ export class AdminService {
         exam: ['name', 'type'],
         feeStructure: ['name', 'description'],
         schoolRequest: ['schoolName', 'ownerName', 'email', 'subdomain', 'city'],
+        pendingSchoolRegistration: ['schoolName', 'schoolSlug', 'schoolCode', 'adminEmail', 'adminName', 'city'],
         supportTicket: ['ticketNo', 'schoolName', 'senderName', 'senderEmail', 'subject'],
         auditLog: ['action', 'entity', 'entityId'],
       };
@@ -344,7 +399,7 @@ export class AdminService {
       if (searchFields?.length) where.OR = searchFields.map((field) => ({ [field]: { contains: q, mode: 'insensitive' } }));
     }
     const deletedAware = ['school','user','student','teacher','parent','staff','class','section','subject','exam','book'].includes(meta.model);
-    if (deletedAware) where.deletedAt = null;
+    if (deletedAware && !includeDeleted) where.deletedAt = null;
 
     const [total, rows] = await Promise.all([
       model.count({ where }),

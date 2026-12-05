@@ -14,7 +14,7 @@ export const AuthLayout: React.FC = () => {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-foreground text-primary font-bold text-xl shadow-lg shadow-black/10">
             E
           </div>
-          <span className="font-bold text-2xl tracking-tight">EduSphere ERP</span>
+          <span className="font-bold text-2xl tracking-tight">SchoolOS ERP</span>
         </div>
 
         <motion.div
@@ -33,7 +33,7 @@ export const AuthLayout: React.FC = () => {
         </motion.div>
 
         <div className="relative z-10 text-xs text-primary-foreground/60">
-          <span>&copy; {new Date().getFullYear()} EduSphere ERP. All rights reserved.</span>
+          <span>&copy; {new Date().getFullYear()} SchoolOS ERP. All rights reserved.</span>
         </div>
       </div>
 

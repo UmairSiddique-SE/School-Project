@@ -27,7 +27,7 @@ export default function Onboarding() {
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [method, setMethod] = useState("JazzCash");
+  const [method, setMethod] = useState("JAZZCASH");
   const [reference, setReference] = useState("");
   const [proof, setProof] = useState("");
   const [proofName, setProofName] = useState("");
@@ -112,9 +112,9 @@ export default function Onboarding() {
       <div className="mx-auto max-w-3xl">
         <div className="mb-8 flex items-center justify-between">
           <div>
-            <p className="text-sm font-semibold text-cyan-300">EduSphere onboarding</p>
+            <p className="text-sm font-semibold text-cyan-300">SchoolOS onboarding</p>
             <h1 className="mt-1 text-3xl font-black tracking-tight">{data.school.name}</h1>
-            <p className="mt-1 text-sm text-slate-400">{data.school.slug}.edusphere.com</p>
+            <a href={`/school-login/${encodeURIComponent(data.school.slug)}`} className="mt-1 inline-block text-sm text-cyan-300 underline-offset-4 hover:underline">https://schoolos.click/school-login/{data.school.slug}</a>
           </div>
           <button onClick={logout} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-white/10"><LogOut size={16} /> Sign out</button>
         </div>
@@ -179,7 +179,7 @@ export default function Onboarding() {
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none"><option>JazzCash</option><option>Easypaisa</option><option>Bank Transfer</option></select></label>
+                <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none"><option value="JAZZCASH">JazzCash</option><option value="EASYPAISA">Easypaisa</option><option value="BANK_TRANSFER">Bank Transfer</option></select></label>
                 <label className="text-sm font-semibold">Reference / transaction ID<input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. TXN123456" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none placeholder:text-slate-500" /></label>
               </div>
 

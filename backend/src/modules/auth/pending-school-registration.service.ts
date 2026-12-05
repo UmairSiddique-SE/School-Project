@@ -105,12 +105,6 @@ export class PendingSchoolRegistrationService {
       throw new ConflictException('Email already registered');
     }
 
-    // Remove only this administrator's unfinished registration. Never delete
-    // another applicant's pending request just because they chose the same slug.
-    await this.prisma.$executeRaw`
-      DELETE FROM "PendingSchoolRegistration"
-      WHERE "adminEmail" = ${adminEmail}
-    `;
 
     // A portal slug must be unique across both active schools and pending requests.
     let schoolSlug = requestedSchoolSlug;
@@ -167,10 +161,22 @@ export class PendingSchoolRegistrationService {
 
     const emailSent = await this.mailService.sendEmailVerification(adminEmail, otp);
     if (!emailSent) {
+      // Keep any previous unfinished session intact if the replacement email fails.
+      await this.prisma.$executeRaw`
+        DELETE FROM "PendingSchoolRegistration"
+        WHERE "id" = ${registration.id}
+      `;
       throw new BadRequestException(
         'We could not send the verification email. Please check the mail configuration and try again.',
       );
     }
+
+    // Replace only this administrator's older unfinished session after the new
+    // OTP has been delivered successfully.
+    await this.prisma.$executeRaw`
+      DELETE FROM "PendingSchoolRegistration"
+      WHERE "adminEmail" = ${adminEmail} AND "id" <> ${registration.id}
+    `;
 
     return {
       message: 'School registration started. Verify your email to continue.',

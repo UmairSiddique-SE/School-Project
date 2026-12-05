@@ -34,7 +34,7 @@ export class PaymentLifecycleService {
     return this.prisma.$transaction(async (tx) => {
       const payment = await tx.onboardingPayment.findUnique({
         where: { id },
-        include: { school: { select: { id: true, name: true } } },
+        include: { school: { select: { id: true, name: true, slug: true } } },
       });
       if (!payment) throw new NotFoundException('Payment not found');
       if (payment.status !== 'PENDING') throw new BadRequestException('Only pending payments can be approved');
@@ -52,13 +52,47 @@ export class PaymentLifecycleService {
       });
       if (updatedPayment.count !== 1) throw new BadRequestException('Payment was already reviewed');
 
+      // New registrations remain locked until their pending school request is
+      // separately approved. For an already-approved school, an approved renewal
+      // payment reactivates the subscription and restores the School Admin account.
+      const schoolRequest = await tx.schoolRequest.findFirst({
+        where: { subdomain: payment.school.slug },
+        orderBy: { createdAt: 'desc' },
+        select: { status: true },
+      });
+      if (schoolRequest?.status === 'APPROVED') {
+        const startDate = now;
+        const endDate = this.calculateEndDate(startDate, plan.period);
+        await tx.subscription.update({
+          where: { schoolId: payment.schoolId },
+          data: {
+            plan: plan.planKey,
+            status: 'ACTIVE',
+            startDate,
+            endDate,
+            amount: plan.price,
+            currency: plan.currency,
+          },
+        });
+        await tx.school.update({
+          where: { id: payment.schoolId },
+          data: { isActive: true },
+        });
+        await tx.user.updateMany({
+          where: { schoolId: payment.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null },
+          data: { isActive: true },
+        });
+      }
+
       if (actor?.id) {
         await tx.auditLog.create({
           data: {
             action: 'PAYMENT_APPROVED',
             entity: 'OnboardingPayment',
             entityId: id,
-            after: `Approved ${plan.name} payment of ${plan.currency} ${plan.price} for ${payment.school.name}. School remains pending until request approval.`,
+            after: schoolRequest?.status === 'APPROVED'
+              ? `Approved renewal payment of ${plan.currency} ${plan.price} for ${payment.school.name}; subscription renewed through ${this.calculateEndDate(now, plan.period).toISOString().slice(0, 10)}.`
+              : `Approved ${plan.name} payment of ${plan.currency} ${plan.price} for ${payment.school.name}. School remains pending until request approval.`,
             schoolId: payment.schoolId,
             userId: actor.id,
           },

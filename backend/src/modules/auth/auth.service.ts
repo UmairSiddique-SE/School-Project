@@ -205,8 +205,9 @@ export class AuthService {
 
     if (!user)
       throw new UnauthorizedException('No account found for this Login ID or email');
-    if (!user.isActive) throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
-
+    if (user.deletedAt) {
+      throw new UnauthorizedException('This account is no longer available.');
+    }
     // A supplied school slug is an explicit tenant boundary. Never accept a
     // matching account found by a later global fallback from another school.
     if (dto.schoolSlug) {
@@ -246,7 +247,24 @@ export class AuthService {
             select: { id: true },
           })
         : null;
-    if (user.school && !user.school.isActive && !pendingRequest) {
+    const subscription = user.school?.subscription;
+    const isPendingOnboardingAdmin =
+      Boolean(pendingRequest) && subscription?.status === 'PENDING';
+    // Expired schools must still let their School Admin sign in to the
+    // onboarding-only renewal screen; dashboard access remains locked by
+    // activationStatus and ProtectedRoute.
+    const canContinueOnboarding = user.role === 'SCHOOL_ADMIN' && Boolean(
+      subscription && (
+        subscription.status === 'PENDING' ||
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate <= new Date()
+      ),
+    );
+    const canAccessOnboarding = isPendingOnboardingAdmin || canContinueOnboarding;
+    if (!user.isActive && !canAccessOnboarding) {
+      throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
+    }
+    if (user.school && !user.school.isActive && !canAccessOnboarding) {
       const schoolDetails = user.schoolId
         ? await this.prisma.school.findUnique({
             where: { id: user.schoolId },
@@ -308,11 +326,11 @@ export class AuthService {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
-    const subscription = user.school?.subscription;
     if (
       subscription &&
       subscription.status !== 'PENDING' &&
-      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date()) &&
+      !canAccessOnboarding
     )
       throw new UnauthorizedException(
         'Your subscription has expired. Please renew your plan.',
@@ -437,17 +455,45 @@ export class AuthService {
         attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
       );
     }
-    if (!challenge.user.isActive || !challenge.user.emailVerified) {
-      throw new UnauthorizedException('This account is not active for sign-in.');
-    }
-    if (challenge.user.school && !challenge.user.school.isActive) {
-      throw new UnauthorizedException('This school portal is currently unavailable.');
+    if (challenge.user.deletedAt) {
+      throw new UnauthorizedException('This account is no longer available.');
     }
     const subscription = challenge.user.school?.subscription;
+    const pendingSchoolRequest =
+      challenge.user.role === 'SCHOOL_ADMIN' && challenge.user.schoolId
+        ? await this.prisma.schoolRequest.findFirst({
+            where: { email: challenge.user.email, status: 'PENDING' },
+            select: { id: true },
+          })
+        : null;
+    const isAwaitingSchoolApproval =
+      Boolean(pendingSchoolRequest) && subscription?.status === 'PENDING';
+    const canContinueOnboarding = challenge.user.role === 'SCHOOL_ADMIN' && Boolean(
+      subscription && (
+        subscription.status === 'PENDING' ||
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate <= new Date()
+      ),
+    );
+    const canAccessOnboarding = isAwaitingSchoolApproval || canContinueOnboarding;
+    if (
+      !challenge.user.emailVerified ||
+      (!challenge.user.isActive && !canAccessOnboarding)
+    ) {
+      throw new UnauthorizedException('This account is not active for sign-in.');
+    }
+    if (
+      challenge.user.school &&
+      !challenge.user.school.isActive &&
+      !canAccessOnboarding
+    ) {
+      throw new UnauthorizedException('This school portal is currently unavailable.');
+    }
     if (
       subscription &&
       subscription.status !== 'PENDING' &&
-      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date()) &&
+      !canAccessOnboarding
     ) {
       throw new UnauthorizedException('Your subscription has expired. Please renew your plan.');
     }
@@ -530,18 +576,20 @@ export class AuthService {
       subscription &&
       subscription.status !== 'PENDING' &&
       (subscription.status === 'EXPIRED' || subscription.endDate < new Date());
-    const pendingRequest =
-      stored.user.role === 'SCHOOL_ADMIN' && stored.user.schoolId
-        ? await this.prisma.schoolRequest.findFirst({
-            where: { email: stored.user.email, status: 'PENDING' },
-            select: { id: true },
-          })
-        : null;
+    const onboardingSession = Boolean(
+      stored.user.role === 'SCHOOL_ADMIN' &&
+      subscription &&
+      (
+        subscription.status === 'PENDING' ||
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate <= new Date()
+      ),
+    );
     const inactiveAccount = !stored.user.isActive;
     const inactiveSchool = Boolean(
       stored.user.school && !stored.user.school.isActive,
     );
-    if ((inactiveAccount || inactiveSchool || expired) && !pendingRequest)
+    if ((inactiveAccount || inactiveSchool || expired) && !onboardingSession)
       throw new UnauthorizedException('Account or subscription is inactive');
     await this.prisma.refreshToken.update({
       where: { id: stored.id },
@@ -692,25 +740,23 @@ export class AuthService {
             status: 'PENDING',
           },
         });
-      await tx.school.update({
-        where: { id: dto.schoolId },
-        data: { isActive: false },
-      });
-      const schoolUsers = await tx.user.findMany({
-        where: { schoolId: dto.schoolId },
-        select: { id: true },
-      });
-      await tx.user.updateMany({
-        where: { schoolId: dto.schoolId, role: 'SCHOOL_ADMIN' },
-        data: { isActive: false },
-      });
-      await tx.refreshToken.updateMany({
-        where: {
-          userId: { in: schoolUsers.map((u) => u.id) },
-          revokedAt: null,
-        },
-        data: { revokedAt: now },
-      });
+      if (!activeUnexpired) {
+        await tx.school.update({
+          where: { id: dto.schoolId },
+          data: { isActive: false },
+        });
+        const schoolUsers = await tx.user.findMany({
+          where: { schoolId: dto.schoolId },
+          select: { id: true },
+        });
+        await tx.refreshToken.updateMany({
+          where: {
+            userId: { in: schoolUsers.map((u) => u.id) },
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+      }
       return payment;
     });
   }

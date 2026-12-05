@@ -18,7 +18,7 @@ export default function AdminLogin() {
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!challengeId || !/^\\d{6}$/.test(otpCode.trim())) {
+    if (!challengeId || !/^\d{6}$/.test(otpCode.trim())) {
       toast.error("Enter the 6-digit code sent to your Super Admin email.");
       return;
     }

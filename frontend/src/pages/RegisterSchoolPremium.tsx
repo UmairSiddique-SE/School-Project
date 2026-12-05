@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 import { compressImageToDataUrl } from '@/api/media';
 import { useAuth } from '@/context/AuthContext';
+import { parsePendingSchoolRegistration, serializePendingSchoolRegistration } from '@/utils/schoolRegistrationSession';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 type FormState = {
@@ -48,22 +49,36 @@ export default function RegisterSchoolPremium() {
   const { login } = useAuth();
 
   /* state */
+  const [pendingRegistration] = useState(() => {
+    try {
+      return parsePendingSchoolRegistration(
+        sessionStorage.getItem('schoolos_pending_school_registration') ||
+        sessionStorage.getItem('edusphere_pending_school_registration'),
+      );
+    } catch {
+      return null;
+    }
+  });
   const [form, setForm] = useState<FormState>(() => {
     try {
       const savedDraft = sessionStorage.getItem('schoolos_registration_draft');
-      if (!savedDraft) return initial;
-      const draft = JSON.parse(savedDraft);
+      const draft = savedDraft ? JSON.parse(savedDraft) : {};
       return {
         ...initial,
         ...(draft && typeof draft === 'object' ? draft : {}),
+        ...((pendingRegistration?.form || {}) as Partial<FormState>),
         adminPassword: '',
       };
     } catch {
-      return initial;
+      return { ...initial, ...(pendingRegistration?.form || {}), adminPassword: '' };
     }
   });
-  const [step, setStep] = useState<'details' | 'otp'>('details');
-  const [verificationUserId, setVerificationUserId] = useState('');
+  const [step, setStep] = useState<'details' | 'otp'>(() =>
+    pendingRegistration ? 'otp' : 'details',
+  );
+  const [verificationUserId, setVerificationUserId] = useState(
+    pendingRegistration?.verificationUserId || '',
+  );
   const [otp, setOtp] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
@@ -180,11 +195,10 @@ export default function RegisterSchoolPremium() {
       const data = response.data;
       setVerificationUserId(data.verificationUserId);
       setForm(p => ({ ...p, schoolSlug: data.schoolSlug || p.schoolSlug }));
-      const session = JSON.stringify({
-        verificationUserId: data.verificationUserId,
-        planKey: 'PROFESSIONAL',
-        form: { ...form, schoolSlug: data.schoolSlug || form.schoolSlug },
-      });
+      const session = serializePendingSchoolRegistration(
+        data.verificationUserId,
+        { ...form, schoolSlug: data.schoolSlug || form.schoolSlug },
+      );
       sessionStorage.setItem('schoolos_pending_school_registration', session);
       sessionStorage.setItem('edusphere_pending_school_registration', session); // backward compat
       setOtp('');
@@ -242,7 +256,7 @@ export default function RegisterSchoolPremium() {
     setResendBusy(true);
     try {
       const response = await apiClient.post('/auth/resend-otp', { userId: verificationUserId });
-      const session = JSON.stringify({ verificationUserId, planKey: 'PROFESSIONAL', form });
+      const session = serializePendingSchoolRegistration(verificationUserId, form);
       sessionStorage.setItem('schoolos_pending_school_registration', session);
       sessionStorage.setItem('edusphere_pending_school_registration', session);
       setCooldown(45);
@@ -569,10 +583,13 @@ function OtpForm({
         </p>
         <div className="mt-4 rounded-xl border border-cyan-200 bg-white/80 px-4 py-3 text-left dark:border-cyan-400/15 dark:bg-slate-950/40">
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Your SchoolOS portal</p>
-          <p className="mt-1 break-all text-sm font-bold text-cyan-700 dark:text-cyan-300">
-            https://{schoolSlug}.schoolos.click
-          </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">This address is reserved for your school and becomes available after Super Admin approval.</p>
+          <a
+            href={`/school-login/${encodeURIComponent(schoolSlug)}`}
+            className="mt-1 inline-block break-all text-sm font-bold text-cyan-700 underline-offset-4 hover:underline dark:text-cyan-300"
+          >
+            https://schoolos.click/school-login/{schoolSlug}
+          </a>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Your school-specific login page. Portal access is enabled after Super Admin approval.</p>
         </div>
       </div>
 

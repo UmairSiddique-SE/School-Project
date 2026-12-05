@@ -184,7 +184,7 @@ const SUSPENSION_THEME_PRESETS = [
     colorClass: "border-red-500/30 bg-red-500/10 text-red-300",
     icon: ShieldAlert,
     title: "🚨 Institutional Portal Suspended by Administration",
-    reason: "Access to this school portal has been placed on hold by EduSphere platform administration due to compliance, documentation, or administrative review. Please contact support.",
+    reason: "Access to this school portal has been placed on hold by SchoolOS platform administration due to compliance, documentation, or administrative review. Please contact support.",
     actionType: "ACKNOWLEDGE",
     actionUrl: "",
     estimatedHours: 0,
@@ -599,7 +599,7 @@ export default function Schools() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `edusphere_schools_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute("download", `schoolos_schools_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1075,7 +1075,7 @@ export default function Schools() {
                     Register New Institution
                   </h3>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Add a new campus to EduSphere network
+                    Add a new campus to the SchoolOS network
                   </p>
                 </div>
                 <button
@@ -1440,7 +1440,7 @@ export default function Schools() {
                       <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground font-medium">
                         <span className="flex items-center gap-1 text-violet-400">
                           <Globe size={13} />
-                          {selected.slug}.edusphere.app
+                          schoolos.click/school-login/{selected.slug}
                         </span>
                         <span>•</span>
                         <span>{selected.city || "Pakistan"}</span>
