@@ -90,7 +90,7 @@ export class PaymentLifecycleService {
             action: 'PAYMENT_APPROVED',
             entity: 'OnboardingPayment',
             entityId: id,
-            after: `Approved ${plan.name} payment of ${plan.currency} ${plan.price} for ${payment.school.name}. School remains pending until request approval.`,
+            after: schoolRequest?.status === 'APPROVED'\n              ? `Approved renewal payment of ${plan.currency} ${plan.price} for ${payment.school.name}; subscription renewed through ${this.calculateEndDate(now, plan.period).toISOString().slice(0, 10)}.`\n              : `Approved ${plan.name} payment of ${plan.currency} ${plan.price} for ${payment.school.name}. School remains pending until request approval.`,
             schoolId: payment.schoolId,
             userId: actor.id,
           },
