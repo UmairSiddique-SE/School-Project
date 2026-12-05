@@ -336,7 +336,7 @@ export default function RegisterSchoolPremium() {
                 {step === 'details' ? (
                   <DetailsForm form={form} update={update} selectedPlan={selectedPlan} saving={saving} logoBusy={logoBusy} showPassword={showPassword} passwordHint={passwordHint} onLogoChange={handleLogo} onTogglePassword={() => setShowPassword(v => !v)} onSubmit={submitRegistration} />
                 ) : (
-                  <OtpForm email={form.adminEmail} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={() => { setStep('details'); setOtp(''); }} />
+                  <OtpForm email={form.adminEmail} schoolSlug={form.schoolSlug} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={() => { setStep('details'); setOtp(''); }} />
                 )}
               </div>
             </div>
@@ -544,10 +544,10 @@ function DetailsForm({
    OTP Form
 ═══════════════════════════════════════════════════════════════════════════ */
 function OtpForm({
-  email, otp, otpBusy, resendBusy, cooldown,
+  email, schoolSlug, otp, otpBusy, resendBusy, cooldown,
   onOtpChange, onSubmit, onResend, onBack,
 }: {
-  email: string; otp: string;
+  email: string; schoolSlug: string; otp: string;
   otpBusy: boolean; resendBusy: boolean; cooldown: number;
   onOtpChange: (v: string) => void;
   onSubmit: (e: FormEvent) => void;
@@ -565,8 +565,15 @@ function OtpForm({
         <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500 dark:text-slate-400">
           We sent a 6-digit code to{' '}
           <span className="font-bold text-slate-800 dark:text-slate-200">{email}</span>.
-          The code expires in 15 minutes.
+          The code expires in 30 minutes.
         </p>
+        <div className="mt-4 rounded-xl border border-cyan-200 bg-white/80 px-4 py-3 text-left dark:border-cyan-400/15 dark:bg-slate-950/40">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Your SchoolOS portal</p>
+          <p className="mt-1 break-all text-sm font-bold text-cyan-700 dark:text-cyan-300">
+            https://${schoolSlug}.schoolos.click
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">This address is reserved for your school and becomes available after Super Admin approval.</p>
+        </div>
       </div>
 
       {/* OTP input */}
