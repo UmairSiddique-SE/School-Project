@@ -576,13 +576,6 @@ export class AuthService {
       subscription &&
       subscription.status !== 'PENDING' &&
       (subscription.status === 'EXPIRED' || subscription.endDate < new Date());
-    const pendingRequest =
-      stored.user.role === 'SCHOOL_ADMIN' && stored.user.schoolId
-        ? await this.prisma.schoolRequest.findFirst({
-            where: { email: stored.user.email, status: 'PENDING' },
-            select: { id: true },
-          })
-        : null;
     const onboardingSession = Boolean(
       stored.user.role === 'SCHOOL_ADMIN' &&
       subscription &&
