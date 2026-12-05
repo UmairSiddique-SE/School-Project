@@ -335,7 +335,8 @@ export class AdminService {
       'book','transportRoute','hostel','announcement','notification','homework','event',
       'gatePass','onboardingPayment','building',
     ];
-    if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
+    if (schoolId && meta.model === 'school') where.id = schoolId;
+    else if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
     if (search?.trim()) {
       const q = search.trim();
       const fields: Record<string, string[]> = {
