@@ -34,13 +34,17 @@ export class PublicService {
         country: true,
         logoUrl: true,
         isActive: true,
+        subscription: { select: { status: true, endDate: true } },
       },
     });
 
     return schools.map((school) => ({
       ...school,
       loginAvailable: Boolean(school.slug),
-      status: school.isActive ? 'ACTIVE' : 'PENDING_APPROVAL',
+      status:
+        school.isActive && school.subscription?.status !== 'PENDING'
+          ? 'ACTIVE'
+          : 'PENDING_APPROVAL',
     }));
   }
 
