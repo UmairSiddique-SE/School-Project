@@ -49,9 +49,16 @@ export default function RegisterSchoolPremium() {
   const { login } = useAuth();
 
   /* state */
-  const [pendingRegistration] = useState(() =>
-    parsePendingSchoolRegistration(sessionStorage.getItem('schoolos_pending_school_registration')),
-  );
+  const [pendingRegistration] = useState(() => {
+    try {
+      return parsePendingSchoolRegistration(
+        sessionStorage.getItem('schoolos_pending_school_registration') ||
+        sessionStorage.getItem('edusphere_pending_school_registration'),
+      );
+    } catch {
+      return null;
+    }
+  });
   const [form, setForm] = useState<FormState>(() => {
     try {
       const savedDraft = sessionStorage.getItem('schoolos_registration_draft');
@@ -59,7 +66,7 @@ export default function RegisterSchoolPremium() {
       return {
         ...initial,
         ...(draft && typeof draft === 'object' ? draft : {}),
-        ...(pendingRegistration?.form || {}),
+        ...((pendingRegistration?.form || {}) as Partial<FormState>),
         adminPassword: '',
       };
     } catch {
