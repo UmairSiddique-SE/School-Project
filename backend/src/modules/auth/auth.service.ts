@@ -456,6 +456,10 @@ export class AuthService {
       throw new UnauthorizedException(
         'You can only submit payment for your school',
       );
+    if (!dto.reference?.trim() && !dto.screenshotUrl?.trim())
+      throw new BadRequestException(
+        'A real transaction reference or payment screenshot is required before submitting payment.',
+      );
     const school = await this.prisma.school.findUnique({
       where: { id: dto.schoolId },
       include: { subscription: true },
