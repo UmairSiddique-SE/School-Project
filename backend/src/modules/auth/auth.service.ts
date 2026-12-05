@@ -351,7 +351,8 @@ export class AuthService {
         })
       : null;
 
-    if (!trustedDevice) {
+    const skipDeviceOtp = user.role === 'STUDENT' || user.role === 'TEACHER';
+    if (!skipDeviceOtp && !trustedDevice) {
       const otp = String(randomInt(100000, 1000000));
       const challengeId = uuidv4();
       await this.prisma.loginOtpChallenge.updateMany({
@@ -381,10 +382,12 @@ export class AuthService {
         message: 'A verification code was sent to your registered email.',
       };
     }
-    await this.prisma.trustedDevice.update({
-      where: { id: trustedDevice.id },
-      data: { lastUsedAt: new Date() },
-    });
+    if (trustedDevice) {
+      await this.prisma.trustedDevice.update({
+        where: { id: trustedDevice.id },
+        data: { lastUsedAt: new Date() },
+      });
+    }
     const now = new Date();
     await this.prisma.user.update({
       where: { id: user.id },
