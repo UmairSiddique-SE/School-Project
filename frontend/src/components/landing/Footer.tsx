@@ -31,7 +31,7 @@ export const Footer: React.FC = () => {
             <div className="mt-5 space-y-2 text-sm" style={{ color: "var(--so-body)" }}>
               <p className="flex items-center gap-2">
                 <Mail className="h-4 w-4 opacity-60" />
-                hello@schoolos.app
+                hello@schoolos.click
               </p>
               <p className="flex items-center gap-2">
                 <Phone className="h-4 w-4 opacity-60" />
