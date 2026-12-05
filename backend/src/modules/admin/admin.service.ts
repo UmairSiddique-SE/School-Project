@@ -321,7 +321,7 @@ export class AdminService {
     return Object.entries(this.databaseEntityMap).map(([key, meta]) => ({ key, label: meta.label, sensitive: Boolean(meta.sensitive) }));
   }
 
-  async getDatabaseRecords(entity: string, schoolId?: string, search?: string, page = 1, limit = 50) {
+  async getDatabaseRecords(entity: string, schoolId?: string, search?: string, page = 1, limit = 50, includeDeleted = false) {
     const meta = this.databaseEntityMap[entity];
     if (!meta) throw new NotFoundException('Database entity not found');
     const model: any = (this.prisma as any)[meta.model];
@@ -366,7 +366,7 @@ export class AdminService {
       if (searchFields?.length) where.OR = searchFields.map((field) => ({ [field]: { contains: q, mode: 'insensitive' } }));
     }
     const deletedAware = ['school','user','student','teacher','parent','staff','class','section','subject','exam','book'].includes(meta.model);
-    if (deletedAware) where.deletedAt = null;
+    if (deletedAware && !includeDeleted) where.deletedAt = null;
 
     const [total, rows] = await Promise.all([
       model.count({ where }),
