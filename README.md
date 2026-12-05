@@ -93,6 +93,15 @@ Landing Page → Professional Plan (PKR 3,000/month)
 
 ---
 
+## Production domains
+
+- Main website: https://schoolos.click
+- School portals: https://<school-slug>.schoolos.click
+- Backend API: https://api.schoolos.click
+- Vercel fallback: https://schoolos-pro.vercel.app (redirect to the primary domain)
+
+Wildcard DNS and Vercel wildcard-domain configuration are required before tenant subdomains can resolve. A school portal is activated only after Super Admin approval.
+
 ## Environment Variables
 
 ### Backend (`backend/.env`)
@@ -109,14 +118,14 @@ SMTP_FROM="SchoolOS <your-email@gmail.com>"
 CLOUDINARY_CLOUD_NAME="your-cloud"
 CLOUDINARY_API_KEY="your-key"
 CLOUDINARY_API_SECRET="your-secret"
-FRONTEND_URL="https://your-frontend-domain.com"
-ROOT_DOMAIN="schoolos.app"
+FRONTEND_URL="https://schoolos.click"
+ROOT_DOMAIN="schoolos.click"
 JWT_REFRESH_EXPIRATION="7d"
 ```
 
 ### Frontend (`frontend/.env`)
 ```env
-VITE_API_URL="https://your-backend-domain.com"
+VITE_API_URL="https://api.schoolos.click/api"
 ```
 
 > ⚠️ Never commit `.env` files. Use `.env.example` as reference only.
