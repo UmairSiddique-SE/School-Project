@@ -116,3 +116,14 @@ DO $$ BEGIN
   ALTER TABLE "CommunicationMessage" ADD CONSTRAINT "CommunicationMessage_threadId_fkey" FOREIGN KEY ("threadId") REFERENCES "CommunicationThread"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 EXCEPTION WHEN duplicate_object THEN null;
 END $$;
+
+-- Query indexes declared by the Prisma schema.
+CREATE INDEX IF NOT EXISTS "CommunicationThread_schoolId_parentUserId_idx" ON "CommunicationThread"("schoolId", "parentUserId");
+CREATE INDEX IF NOT EXISTS "CommunicationThread_schoolId_teacherUserId_idx" ON "CommunicationThread"("schoolId", "teacherUserId");
+CREATE INDEX IF NOT EXISTS "CommunicationThread_schoolId_studentId_idx" ON "CommunicationThread"("schoolId", "studentId");
+CREATE INDEX IF NOT EXISTS "CommunicationMessage_threadId_createdAt_idx" ON "CommunicationMessage"("threadId", "createdAt");
+CREATE INDEX IF NOT EXISTS "WhatsAppDeliveryLog_schoolId_createdAt_idx" ON "WhatsAppDeliveryLog"("schoolId", "createdAt");
+CREATE INDEX IF NOT EXISTS "QuestionBankItem_schoolId_classId_subjectId_idx" ON "QuestionBankItem"("schoolId", "classId", "subjectId");
+CREATE INDEX IF NOT EXISTS "QuestionPaper_schoolId_classId_subjectId_idx" ON "QuestionPaper"("schoolId", "classId", "subjectId");
+CREATE INDEX IF NOT EXISTS "QrAttendanceCredential_schoolId_studentId_isActive_idx" ON "QrAttendanceCredential"("schoolId", "studentId", "isActive");
+CREATE INDEX IF NOT EXISTS "QrAttendanceScan_schoolId_scanDate_idx" ON "QrAttendanceScan"("schoolId", "scanDate");
