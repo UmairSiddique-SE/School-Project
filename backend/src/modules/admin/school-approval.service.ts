@@ -3,15 +3,22 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 
 import { PrismaService } from '../database/prisma.service';
+import { MailService } from '../mail/mail.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SchoolApprovalService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(SchoolApprovalService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async review(
     id: string,
@@ -126,13 +133,30 @@ export class SchoolApprovalService {
       .toLowerCase()
       .replace(/^\.+|\.+$/g, '');
 
+    const schoolUrl = `https://${existingSchool.slug}.${rootDomain}`;
+    const loginUrl = `${schoolUrl}/school-login/${existingSchool.slug}`;
+    let approvalEmailSent = false;
+    try {
+      await this.mailService.sendSchoolApprovalEmail(
+        request.email,
+        existingSchool.name,
+        loginUrl,
+      );
+      approvalEmailSent = true;
+    } catch (error) {
+      this.logger.error(
+        `School ${existingSchool.slug} was approved, but the approval email could not be sent: ${error instanceof Error ? error.message : 'Unknown mail error'}`,
+      );
+    }
+
     return {
       ...result.updatedRequest,
       school: { id: existingSchool.id, name: existingSchool.name, slug: existingSchool.slug },
       loginPath: `/${existingSchool.slug}/login`,
-      schoolUrl: `https://${existingSchool.slug}.${rootDomain}`,
-      loginUrl: `https://${existingSchool.slug}.${rootDomain}/school-login/${existingSchool.slug}`,
+      schoolUrl,
+      loginUrl,
       activationStatus: 'ACTIVE',
+      approvalEmailSent,
     };
   }
 
