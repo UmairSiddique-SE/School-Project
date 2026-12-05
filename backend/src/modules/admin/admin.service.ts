@@ -310,6 +310,7 @@ export class AdminService {
     subscriptions: { model: 'subscription', label: 'Subscriptions' },
     onboardingPayments: { model: 'onboardingPayment', label: 'Onboarding Payments' },
     schoolRequests: { model: 'schoolRequest', label: 'School Registration Requests' },
+    pendingSchoolRegistrations: { model: 'pendingSchoolRegistration', label: 'Pending School Registrations', sensitive: true },
     buildings: { model: 'building', label: 'Buildings' },
     rooms: { model: 'room', label: 'Rooms' },
     supportTickets: { model: 'supportTicket', label: 'Support Tickets' },
@@ -360,6 +361,7 @@ export class AdminService {
         exam: ['name', 'type'],
         feeStructure: ['name', 'description'],
         schoolRequest: ['schoolName', 'ownerName', 'email', 'subdomain', 'city'],
+        pendingSchoolRegistration: ['schoolName', 'schoolSlug', 'schoolCode', 'adminEmail', 'adminName', 'city'],
         supportTicket: ['ticketNo', 'schoolName', 'senderName', 'senderEmail', 'subject'],
         auditLog: ['action', 'entity', 'entityId'],
       };
