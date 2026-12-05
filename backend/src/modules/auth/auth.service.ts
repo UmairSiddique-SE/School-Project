@@ -322,7 +322,9 @@ export class AuthService {
     }
     if (!(await bcrypt.compare(dto.password, user.passwordHash)))
       throw new UnauthorizedException('Invalid Login ID or password');
-    if (!user.emailVerified) {
+    // Teacher and Student accounts use password-only portal login.
+    // Email OTP verification remains mandatory for administrators and platform staff.
+    if (!user.emailVerified && !['STUDENT', 'TEACHER'].includes(user.role)) {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
@@ -480,7 +482,7 @@ export class AuthService {
     );
     const canAccessOnboarding = isAwaitingSchoolApproval || canContinueOnboarding;
     if (
-      !challenge.user.emailVerified ||
+      (!challenge.user.emailVerified && !['STUDENT', 'TEACHER'].includes(challenge.user.role)) ||
       (!challenge.user.isActive && !canAccessOnboarding)
     ) {
       throw new UnauthorizedException('This account is not active for sign-in.');
