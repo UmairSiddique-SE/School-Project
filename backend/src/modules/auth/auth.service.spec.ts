@@ -1,5 +1,6 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import * as bcrypt from 'bcryptjs';
 
 describe('AuthService refresh token validation', () => {
   const prisma = {
@@ -82,7 +83,6 @@ describe('AuthService new-device login OTP', () => {
   });
 
   it('verifies a valid code, issues tokens, and registers a 30-day trusted device', async () => {
-    const bcrypt = await import('bcryptjs');
     prisma.loginOtpChallenge.findUnique.mockResolvedValue({
       id: 'challenge-1',
       userId: 'user-1',
@@ -113,7 +113,6 @@ describe('AuthService new-device login OTP', () => {
   });
 
   it('rejects an incorrect code and never trusts the device', async () => {
-    const bcrypt = await import('bcryptjs');
     prisma.loginOtpChallenge.findUnique.mockResolvedValue({
       id: 'challenge-2',
       userId: 'user-1',
