@@ -35,6 +35,31 @@ describe('JwtStrategy.validate', () => {
     await expect(strategy.validate(payload)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+
+  it('allows an inactive School Admin to keep only the pending onboarding session', async () => {
+    const pendingAdmin = {
+      id: 'user-2',
+      email: 'admin@schoolos.click',
+      name: 'School Admin',
+      role: 'SCHOOL_ADMIN',
+      isActive: false,
+      deletedAt: null,
+      schoolId: 'school-1',
+      school: {
+        name: 'Test School',
+        slug: 'test-school',
+        isActive: false,
+        subscription: { plan: 'PROFESSIONAL', status: 'PENDING', endDate: new Date(Date.now() + 86400000) },
+      },
+    };
+    prisma.user.findUnique.mockResolvedValue(pendingAdmin);
+    prisma.schoolRequest!.findFirst.mockResolvedValue({ id: 'request-1' });
+
+    const result = await strategy.validate({ ...payload, sub: 'user-2', email: pendingAdmin.email, role: 'SCHOOL_ADMIN' });
+
+    expect(result.activationStatus).toBe('APPROVAL_PENDING');
+  });
+
   it('rejects a soft-deleted Super Admin', async () => {
     prisma.user.findUnique.mockResolvedValue({
       id: 'user-1',

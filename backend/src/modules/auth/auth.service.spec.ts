@@ -124,7 +124,7 @@ describe('AuthService new-device login OTP', () => {
       user: {
         id: 'user-1', name: 'School Admin', email: 'admin@schoolos.click',
         role: 'SCHOOL_ADMIN', schoolId: 'school-1', loginId: 'admin01@school.edu.pk', phone: null,
-        isActive: true, emailVerified: true,
+        isActive: false, emailVerified: true,
         school: {
           id: 'school-1', name: 'Test School', slug: 'test-school', code: 'TEST',
           isActive: false,

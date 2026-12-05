@@ -205,8 +205,6 @@ export class AuthService {
 
     if (!user)
       throw new UnauthorizedException('No account found for this Login ID or email');
-    if (!user.isActive) throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
-
     // A supplied school slug is an explicit tenant boundary. Never accept a
     // matching account found by a later global fallback from another school.
     if (dto.schoolSlug) {
@@ -246,7 +244,12 @@ export class AuthService {
             select: { id: true },
           })
         : null;
-    if (user.school && !user.school.isActive && !pendingRequest) {
+    const isPendingOnboardingAdmin =
+      Boolean(pendingRequest) && user.school?.subscription?.status === 'PENDING';
+    if (!user.isActive && !isPendingOnboardingAdmin) {
+      throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
+    }
+    if (user.school && !user.school.isActive && !isPendingOnboardingAdmin) {
       const schoolDetails = user.schoolId
         ? await this.prisma.school.findUnique({
             where: { id: user.schoolId },
@@ -437,9 +440,6 @@ export class AuthService {
         attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
       );
     }
-    if (!challenge.user.isActive || !challenge.user.emailVerified) {
-      throw new UnauthorizedException('This account is not active for sign-in.');
-    }
     const subscription = challenge.user.school?.subscription;
     const pendingSchoolRequest =
       challenge.user.role === 'SCHOOL_ADMIN' && challenge.user.schoolId
@@ -450,6 +450,12 @@ export class AuthService {
         : null;
     const isAwaitingSchoolApproval =
       Boolean(pendingSchoolRequest) && subscription?.status === 'PENDING';
+    if (
+      !challenge.user.emailVerified ||
+      (!challenge.user.isActive && !isAwaitingSchoolApproval)
+    ) {
+      throw new UnauthorizedException('This account is not active for sign-in.');
+    }
     if (
       challenge.user.school &&
       !challenge.user.school.isActive &&
@@ -550,11 +556,16 @@ export class AuthService {
             select: { id: true },
           })
         : null;
+    const onboardingSession = Boolean(
+      stored.user.role === 'SCHOOL_ADMIN' &&
+      pendingRequest &&
+      subscription?.status === 'PENDING',
+    );
     const inactiveAccount = !stored.user.isActive;
     const inactiveSchool = Boolean(
       stored.user.school && !stored.user.school.isActive,
     );
-    if ((inactiveAccount || inactiveSchool || expired) && !pendingRequest)
+    if ((inactiveAccount || inactiveSchool || expired) && !onboardingSession)
       throw new UnauthorizedException('Account or subscription is inactive');
     await this.prisma.refreshToken.update({
       where: { id: stored.id },
@@ -712,10 +723,6 @@ export class AuthService {
       const schoolUsers = await tx.user.findMany({
         where: { schoolId: dto.schoolId },
         select: { id: true },
-      });
-      await tx.user.updateMany({
-        where: { schoolId: dto.schoolId, role: 'SCHOOL_ADMIN' },
-        data: { isActive: false },
       });
       await tx.refreshToken.updateMany({
         where: {

@@ -55,18 +55,22 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // Platform-level accounts must obey the same account lifecycle rules as
     // school users. Previously SUPER_ADMIN returned before checking isActive,
     // allowing a disabled or soft-deleted administrator's old JWT to survive.
-    if (!user || !user.isActive || user.deletedAt) {
+    if (!user || user.deletedAt) {
       throw new UnauthorizedException('User not found or inactive');
     }
 
-    if (user.role === 'SUPER_ADMIN') return user;
+    if (user.role === 'SUPER_ADMIN') {
+      if (!user.isActive) throw new UnauthorizedException('User not found or inactive');
+      return user;
+    }
 
     const subscription = user.school?.subscription;
     const isPaymentPending = subscription?.status === 'PENDING';
 
-    // During onboarding, payment submission intentionally locks the school
-    // and SCHOOL_ADMIN account. Keep the current JWT usable so the user can
-    // remain on the registration timeline and see the approval-pending state.
+    // During onboarding, payment submission locks the school portal. Keep
+    // this narrowly scoped admin session usable so the owner can follow the
+    // approval timeline; legacy inactive admin records are supported only
+    // while their request and subscription are both pending.
     const pendingRequest =
       user.role === 'SCHOOL_ADMIN' && user.schoolId
         ? await this.prisma.schoolRequest.findFirst({
@@ -81,6 +85,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const onboardingSession = Boolean(
       pendingRequest && isPaymentPending,
     );
+
+    if (!user.isActive && !onboardingSession) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
 
     if ((user.school && !user.school.isActive) && !onboardingSession) {
       throw new UnauthorizedException('User not found or inactive');
