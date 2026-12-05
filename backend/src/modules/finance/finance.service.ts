@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 
 const FEE_FREQUENCIES = new Set(['ONE_TIME', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY']);
@@ -203,5 +203,135 @@ export class FinanceService {
       return links.map((link) => link.studentId);
     }
     return [];
+  }
+
+  async getStudentFeeLedger(schoolId: string, studentId: string, user: any) {
+    if (user?.role === 'STUDENT' || user?.role === 'PARENT') {
+      const allowedIds = await this.getStudentIdsForUser(user);
+      if (!allowedIds.includes(studentId)) {
+        throw new ForbiddenException('You do not have access to this student fee ledger');
+      }
+    }
+    const student = await this.prisma.student.findFirst({
+      where: { id: studentId, schoolId, deletedAt: null },
+      select: { id: true, name: true, admissionNo: true, section: { select: { name: true, class: { select: { name: true } } } } },
+    });
+    if (!student) throw new NotFoundException('Student not found');
+
+    const payments = await this.prisma.feePayment.findMany({
+      where: { schoolId, studentId },
+      include: { feeStructure: { select: { name: true, frequency: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const totalBilled = payments.reduce((sum, p) => sum + Number(p.amount) + Number(p.fine) - Number(p.discount), 0);
+    const totalPaid = payments.reduce((sum, p) => sum + Number(p.totalPaid), 0);
+    const outstandingBalance = Math.max(0, totalBilled - totalPaid);
+
+    return { student, totalBilled, totalPaid, outstandingBalance, payments };
+  }
+
+  async getDefaulters(schoolId: string, classId?: string) {
+    const payments = await this.prisma.feePayment.findMany({
+      where: {
+        schoolId,
+        status: { in: ['PENDING', 'PARTIAL', 'OVERDUE'] },
+        ...(classId ? { student: { section: { classId } } } : {}),
+      },
+      include: {
+        student: {
+          select: { id: true, name: true, admissionNo: true, phone: true, section: { select: { name: true, class: { select: { id: true, name: true } } } } },
+        },
+      },
+      orderBy: { dueDate: 'asc' },
+    });
+
+    const byStudent = new Map<string, { student: any; totalDue: number; overdueCount: number; items: any[] }>();
+    const now = new Date();
+    for (const p of payments) {
+      const net = Math.max(0, Number(p.amount) + Number(p.fine) - Number(p.discount) - Number(p.totalPaid));
+      if (net <= 0) continue;
+      const existing = byStudent.get(p.studentId) || { student: p.student, totalDue: 0, overdueCount: 0, items: [] };
+      existing.totalDue += net;
+      if (p.dueDate && p.dueDate < now) existing.overdueCount += 1;
+      existing.items.push({ id: p.id, dueDate: p.dueDate, status: p.status, balance: net });
+      byStudent.set(p.studentId, existing);
+    }
+    return Array.from(byStudent.values()).sort((a, b) => b.totalDue - a.totalDue);
+  }
+
+  async getCollectionReport(schoolId: string, startDate?: string, endDate?: string) {
+    const where: any = { schoolId, status: { in: ['PAID', 'PARTIAL'] } };
+    if (startDate || endDate) {
+      where.paidDate = {
+        ...(startDate ? { gte: new Date(startDate) } : {}),
+        ...(endDate ? { lte: new Date(endDate) } : {}),
+      };
+    }
+    const payments = await this.prisma.feePayment.findMany({
+      where,
+      include: { student: { select: { section: { select: { class: { select: { name: true } } } } } } },
+      orderBy: { paidDate: 'desc' },
+    });
+
+    const byClass: Record<string, { count: number; totalCollected: number }> = {};
+    let grandTotal = 0;
+    for (const p of payments) {
+      const className = p.student?.section?.class?.name || 'Unassigned';
+      if (!byClass[className]) byClass[className] = { count: 0, totalCollected: 0 };
+      const paid = Number(p.totalPaid);
+      byClass[className].count += 1;
+      byClass[className].totalCollected += paid;
+      grandTotal += paid;
+    }
+    return { grandTotal, paymentCount: payments.length, byClass };
+  }
+
+  async recordPartialPayment(
+    schoolId: string,
+    paymentId: string,
+    dto: { amount: number; method?: string; remarks?: string },
+  ) {
+    const amount = Number(dto.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new BadRequestException('Payment amount must be greater than zero');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.feePayment.findFirst({ where: { id: paymentId, schoolId } });
+      if (!payment) throw new NotFoundException('Fee record not found');
+      if (payment.status === 'PAID') {
+        throw new BadRequestException('This fee invoice is already fully paid');
+      }
+
+      const netPayable = Math.max(0, Number(payment.amount) + Number(payment.fine) - Number(payment.discount));
+      const newTotalPaid = Number(payment.totalPaid) + amount;
+      const newStatus = newTotalPaid >= netPayable ? 'PAID' : 'PARTIAL';
+
+      const updated = await tx.feePayment.update({
+        where: { id: payment.id },
+        data: {
+          totalPaid: newTotalPaid,
+          status: newStatus,
+          method: dto.method || payment.method,
+          paidDate: new Date(),
+          remarks: dto.remarks ? `${payment.remarks ? payment.remarks + ' | ' : ''}${dto.remarks}` : payment.remarks,
+        },
+      });
+
+      await tx.accountEntry.create({
+        data: {
+          schoolId,
+          type: 'INCOME',
+          category: 'FEE_COLLECTION',
+          description: `Partial fee payment (${payment.receiptNo})`,
+          amount,
+          date: new Date(),
+          reference: payment.receiptNo,
+        },
+      });
+
+      return updated;
+    });
   }
 }

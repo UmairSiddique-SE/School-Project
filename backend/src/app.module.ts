@@ -21,6 +21,7 @@ import { NotificationModule } from './modules/notification/notification.module';
 import { MediaModule } from './modules/media/media.module';
 import { GatePassModule } from './modules/gate-pass/gate-pass.module';
 import { GoogleClassroomModule } from './modules/google-classroom/google-classroom.module';
+import { CommunicationModule } from './modules/communication/communication.module';
 import { StudentAccountInterceptor } from './common/interceptors/student-account-interceptor';
 import { validateConfig } from './config/env.config';
 import { TenantMiddleware } from './common/middleware/tenant.middleware';
@@ -46,6 +47,7 @@ import { TenantMiddleware } from './common/middleware/tenant.middleware';
     MediaModule,
     GatePassModule,
     GoogleClassroomModule,
+    CommunicationModule,
   ],
   controllers: [AppController],
   providers: [
