@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
+Allow: /login
+Allow: /register-school
+Allow: /privacy
+Allow: /terms
+
+Disallow: /dashboard
+Disallow: /super-admin
+Disallow: /portal
 
 Sitemap: https://schoolos.click/sitemap.xml
