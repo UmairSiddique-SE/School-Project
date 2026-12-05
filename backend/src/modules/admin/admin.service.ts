@@ -3,8 +3,10 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { MailService } from '../mail/mail.service';
 import { OverviewDto } from './dto/overview.dto';
 
 function startOfMonth(d: Date): Date { return new Date(d.getFullYear(), d.getMonth(), 1); }
@@ -39,7 +41,10 @@ const DEFAULT_SETTINGS = [
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mailService: MailService,
+  ) {}
 
   async seedDefaults() {
     if ((await this.prisma.platformPlan.count()) === 0) {
@@ -141,6 +146,23 @@ export class AdminService {
   async createEmailTemplate(data: any) { return this.prisma.emailTemplate.create({ data: { name: data.name, subject: data.subject, category: data.category || 'General', body: data.body || '', variables: JSON.stringify(data.variables || []) } }); }
   async updateEmailTemplate(id: string, data: any) { return this.prisma.emailTemplate.update({ where: { id }, data: { name: data.name, subject: data.subject, category: data.category, body: data.body, variables: data.variables ? JSON.stringify(data.variables) : undefined } }); }
   async deleteEmailTemplate(id: string) { return this.prisma.emailTemplate.delete({ where: { id } }); }
+
+  async sendEmailTemplateTest(id: string, to: string) {
+    const template = await this.prisma.emailTemplate.findUnique({ where: { id } });
+    if (!template) throw new NotFoundException('Email template not found');
+
+    const connected = await this.mailService.verifyConnection();
+    if (!connected) {
+      throw new ServiceUnavailableException('SchoolOS could not connect to the configured email provider. Check the SMTP settings in Render.');
+    }
+
+    try {
+      await this.mailService.sendTemplateTest(to, template.subject, template.body);
+      return { success: true, template: template.name, sentTo: to };
+    } catch {
+      throw new ServiceUnavailableException('The email provider connection is available, but the test message could not be sent. Check the sender domain and provider delivery logs.');
+    }
+  }
 
   async createSchoolRequest(data: any) {
     return this.prisma.schoolRequest.create({ data: {

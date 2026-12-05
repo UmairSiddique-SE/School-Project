@@ -12,6 +12,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { OverviewDto } from './dto/overview.dto';
 import { ReviewSchoolRequestDto } from '../school-request/dto/review-school-request.dto';
+import { EmailTemplateTestDto } from './dto/email-template-test.dto';
 
 @Roles('SUPER_ADMIN')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -53,6 +54,9 @@ export class AdminController {
   @Post('email-templates') createEmailTemplate(@Body() dto: any) { return this.adminService.createEmailTemplate(dto); }
   @Put('email-templates/:id') updateEmailTemplate(@Param('id') id: string, @Body() dto: any) { return this.adminService.updateEmailTemplate(id, dto); }
   @Delete('email-templates/:id') deleteEmailTemplate(@Param('id') id: string) { return this.adminService.deleteEmailTemplate(id); }
+  @Post('email-templates/:id/test') testEmailTemplate(@Param('id') id: string, @Body() dto: EmailTemplateTestDto) {
+    return this.adminService.sendEmailTemplateTest(id, dto.to.trim());
+  }
 
   @Get('requests')
   async getSchoolRequests(@Query('status') status?: string) {
