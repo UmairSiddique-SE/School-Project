@@ -8,6 +8,7 @@ describe('PendingSchoolRegistrationService', () => {
   const prisma = {
     platformPlan: { findUnique: jest.fn() },
     school: { findUnique: jest.fn() },
+    pendingSchoolRegistration: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
     $executeRaw: jest.fn(),
     $queryRaw: jest.fn(),
@@ -19,11 +20,12 @@ describe('PendingSchoolRegistrationService', () => {
     jest.clearAllMocks();
     prisma.platformPlan.findUnique.mockResolvedValue({ isActive: true });
     prisma.school.findUnique.mockResolvedValue(null);
+    prisma.pendingSchoolRegistration.findUnique.mockResolvedValue(null);
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.$executeRaw.mockResolvedValue(1);
-    prisma.$queryRaw.mockResolvedValue([{
+    prisma.$queryRaw.mockImplementation(async (_query, schoolSlug) => [{
       id: 'registration-1',
-      schoolSlug: 'green-valley',
+      schoolSlug: schoolSlug || 'green-valley',
       adminEmail: 'owner@example.com',
     }]);
     mailService.sendEmailVerification.mockResolvedValue(true);
@@ -58,6 +60,34 @@ describe('PendingSchoolRegistrationService', () => {
     });
   });
 
+  it('generates the next available portal slug when a school already uses the requested slug', async () => {
+    prisma.school.findUnique.mockImplementation(async ({ where }) =>
+      where.slug === 'green-valley' ? { id: 'existing-school' } : null,
+    );
+
+    const result = await service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'owner@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    });
+
+    expect(prisma.pendingSchoolRegistration.findUnique).toHaveBeenCalledWith({
+      where: { schoolSlug: 'green-valley' },
+      select: { id: true },
+    });
+    expect(result.schoolSlug).toBe('green-valley-2');
+  });
+
   it('replaces an older pending session for the same email when registration is retried', async () => {
     const result = await service.register({
       schoolName: 'Green Valley School',
@@ -76,7 +106,7 @@ describe('PendingSchoolRegistrationService', () => {
     });
 
     const deleteStatement = prisma.$executeRaw.mock.calls[0][0].join('');
-    expect(deleteStatement).toContain('"schoolSlug"');
+    expect(deleteStatement).not.toContain('"schoolSlug"');
     expect(deleteStatement).toContain('"adminEmail"');
     expect(result).toMatchObject({
       verificationRequired: true,
