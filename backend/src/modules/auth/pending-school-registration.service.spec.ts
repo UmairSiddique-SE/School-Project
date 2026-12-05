@@ -105,9 +105,11 @@ describe('PendingSchoolRegistrationService', () => {
       requestedPlan: 'PROFESSIONAL',
     });
 
-    const deleteStatement = prisma.$executeRaw.mock.calls[0][0].join('');
+    const deleteStatement = prisma.$executeRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('DELETE FROM') && query.includes('"adminEmail"'));
+    expect(deleteStatement).toBeDefined();
     expect(deleteStatement).not.toContain('"schoolSlug"');
-    expect(deleteStatement).toContain('"adminEmail"');
     expect(result).toMatchObject({
       verificationRequired: true,
       verificationUserId: 'registration-1',
@@ -117,5 +119,31 @@ describe('PendingSchoolRegistrationService', () => {
       'owner@example.com',
       expect.stringMatching(/^\d{6}$/),
     );
+  });
+
+  it('keeps the previous pending registration when the replacement OTP email cannot be sent', async () => {
+    mailService.sendEmailVerification.mockResolvedValue(false);
+
+    await expect(service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'OWNER@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    })).rejects.toThrow('We could not send the verification email');
+
+    const cleanupStatement = prisma.$executeRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('DELETE FROM') && query.includes('WHERE "id"'));
+    expect(cleanupStatement).toBeDefined();
+    expect(cleanupStatement).not.toContain('"adminEmail"');
   });
 });
