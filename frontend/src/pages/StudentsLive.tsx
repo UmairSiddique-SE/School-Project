@@ -96,7 +96,7 @@ export default function StudentsLive() {
     const rows = [['Admission No', 'Name', 'Class', 'Section', 'Roll No', 'Status', 'Father', 'Father Mobile']];
     students.forEach(s => rows.push([s.admissionNo, s.name, s.section?.class?.name, s.section?.name, s.rollNo, s.status, s.fatherName, s.fatherMobile1]));
     const blob = new Blob([rows.map(r => r.map(csvCell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'edusphere-students.csv'; a.click(); URL.revokeObjectURL(a.href);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'schoolos-students.csv'; a.click(); URL.revokeObjectURL(a.href);
     toast.success('Student CSV exported');
   };
 

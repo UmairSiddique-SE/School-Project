@@ -252,7 +252,7 @@ export default function StudentsFull() {
 
   const exportCsv = () => {
     const rows = [['Admission No', 'Name', 'Class', 'Section', 'Roll No', 'Religion', 'Admission Type', 'Previous School', 'Previous Class', 'Father Name', 'Father Mobile'], ...students.map((student) => [student.admissionNo, student.name, student.section?.class?.name, student.section?.name, student.rollNo, student.religion, student.admissionType, student.previousSchool, student.previousClass, student.fatherName, student.fatherMobile1])];
-    const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'edusphere-students.csv'; anchor.click(); URL.revokeObjectURL(url);
+    const csv = rows.map((row) => row.map(csvCell).join(',')).join('\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'schoolos-students.csv'; anchor.click(); URL.revokeObjectURL(url);
   };
 
   const importCsv = async (file: File) => {
