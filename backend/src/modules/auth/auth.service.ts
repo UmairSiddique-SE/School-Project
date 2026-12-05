@@ -247,12 +247,24 @@ export class AuthService {
             select: { id: true },
           })
         : null;
+    const subscription = user.school?.subscription;
     const isPendingOnboardingAdmin =
-      Boolean(pendingRequest) && user.school?.subscription?.status === 'PENDING';
-    if (!user.isActive && !isPendingOnboardingAdmin) {
+      Boolean(pendingRequest) && subscription?.status === 'PENDING';
+    // Expired schools must still let their School Admin sign in to the
+    // onboarding-only renewal screen; dashboard access remains locked by
+    // activationStatus and ProtectedRoute.
+    const canContinueOnboarding = user.role === 'SCHOOL_ADMIN' && Boolean(
+      subscription && (
+        subscription.status === 'PENDING' ||
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate <= new Date()
+      ),
+    );
+    const canAccessOnboarding = isPendingOnboardingAdmin || canContinueOnboarding;
+    if (!user.isActive && !canAccessOnboarding) {
       throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
     }
-    if (user.school && !user.school.isActive && !isPendingOnboardingAdmin) {
+    if (user.school && !user.school.isActive && !canAccessOnboarding) {
       const schoolDetails = user.schoolId
         ? await this.prisma.school.findUnique({
             where: { id: user.schoolId },
@@ -314,11 +326,11 @@ export class AuthService {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
-    const subscription = user.school?.subscription;
     if (
       subscription &&
       subscription.status !== 'PENDING' &&
-      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date()) &&
+      !canAccessOnboarding
     )
       throw new UnauthorizedException(
         'Your subscription has expired. Please renew your plan.',
@@ -456,23 +468,32 @@ export class AuthService {
         : null;
     const isAwaitingSchoolApproval =
       Boolean(pendingSchoolRequest) && subscription?.status === 'PENDING';
+    const canContinueOnboarding = challenge.user.role === 'SCHOOL_ADMIN' && Boolean(
+      subscription && (
+        subscription.status === 'PENDING' ||
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate <= new Date()
+      ),
+    );
+    const canAccessOnboarding = isAwaitingSchoolApproval || canContinueOnboarding;
     if (
       !challenge.user.emailVerified ||
-      (!challenge.user.isActive && !isAwaitingSchoolApproval)
+      (!challenge.user.isActive && !canAccessOnboarding)
     ) {
       throw new UnauthorizedException('This account is not active for sign-in.');
     }
     if (
       challenge.user.school &&
       !challenge.user.school.isActive &&
-      !isAwaitingSchoolApproval
+      !canAccessOnboarding
     ) {
       throw new UnauthorizedException('This school portal is currently unavailable.');
     }
     if (
       subscription &&
       subscription.status !== 'PENDING' &&
-      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date()) &&
+      !canAccessOnboarding
     ) {
       throw new UnauthorizedException('Your subscription has expired. Please renew your plan.');
     }
@@ -564,8 +585,12 @@ export class AuthService {
         : null;
     const onboardingSession = Boolean(
       stored.user.role === 'SCHOOL_ADMIN' &&
-      pendingRequest &&
-      subscription?.status === 'PENDING',
+      subscription &&
+      (
+        subscription.status === 'PENDING' ||
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate <= new Date()
+      ),
     );
     const inactiveAccount = !stored.user.isActive;
     const inactiveSchool = Boolean(
