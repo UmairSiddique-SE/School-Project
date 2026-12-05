@@ -26,6 +26,16 @@ export class LoginDto {
   portalRole?: string;
 }
 
+export class LoginOtpDto {
+  @IsString()
+  @IsNotEmpty()
+  challengeId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  otp: string;
+}
+
 export class RegisterSchoolDto {
   @IsString()
   @IsNotEmpty()
