@@ -11,7 +11,7 @@ describe('assertTenantAccess', () => {
   });
 
   it('rejects a matching tenant header when the browser origin belongs to another school', () => {
-    expect(() => (assertTenantAccess as any)(
+    expect(() => assertTenantAccess(
       'SCHOOL_ADMIN',
       'green-valley',
       'green-valley',
