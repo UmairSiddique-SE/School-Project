@@ -68,4 +68,17 @@ describe('AdminService database viewer tenant filters', () => {
       where: { OR: [{ exam: { schoolId: 'school-1' } }, { student: { schoolId: 'school-1' } }] },
     }));
   });
+  it('preserves tenant ownership when searching exam results', async () => {
+    const { service, model } = makeService();
+
+    await service.getDatabaseRecords('examResults', 'school-1', 'math');
+
+    expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        AND: [{ OR: [{ exam: { schoolId: 'school-1' } }, { student: { schoolId: 'school-1' } }] }],
+        OR: [{ name: { contains: 'math', mode: 'insensitive' } }, { type: { contains: 'math', mode: 'insensitive' } }],
+      },
+    }));
+  });
+
 });
