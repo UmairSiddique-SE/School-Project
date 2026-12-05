@@ -6,6 +6,7 @@ import apiClient from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { SCHOOL_PAYMENT_METHODS } from "@/constants/schoolPaymentMethods";
 import { hasPaymentProof } from "@/utils/paymentProof";
+import { uploadImage } from "@/api/media";
 
 type Status = "PAYMENT_REQUIRED" | "APPROVAL_PENDING" | "ACTIVE";
 type OnboardingData = {
@@ -17,13 +18,6 @@ type OnboardingData = {
 };
 
 const MAX_PROOF_BYTES = 1_800_000;
-const fileToDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result || ""));
-  reader.onerror = () => reject(new Error("Unable to read the selected image."));
-  reader.readAsDataURL(file);
-});
-
 export default function Onboarding() {
   const { user, login, logout, token } = useAuth();
   const [data, setData] = useState<OnboardingData | null>(null);
@@ -66,10 +60,14 @@ export default function Onboarding() {
       return;
     }
     try {
-      setProof(await fileToDataUrl(file));
+      const uploaded = await uploadImage(file, "payment-proof");
+      setProof(uploaded.url);
       setProofName(file.name);
+      toast.success("Payment screenshot uploaded securely.");
     } catch (error: any) {
-      toast.error(error?.message || "Unable to attach screenshot.");
+      setProof("");
+      setProofName("");
+      toast.error(error?.message || "Unable to upload payment screenshot.");
     }
   };
 
@@ -188,7 +186,7 @@ export default function Onboarding() {
               <label className="mt-5 block rounded-2xl border border-dashed border-white/15 bg-black/10 p-5 text-center cursor-pointer hover:bg-white/5">
                 <Upload className="mx-auto text-cyan-300" />
                 <span className="mt-2 block font-semibold">Upload payment screenshot (optional if reference entered)</span>
-                <span className="mt-1 block text-xs text-slate-500">PNG/JPG, up to 1.8 MB</span>
+                <span className="mt-1 block text-xs text-slate-500">PNG/JPG, up to 1.8 MB · securely stored</span>
                 <input type="file" accept="image/png,image/jpeg" onChange={handleProof} className="hidden" />
                 {proofName && <span className="mt-3 flex items-center justify-center gap-2 text-sm text-emerald-300"><FileImage size={15} /> {proofName}</span>}
               </label>
