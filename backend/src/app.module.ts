@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -23,6 +23,7 @@ import { GatePassModule } from './modules/gate-pass/gate-pass.module';
 import { GoogleClassroomModule } from './modules/google-classroom/google-classroom.module';
 import { StudentAccountInterceptor } from './common/interceptors/student-account-interceptor';
 import { validateConfig } from './config/env.config';
+import { TenantMiddleware } from './common/middleware/tenant.middleware';
 
 @Module({
   imports: [
@@ -49,8 +50,15 @@ import { validateConfig } from './config/env.config';
   controllers: [AppController],
   providers: [
     AppService,
+    TenantMiddleware,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_INTERCEPTOR, useClass: StudentAccountInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(TenantMiddleware)
+      .forRoutes({ path: '{*splat}', method: RequestMethod.ALL });
+  }
+}

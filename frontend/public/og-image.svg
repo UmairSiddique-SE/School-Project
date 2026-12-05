@@ -59,6 +59,6 @@
     <circle cx="193" cy="61" r="3" fill="#ffffff"/>
     <circle cx="165" cy="116" r="5" fill="#38bdf8"/>
   </g>
-  <text x="100" y="580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="700" fill="#38bdf8">https://schoolos-pro.vercel.app</text>
+  <text x="100" y="580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="17" font-weight="700" fill="#38bdf8">https://schoolos.click</text>
   <text x="1100" y="580" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="16" font-weight="600" fill="#64748b" text-anchor="end">SchoolOS School Management Platform</text>
 </svg>

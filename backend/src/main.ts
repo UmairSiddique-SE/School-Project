@@ -6,6 +6,7 @@ import { AppModule } from './app.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import express, { Express } from 'express';
+import { isAllowedSchoolOrigin } from './common/utils/tenant-origin';
 
 const server: Express = express();
 let isInitialized = false;
@@ -34,10 +35,17 @@ export async function bootstrapApp() {
 
   const corsOrigins = configuredOrigins.length
     ? configuredOrigins
-    : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+    : ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:5174'];
+  const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
+    .trim()
+    .toLowerCase()
+    .replace(/^\.+|\.+$/g, '');
 
   app.enableCors({
-    origin: corsOrigins,
+    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
+      if (!origin) return callback(null, true);
+      return callback(null, isAllowedSchoolOrigin(origin, corsOrigins, rootDomain));
+    },
     credentials: true,
   });
 

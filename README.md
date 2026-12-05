@@ -9,7 +9,7 @@
 
 SchoolOS is a full-stack, cloud-hosted school management platform designed for real-world commercial deployment. It is **not** a university project or demo app.
 
-**Business model:** One paid plan — **Professional at PKR 3,000/month**.
+**Business model:** One paid plan — **Professional at PKR 3,000/month**, with unlimited students and staff.
 
 ### Who uses it
 - Private schools, academies, secondary colleges in Pakistan
@@ -93,6 +93,15 @@ Landing Page → Professional Plan (PKR 3,000/month)
 
 ---
 
+## Production domains
+
+- Main website: https://schoolos.click
+- School portals: https://<school-slug>.schoolos.click
+- Backend API: https://api.schoolos.click
+- Vercel fallback: https://schoolos-pro.vercel.app (redirect to the primary domain)
+
+Wildcard DNS and Vercel wildcard-domain configuration are required before tenant subdomains can resolve. A school portal is activated only after Super Admin approval.
+
 ## Environment Variables
 
 ### Backend (`backend/.env`)
@@ -109,14 +118,14 @@ SMTP_FROM="SchoolOS <your-email@gmail.com>"
 CLOUDINARY_CLOUD_NAME="your-cloud"
 CLOUDINARY_API_KEY="your-key"
 CLOUDINARY_API_SECRET="your-secret"
-FRONTEND_URL="https://your-frontend-domain.com"
-ROOT_DOMAIN="schoolos.app"
+FRONTEND_URL="https://schoolos.click"
+ROOT_DOMAIN="schoolos.click"
 JWT_REFRESH_EXPIRATION="7d"
 ```
 
 ### Frontend (`frontend/.env`)
 ```env
-VITE_API_URL="https://your-backend-domain.com"
+VITE_API_URL="https://api.schoolos.click/api"
 ```
 
 > ⚠️ Never commit `.env` files. Use `.env.example` as reference only.
@@ -153,7 +162,7 @@ npm run dev
 ## Production Deployment
 
 ### Backend
-Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `FRONTEND_URL`, `CORS_ORIGINS`, and SMTP/Cloudinary credentials on the host. Do not use the credentials from `docker-compose.yml` in production.
+Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `ROOT_DOMAIN=schoolos.click`, `FRONTEND_URL=https://schoolos.click`, `CORS_ORIGINS=https://schoolos.click,https://www.schoolos.click`, and SMTP/Cloudinary credentials on the host. Do not use the credentials from `docker-compose.yml` in production.
 
 Deployed on Railway / Render / VPS with:
 ```bash
@@ -179,7 +188,7 @@ npm run build
 
 | Plan | Price | Features |
 |------|-------|----------|
-| **Professional** | PKR 3,000/month | Up to 500 students, unlimited staff, full reports, fee management, email+chat support |
+| **Professional** | PKR 3,000/month | Unlimited students and staff, full reports, fee management, email + chat support |
 
 Super Admin manually reviews and approves each school registration after payment verification.
 

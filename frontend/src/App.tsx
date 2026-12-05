@@ -71,6 +71,16 @@ const ATTENDANCE_ROLES = ["SCHOOL_ADMIN", "TEACHER", "HR_MANAGER"];
 const REPORTS_ROLES = ["SCHOOL_ADMIN", "TEACHER", "ACCOUNTANT", "HR_MANAGER"];
 const TRANSPORT_ROLES = ["SCHOOL_ADMIN", "TEACHER", "RECEPTIONIST"];
 
+const getSchoolSubdomainSlug = () => {
+  if (typeof window === "undefined") return null;
+  const hostname = window.location.hostname.toLowerCase();
+  const rootDomain = "schoolos.click";
+  if (!hostname.endsWith(`.${rootDomain}`)) return null;
+  const slug = hostname.slice(0, -(rootDomain.length + 1));
+  const reserved = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug) && !reserved.has(slug) ? slug : null;
+};
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -79,7 +89,7 @@ export default function App() {
           <SyncProvider>
             <Suspense fallback={<PageLoader />}>
               <Routes>
-                <Route path="/" element={<LandingPage />} />
+                <Route path="/" element={getSchoolSubdomainSlug() ? <SchoolPublicLanding /> : <LandingPage />} />
                 <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                 <Route path="/terms-of-service" element={<TermsOfServicePage />} />
                 <Route path="/portal" element={<PortalSelector />} />

@@ -8,10 +8,12 @@ import { AuthGuard } from '@nestjs/passport';
 import { firstValueFrom, Observable } from 'rxjs';
 import { Request } from 'express';
 import { PrismaService } from '../../modules/database/prisma.service';
+import { assertTenantAccess } from './tenant-access';
 
 type AuthenticatedUser = {
   schoolId?: string;
   role: string;
+  school?: { slug?: string } | null;
 };
 
 type AuthenticatedRequest = Request & {
@@ -46,11 +48,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     // Every school-scoped account must carry a schoolId before reaching any
     // tenant-scoped service; otherwise Prisma can receive null and fail with
     // a 500 instead of returning a controlled authentication error.
-    if (user.role === 'SUPER_ADMIN') return true;
-    if (!user.schoolId) {
-      throw new UnauthorizedException('School association missing for this account');
-    }
-
     const rawPath = String(request.originalUrl || request.url || '').split('?')[0];
     const path = rawPath.replace(/^\/api(?=\/|$)/, '') || '/';
     const pendingAllowedPaths = new Set([
@@ -60,6 +57,22 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       '/auth/profile',
       '/auth/change-password',
     ]);
+
+    const tenantHeader = request.headers['x-schoolos-tenant'];
+    const requestedTenantSlug = Array.isArray(tenantHeader)
+      ? tenantHeader[0]
+      : tenantHeader;
+    assertTenantAccess(
+      user.role,
+      user.school?.slug,
+      requestedTenantSlug,
+      !pendingAllowedPaths.has(path),
+    );
+
+    if (user.role === 'SUPER_ADMIN') return true;
+    if (!user.schoolId) {
+      throw new UnauthorizedException('School association missing for this account');
+    }
 
     const school = await this.prisma.school.findUnique({
       where: { id: user.schoolId },

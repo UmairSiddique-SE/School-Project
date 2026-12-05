@@ -18,6 +18,24 @@ export const clearAccessToken = () => {
 
 export const getAccessToken = () => accessToken;
 
+const getCurrentTenantSlug = (): string | null => {
+  if (typeof window === "undefined") return null;
+
+  const hostname = window.location.hostname.toLowerCase();
+  const rootDomain = "schoolos.click";
+  if (hostname.endsWith("." + rootDomain)) {
+    const hostSlug = hostname.slice(0, -(rootDomain.length + 1));
+    const reserved = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
+    if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reserved.has(hostSlug)) return hostSlug;
+  }
+
+  const segments = window.location.pathname.split("/").filter(Boolean);
+  const reservedPaths = new Set(["portal", "login", "register-school", "admin-login", "admin", "onboarding", "super-admin", "404", "school-offline"]);
+  const pathSlug = segments[0] === "school-login" || segments[0] === "school" ? segments[1] : segments[0];
+  if (!pathSlug || reservedPaths.has(pathSlug)) return null;
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(pathSlug) ? pathSlug : null;
+};
+
 const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
   const fallbackPrices: Record<string, number> = {
@@ -43,6 +61,12 @@ const normalizePublicPlans = (data: unknown) => {
 };
 
 apiClient.interceptors.request.use((config) => {
+  const tenantSlug = getCurrentTenantSlug();
+  if (tenantSlug) {
+    config.headers = config.headers ?? {};
+    config.headers["X-SchoolOS-Tenant"] = tenantSlug;
+  }
+
   if (accessToken) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${accessToken}`;
