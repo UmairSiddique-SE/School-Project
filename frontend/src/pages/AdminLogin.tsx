@@ -101,7 +101,7 @@ export default function AdminLogin() {
                   <p className="mt-1 text-xs text-slate-300">Enter the 6-digit code sent to your Super Admin email. This browser will be trusted for 30 days.</p>
                 </div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-300" htmlFor="super-admin-otp">Email verification code</label>
-                <input id="super-admin-otp" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus className="w-full px-4 py-4 rounded-2xl border border-white/10 bg-white/[0.04] text-white text-center text-xl font-black tracking-[.45em] focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20" placeholder="Enter 6-digit code" />
+                <input id="super-admin-otp" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus className="w-full px-4 py-4 rounded-2xl border border-white/10 bg-white/[0.04] text-white text-center text-xl font-black tracking-[.45em] focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20" placeholder="Enter 6-digit code" />
                 <button type="button" onClick={() => { setOtpStep(false); setOtpCode(""); setChallengeId(""); }} className="text-xs font-semibold text-rose-300 hover:text-rose-200">Back to sign in</button>
               </div>
             ) : (
