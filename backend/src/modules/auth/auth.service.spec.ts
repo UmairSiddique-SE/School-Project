@@ -4,7 +4,7 @@ import * as bcrypt from 'bcryptjs';
 
 describe('AuthService refresh token validation', () => {
   const prisma = {
-    refreshToken: { findUnique: jest.fn(), update: jest.fn() },
+    refreshToken: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn().mockResolvedValue({}) },
     user: {},
   };
   let service: AuthService;
@@ -40,6 +40,31 @@ describe('AuthService refresh token validation', () => {
       UnauthorizedException,
     );
     expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+  });
+
+
+  it('allows an expired school admin to refresh into the renewal onboarding session', async () => {
+    prisma.refreshToken.findUnique.mockResolvedValue({
+      id: 'refresh-1',
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user: {
+        id: 'admin-1',
+        email: 'admin@schoolos.click',
+        role: 'SCHOOL_ADMIN',
+        schoolId: 'school-1',
+        isActive: false,
+        school: {
+          isActive: false,
+          subscription: { status: 'EXPIRED', endDate: new Date(Date.now() - 60_000) },
+        },
+      },
+    });
+
+    await expect(service.refreshToken('expired-admin-token')).resolves.toBeDefined();
+    expect(prisma.refreshToken.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'refresh-1' },
+    }));
   });
 
   it.each([
@@ -160,6 +185,35 @@ describe('AuthService new-device login OTP', () => {
     expect(prisma.schoolRequest.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { email: 'admin@schoolos.click', status: 'PENDING' },
     }));
+  });
+
+
+  it('allows an expired school admin to verify a new-device OTP for renewal', async () => {
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-expired-school',
+      userId: 'admin-1',
+      otpHash: await bcrypt.hash('123456', 4),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: {
+        id: 'admin-1', name: 'School Admin', email: 'admin@schoolos.click',
+        role: 'SCHOOL_ADMIN', schoolId: 'school-1', loginId: 'admin01@school.edu.pk', phone: null,
+        isActive: false, emailVerified: true,
+        school: {
+          id: 'school-1', name: 'Expired School', slug: 'expired-school', code: 'EXPIRED',
+          isActive: false,
+          subscription: { plan: 'PROFESSIONAL', status: 'EXPIRED', endDate: new Date(Date.now() - 86400000) },
+        },
+      },
+    });
+    prisma.schoolRequest.findFirst.mockResolvedValue(null);
+
+    const result = await service.verifyLoginOtp('challenge-expired-school', '123456');
+
+    expect(result.user.activationStatus).toBe('PAYMENT_PENDING');
+    expect(result.user.schoolSlug).toBe('expired-school');
+    expect(prisma.trustedDevice.create).toHaveBeenCalled();
   });
 
   it('rejects a soft-deleted user before issuing a trusted device', async () => {
