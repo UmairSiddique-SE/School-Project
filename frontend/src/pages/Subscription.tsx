@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { SCHOOL_PAYMENT_METHODS } from '@/constants/schoolPaymentMethods';
+import { hasPaymentProof } from '@/utils/paymentProof';
 
 const MAX_INPUT_PROOF_BYTES = 2 * 1024 * 1024;
 const TARGET_PROOF_BYTES = 50 * 1024;
@@ -87,7 +88,7 @@ export default function Subscription() {
     const isCurrentActivePlan = planKey === activePlan && user?.activationStatus === 'ACTIVE';
     if (isCurrentActivePlan && isFreeTrial) return;
     if (user?.role !== 'SCHOOL_ADMIN' || !user.schoolId) { toast.info(`Selected ${plan.name} plan.`); return; }
-    if (!isFreeTrial && !proof && !reference.trim()) { toast.error('Enter a transaction ID or attach a payment screenshot.'); return; }
+    if (!isFreeTrial && !hasPaymentProof(reference, proof)) { toast.error('Enter a transaction ID or attach a payment screenshot.'); return; }
     setSubmitting(true);
     try {
       await apiClient.post('/auth/onboarding-payment', {
