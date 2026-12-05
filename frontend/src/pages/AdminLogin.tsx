@@ -48,6 +48,7 @@ export default function AdminLogin() {
       const res = await apiClient.post("/auth/login", {
         email: email.trim().toLowerCase(),
         password,
+        portalRole: 'SUPER_ADMIN',
       });
       if (res.data?.verificationRequired) {
         setChallengeId(res.data.loginChallengeId);
