@@ -53,7 +53,7 @@ export class MailService {
     return (
       this.configService.get<string>('SMTP_FROM') ||
       this.configService.get<string>('SMTP_USER') ||
-      'noreply@schoolos.app'
+      'noreply@schoolos.click'
     );
   }
 
