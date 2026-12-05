@@ -69,7 +69,9 @@ export class AuthService {
     const requestedRole = dto.portalRole ? String(dto.portalRole).trim().toUpperCase() : null;
 
     let roleFilter: any = {};
-    if (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') {
+    if (requestedRole === 'SUPER_ADMIN') {
+      roleFilter = { role: 'SUPER_ADMIN' };
+    } else if (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') {
       roleFilter = { role: { in: ['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] } };
     } else if (requestedRole === 'TEACHER') {
       roleFilter = { role: 'TEACHER' };
@@ -220,6 +222,9 @@ export class AuthService {
       );
 
     if (requestedRole) {
+      if (requestedRole === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
+        throw new UnauthorizedException('This login is strictly for Super Administrators.');
+      }
       if (requestedRole === 'TEACHER' && user.role !== 'TEACHER') {
         throw new UnauthorizedException('This login is strictly for Teachers. For School Admin or Student access, please switch to the correct portal.');
       }
@@ -303,6 +308,16 @@ export class AuthService {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
+    const subscription = user.school?.subscription;
+    if (
+      subscription &&
+      subscription.status !== 'PENDING' &&
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+    )
+      throw new UnauthorizedException(
+        'Your subscription has expired. Please renew your plan.',
+      );
+
     // Password is valid. Require a second factor unless this browser presents
     // a valid, unexpired HttpOnly trusted-device cookie issued after email OTP.
     const trustedDeviceHash = trustedDeviceToken
@@ -352,15 +367,6 @@ export class AuthService {
       where: { id: trustedDevice.id },
       data: { lastUsedAt: new Date() },
     });
-    const subscription = user.school?.subscription;
-    if (
-      subscription &&
-      subscription.status !== 'PENDING' &&
-      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
-    )
-      throw new UnauthorizedException(
-        'Your subscription has expired. Please renew your plan.',
-      );
     const now = new Date();
     await this.prisma.user.update({
       where: { id: user.id },
@@ -436,6 +442,14 @@ export class AuthService {
     }
     if (challenge.user.school && !challenge.user.school.isActive) {
       throw new UnauthorizedException('This school portal is currently unavailable.');
+    }
+    const subscription = challenge.user.school?.subscription;
+    if (
+      subscription &&
+      subscription.status !== 'PENDING' &&
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+    ) {
+      throw new UnauthorizedException('Your subscription has expired. Please renew your plan.');
     }
 
     const now = new Date();
