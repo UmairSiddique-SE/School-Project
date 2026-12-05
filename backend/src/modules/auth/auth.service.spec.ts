@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 
 describe('AuthService refresh token validation', () => {
@@ -16,6 +16,13 @@ describe('AuthService refresh token validation', () => {
       { get: jest.fn().mockReturnValue('15m') } as any,
       {} as any,
     );
+  });
+
+  it('requires a real transaction reference or payment screenshot before accepting onboarding payment', async () => {
+    await expect(service.submitOnboardingPayment(
+      { schoolId: 'school-1', plan: 'PROFESSIONAL', method: 'ONLINE' } as any,
+      { schoolId: 'school-1', role: 'SCHOOL_ADMIN' } as any,
+    )).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects unknown refresh tokens', async () => {
