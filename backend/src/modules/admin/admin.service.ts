@@ -26,13 +26,13 @@ const DEFAULT_SETTINGS = [
   { key: 'platform.registrations', value: 'true', type: 'toggle', label: 'Allow New Registrations', description: 'Allow new schools to register on the platform.', category: 'platform' },
   { key: 'platform.maintenance', value: 'false', type: 'toggle', label: 'Maintenance Mode', description: 'Put the platform in maintenance mode.', category: 'platform' },
   { key: 'platform.name', value: 'SchoolOS ERP', type: 'text', label: 'Platform Name', description: 'Platform display name.', category: 'platform' },
-  { key: 'platform.supportEmail', value: 'support@schoolos.app', type: 'text', label: 'Support Email', description: 'Support email address.', category: 'platform' },
+  { key: 'platform.supportEmail', value: 'support@schoolos.click', type: 'text', label: 'Support Email', description: 'Support email address.', category: 'platform' },
   { key: 'subscription.defaultPlan', value: 'PROFESSIONAL', type: 'select', label: 'Default Plan', description: 'Default registration plan.', category: 'subscription' },
   { key: 'subscription.expiryWarningDays', value: '7', type: 'number', label: 'Expiry Warning (days before)', description: 'Expiry warning window.', category: 'subscription' },
   { key: 'subscription.autoSuspend', value: 'false', type: 'toggle', label: 'Auto-Suspend on Expiry', description: 'Suspend schools after expiry.', category: 'subscription' },
   { key: 'email.smtpHost', value: 'smtp.gmail.com', type: 'text', label: 'SMTP Host', description: 'SMTP host.', category: 'email' },
   { key: 'email.smtpPort', value: '587', type: 'number', label: 'SMTP Port', description: 'SMTP port.', category: 'email' },
-  { key: 'email.smtpUser', value: 'noreply@schoolos.app', type: 'text', label: 'SMTP Username', description: 'SMTP username.', category: 'email' },
+  { key: 'email.smtpUser', value: 'noreply@schoolos.click', type: 'text', label: 'SMTP Username', description: 'SMTP username.', category: 'email' },
   { key: 'email.fromName', value: 'SchoolOS Platform', type: 'text', label: 'From Name', description: 'Email sender name.', category: 'email' },
 ];
 
