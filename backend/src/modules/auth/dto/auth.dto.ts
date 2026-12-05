@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsIn,
   IsNumber,
+  Matches,
 } from 'class-validator';
 
 export class LoginDto {
@@ -32,7 +33,7 @@ export class LoginOtpDto {
   challengeId: string;
 
   @IsString()
-  @IsNotEmpty()
+  @Matches(/^\\d{6}$/)
   otp: string;
 }
 
