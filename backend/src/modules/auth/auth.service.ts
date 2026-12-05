@@ -456,9 +456,14 @@ export class AuthService {
       throw new UnauthorizedException(
         'You can only submit payment for your school',
       );
-    if (!dto.reference?.trim() && !dto.screenshotUrl?.trim())
+    const paymentReference = dto.reference?.trim();
+    if (!paymentReference && !dto.screenshotUrl?.trim())
       throw new BadRequestException(
         'A real transaction reference or payment screenshot is required before submitting payment.',
+      );
+    if (paymentReference && /^EDU-\d{8}$/i.test(paymentReference) && !dto.screenshotUrl?.trim())
+      throw new BadRequestException(
+        'The generated placeholder reference is not valid. Enter the transaction ID from your payment receipt.',
       );
     const school = await this.prisma.school.findUnique({
       where: { id: dto.schoolId },
