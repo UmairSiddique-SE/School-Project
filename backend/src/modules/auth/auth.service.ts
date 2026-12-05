@@ -205,6 +205,9 @@ export class AuthService {
 
     if (!user)
       throw new UnauthorizedException('No account found for this Login ID or email');
+    if (user.deletedAt) {
+      throw new UnauthorizedException('This account is no longer available.');
+    }
     // A supplied school slug is an explicit tenant boundary. Never accept a
     // matching account found by a later global fallback from another school.
     if (dto.schoolSlug) {
@@ -439,6 +442,9 @@ export class AuthService {
       throw new UnauthorizedException(
         attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
       );
+    }
+    if (challenge.user.deletedAt) {
+      throw new UnauthorizedException('This account is no longer available.');
     }
     const subscription = challenge.user.school?.subscription;
     const pendingSchoolRequest =

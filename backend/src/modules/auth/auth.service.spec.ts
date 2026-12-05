@@ -67,7 +67,7 @@ describe('AuthService new-device login OTP', () => {
       update: jest.fn().mockResolvedValue({}),
     },
     trustedDevice: { create: jest.fn().mockResolvedValue({}) },
-    user: { update: jest.fn().mockResolvedValue({}) },
+    user: { findFirst: jest.fn(), update: jest.fn().mockResolvedValue({}) },
     schoolRequest: { findFirst: jest.fn() },
     refreshToken: { create: jest.fn().mockResolvedValue({}) },
   };
@@ -81,6 +81,25 @@ describe('AuthService new-device login OTP', () => {
       { get: jest.fn((key: string) => key === 'JWT_REFRESH_EXPIRATION' ? '7d' : '15m') } as any,
       {} as any,
     );
+  });
+
+  it('rejects a soft-deleted Super Admin before checking credentials or sending OTP', async () => {
+    prisma.user.findFirst.mockResolvedValue({
+      id: 'deleted-super-admin',
+      email: 'deleted@schoolos.click',
+      name: 'Deleted Super Admin',
+      role: 'SUPER_ADMIN',
+      isActive: true,
+      deletedAt: new Date(),
+      emailVerified: true,
+      school: null,
+    });
+
+    await expect(service.login({
+      email: 'deleted@schoolos.click',
+      password: 'any-password',
+      portalRole: 'SUPER_ADMIN',
+    } as any)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
   it('verifies a valid code, issues tokens, and registers a 30-day trusted device', async () => {
@@ -141,6 +160,26 @@ describe('AuthService new-device login OTP', () => {
     expect(prisma.schoolRequest.findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: { email: 'admin@schoolos.click', status: 'PENDING' },
     }));
+  });
+
+  it('rejects a soft-deleted user before issuing a trusted device', async () => {
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-deleted-user',
+      userId: 'user-deleted',
+      otpHash: await bcrypt.hash('123456', 4),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: {
+        id: 'user-deleted', name: 'Deleted User', email: 'deleted@schoolos.click',
+        role: 'SUPER_ADMIN', isActive: true, emailVerified: true,
+        deletedAt: new Date(), school: null,
+      },
+    });
+
+    await expect(service.verifyLoginOtp('challenge-deleted-user', '123456'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.trustedDevice.create).not.toHaveBeenCalled();
   });
 
   it('rejects an incorrect code and never trusts the device', async () => {
