@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 import { compressImageToDataUrl } from '@/api/media';
 import { useAuth } from '@/context/AuthContext';
+import { parsePendingSchoolRegistration, serializePendingSchoolRegistration } from '@/utils/schoolRegistrationSession';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 type FormState = {
@@ -48,22 +49,29 @@ export default function RegisterSchoolPremium() {
   const { login } = useAuth();
 
   /* state */
+  const [pendingRegistration] = useState(() =>
+    parsePendingSchoolRegistration(sessionStorage.getItem('schoolos_pending_school_registration')),
+  );
   const [form, setForm] = useState<FormState>(() => {
     try {
       const savedDraft = sessionStorage.getItem('schoolos_registration_draft');
-      if (!savedDraft) return initial;
-      const draft = JSON.parse(savedDraft);
+      const draft = savedDraft ? JSON.parse(savedDraft) : {};
       return {
         ...initial,
         ...(draft && typeof draft === 'object' ? draft : {}),
+        ...(pendingRegistration?.form || {}),
         adminPassword: '',
       };
     } catch {
-      return initial;
+      return { ...initial, ...(pendingRegistration?.form || {}), adminPassword: '' };
     }
   });
-  const [step, setStep] = useState<'details' | 'otp'>('details');
-  const [verificationUserId, setVerificationUserId] = useState('');
+  const [step, setStep] = useState<'details' | 'otp'>(() =>
+    pendingRegistration ? 'otp' : 'details',
+  );
+  const [verificationUserId, setVerificationUserId] = useState(
+    pendingRegistration?.verificationUserId || '',
+  );
   const [otp, setOtp] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
   const [resendBusy, setResendBusy] = useState(false);
@@ -180,11 +188,10 @@ export default function RegisterSchoolPremium() {
       const data = response.data;
       setVerificationUserId(data.verificationUserId);
       setForm(p => ({ ...p, schoolSlug: data.schoolSlug || p.schoolSlug }));
-      const session = JSON.stringify({
-        verificationUserId: data.verificationUserId,
-        planKey: 'PROFESSIONAL',
-        form: { ...form, schoolSlug: data.schoolSlug || form.schoolSlug },
-      });
+      const session = serializePendingSchoolRegistration(
+        data.verificationUserId,
+        { ...form, schoolSlug: data.schoolSlug || form.schoolSlug },
+      );
       sessionStorage.setItem('schoolos_pending_school_registration', session);
       sessionStorage.setItem('edusphere_pending_school_registration', session); // backward compat
       setOtp('');
@@ -242,7 +249,7 @@ export default function RegisterSchoolPremium() {
     setResendBusy(true);
     try {
       const response = await apiClient.post('/auth/resend-otp', { userId: verificationUserId });
-      const session = JSON.stringify({ verificationUserId, planKey: 'PROFESSIONAL', form });
+      const session = serializePendingSchoolRegistration(verificationUserId, form);
       sessionStorage.setItem('schoolos_pending_school_registration', session);
       sessionStorage.setItem('edusphere_pending_school_registration', session);
       setCooldown(45);
