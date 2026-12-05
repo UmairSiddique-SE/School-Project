@@ -38,7 +38,7 @@ export const ProblemSection: React.FC = () => {
             School management shouldn't feel disconnected.
           </h2>
           <p className="mt-4 text-sm sm:text-base text-[#94A3B8] leading-relaxed">
-            Educational institutions waste hundreds of hours on paper registers and fragmented tools. EduSphere brings clarity by linking every operational touchpoint.
+            Educational institutions waste hundreds of hours on paper registers and fragmented tools. SchoolOS brings clarity by linking every operational touchpoint.
           </p>
         </div>
 
