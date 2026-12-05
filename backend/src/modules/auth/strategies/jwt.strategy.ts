@@ -55,11 +55,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // Platform-level accounts must obey the same account lifecycle rules as
     // school users. Previously SUPER_ADMIN returned before checking isActive,
     // allowing a disabled or soft-deleted administrator's old JWT to survive.
-    if (!user || !user.isActive || user.deletedAt) {
+    if (!user || user.deletedAt) {
       throw new UnauthorizedException('User not found or inactive');
     }
 
-    if (user.role === 'SUPER_ADMIN') return user;
+    if (user.role === 'SUPER_ADMIN') {
+      if (!user.isActive) throw new UnauthorizedException('User not found or inactive');
+      return user;
+    }
 
     const subscription = user.school?.subscription;
     const isPaymentPending = subscription?.status === 'PENDING';
@@ -81,6 +84,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const onboardingSession = Boolean(
       pendingRequest && isPaymentPending,
     );
+
+    if (!user.isActive && !onboardingSession) {
+      throw new UnauthorizedException('User not found or inactive');
+    }
 
     if ((user.school && !user.school.isActive) && !onboardingSession) {
       throw new UnauthorizedException('User not found or inactive');
