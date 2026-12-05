@@ -121,12 +121,17 @@ export class SchoolApprovalService {
       };
     }, { maxWait: 10000, timeout: 30000 });
 
+    const rootDomain = (process.env.ROOT_DOMAIN || 'schoolos.click')
+      .trim()
+      .toLowerCase()
+      .replace(/^\\.+|\\.+$/g, '');
+
     return {
       ...result.updatedRequest,
       school: { id: existingSchool.id, name: existingSchool.name, slug: existingSchool.slug },
       loginPath: `/${existingSchool.slug}/login`,
-      schoolUrl: `https://${existingSchool.slug}.schoolos.click`,
-      loginUrl: `https://${existingSchool.slug}.schoolos.click/school-login/${existingSchool.slug}`,
+      schoolUrl: `https://${existingSchool.slug}.${rootDomain}`,
+      loginUrl: `https://${existingSchool.slug}.${rootDomain}/school-login/${existingSchool.slug}`,
       activationStatus: 'ACTIVE',
     };
   }
