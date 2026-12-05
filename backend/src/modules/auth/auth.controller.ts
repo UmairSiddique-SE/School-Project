@@ -2,7 +2,7 @@ import { Controller, Post, Body, Get, Patch, UseGuards, HttpCode, HttpStatus, Fo
 import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterSchoolDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, RefreshTokenDto, OnboardingPaymentDto, UpdateProfileDto, ChangePasswordDto } from './dto/auth.dto';
+import { LoginDto, LoginOtpDto, RegisterSchoolDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, RefreshTokenDto, OnboardingPaymentDto, UpdateProfileDto, ChangePasswordDto } from './dto/auth.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PendingSchoolRegistrationService } from './pending-school-registration.service';
@@ -129,9 +129,9 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.authService.login(dto, this.readTrustedDeviceCookie(request));
-    if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
-    if (result.trustedDeviceToken) this.setTrustedDeviceCookie(response, result.trustedDeviceToken);
-    const { refreshToken: _refreshToken, trustedDeviceToken: _trustedDeviceToken, ...safeResult } = result;
+    if ('refreshToken' in result && result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
+    if ('trustedDeviceToken' in result && result.trustedDeviceToken) this.setTrustedDeviceCookie(response, result.trustedDeviceToken);
+    const { refreshToken: _refreshToken, trustedDeviceToken: _trustedDeviceToken, ...safeResult } = result as any;
     void _refreshToken;
     void _trustedDeviceToken;
     return safeResult;
@@ -139,7 +139,7 @@ export class AuthController {
 
   @Post('verify-login-otp') @Throttle({ default: { limit: 8, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
   async verifyLoginOtp(
-    @Body() dto: { challengeId: string; otp: string },
+    @Body() dto: LoginOtpDto,
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.authService.verifyLoginOtp(dto.challengeId, dto.otp);
