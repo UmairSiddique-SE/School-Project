@@ -338,6 +338,25 @@ export class AdminService {
     ];
     if (schoolId && meta.model === 'school') where.id = schoolId;
     else if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
+    else if (schoolId) {
+      // Models without a direct schoolId must still respect the selected tenant.
+      // OR scopes are used where records can be reached through either parent.
+      const relationScopes: Record<string, any> = {
+        section: { class: { schoolId } },
+        classSubject: { class: { schoolId } },
+        timetable: { section: { class: { schoolId } } },
+        examResult: { OR: [{ exam: { schoolId } }, { student: { schoolId } }] },
+        bookIssue: { OR: [{ book: { schoolId } }, { student: { schoolId } }] },
+        vehicle: { route: { schoolId } },
+        transportAssignment: { OR: [{ student: { schoolId } }, { vehicle: { route: { schoolId } } }] },
+        hostelRoom: { hostel: { schoolId } },
+        hostelAllocation: { OR: [{ student: { schoolId } }, { room: { hostel: { schoolId } } }] },
+        homeworkSubmission: { OR: [{ homework: { schoolId } }, { student: { schoolId } }] },
+        document: { student: { schoolId } },
+        room: { building: { schoolId } },
+      };
+      Object.assign(where, relationScopes[meta.model] || {});
+    }
     if (search?.trim()) {
       const q = search.trim();
       const fields: Record<string, string[]> = {
