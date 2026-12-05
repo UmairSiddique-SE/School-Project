@@ -122,6 +122,16 @@ export default function SchoolPublicLanding() {
   );
   const location = useLocation();
   const isPreviewRequested = new URLSearchParams(location.search).get("preview") === "1";
+  const isSafeSchoolSlug = Boolean(
+    routeSchoolSlug &&
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(routeSchoolSlug) &&
+    !reservedHosts.has(routeSchoolSlug),
+  );
+  const shouldRedirectToSchoolSubdomain = Boolean(
+    isSafeSchoolSlug &&
+    !isPreviewRequested &&
+    (hostname === rootDomain || hostname === `www.${rootDomain}`),
+  );
   const prefersReducedMotion = useReducedMotion();
 
   const [school, setSchool] = useState<SchoolPublicData | null>(null);
@@ -139,6 +149,13 @@ export default function SchoolPublicLanding() {
   const scaleX = useSpring(scrollYProgress, { stiffness: 160, damping: 26, restDelta: 0.001 });
 
   useEffect(() => {
+    if (!shouldRedirectToSchoolSubdomain || !routeSchoolSlug) return;
+    window.location.replace(
+      `https://${routeSchoolSlug}.${rootDomain}${window.location.search}${window.location.hash}`,
+    );
+  }, [shouldRedirectToSchoolSubdomain, routeSchoolSlug]);
+
+  useEffect(() => {
     const onScroll = () => {
       setScrolled(window.scrollY > 40);
       setShowTopBtn(window.scrollY > 550);
@@ -148,6 +165,7 @@ export default function SchoolPublicLanding() {
   }, []);
 
   useEffect(() => {
+    if (shouldRedirectToSchoolSubdomain) return;
     if (!schoolSlug) {
       setError("School website not found.");
       setLoading(false);
