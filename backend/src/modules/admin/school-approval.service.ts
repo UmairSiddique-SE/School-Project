@@ -133,8 +133,12 @@ export class SchoolApprovalService {
       .toLowerCase()
       .replace(/^\.+|\.+$/g, '');
 
-    const schoolUrl = `https://${existingSchool.slug}.${rootDomain}`;
-    const loginUrl = `${schoolUrl}/school-login/${existingSchool.slug}`;
+    const appUrl = (process.env.FRONTEND_URL || `https://${rootDomain}`)
+      .trim()
+      .replace(/\/+$/g, '');
+    const schoolUrl = `${appUrl}/school/${encodeURIComponent(existingSchool.slug)}`;
+    const loginPath = `/school-login/${encodeURIComponent(existingSchool.slug)}`;
+    const loginUrl = `${appUrl}${loginPath}`;
     let approvalEmailSent = false;
     try {
       await this.mailService.sendSchoolApprovalEmail(
@@ -152,7 +156,7 @@ export class SchoolApprovalService {
     return {
       ...result.updatedRequest,
       school: { id: existingSchool.id, name: existingSchool.name, slug: existingSchool.slug },
-      loginPath: `/${existingSchool.slug}/login`,
+      loginPath,
       schoolUrl,
       loginUrl,
       activationStatus: 'ACTIVE',
