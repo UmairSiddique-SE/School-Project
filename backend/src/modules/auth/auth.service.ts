@@ -282,7 +282,7 @@ export class AuthService {
           },
           adminContact: {
             name: adminUser?.name || 'School Administration',
-            email: adminUser?.email || schoolDetails?.email || 'admin@schoolos.app',
+            email: adminUser?.email || schoolDetails?.email || 'admin@schoolos.click',
             phone: adminUser?.phone || schoolDetails?.phone || '+92 300 0000000',
             address: schoolDetails?.address || (schoolDetails?.city ? `${schoolDetails.city}, Pakistan` : 'Campus Address'),
           },
