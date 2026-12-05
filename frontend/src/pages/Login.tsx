@@ -67,6 +67,9 @@ export default function LoginPage() {
   }, [urlSchoolSlug, navigate]);
 
   const handleRoleChange = (role: PortalRole) => {
+    setOtpStep(false);
+    setOtpCode("");
+    setLoginChallengeId("");
     setActiveRole(role);
     setSearchParams({ role: role.toLowerCase() }, { replace: true });
   };
