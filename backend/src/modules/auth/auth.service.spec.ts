@@ -236,6 +236,29 @@ describe('AuthService new-device login OTP', () => {
     expect(prisma.trustedDevice.create).not.toHaveBeenCalled();
   });
 
+  it('accepts a correct OTP on the fifth and final allowed attempt', async () => {
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-final-attempt',
+      userId: 'user-1',
+      otpHash: await bcrypt.hash('123456', 4),
+      attempts: 4,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: {
+        id: 'user-1', name: 'School Admin', email: 'admin@schoolos.click',
+        role: 'SCHOOL_ADMIN', schoolId: null, loginId: null, phone: null,
+        isActive: true, emailVerified: true, school: null,
+      },
+    });
+
+    const result = await service.verifyLoginOtp('challenge-final-attempt', '123456');
+
+    expect(result.user.email).toBe('admin@schoolos.click');
+    expect(result.accessToken).toBe('access-token');
+    expect(prisma.trustedDevice.create).toHaveBeenCalled();
+    expect(prisma.refreshToken.create).toHaveBeenCalled();
+  });
+
   it('rejects an incorrect code and never trusts the device', async () => {
     prisma.loginOtpChallenge.findUnique.mockResolvedValue({
       id: 'challenge-2',
