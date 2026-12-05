@@ -354,6 +354,7 @@ export default function LoginPage() {
                   <button type="button" onClick={() => { setOtpStep(false); setOtpCode(""); setLoginChallengeId(""); }} className="text-xs font-bold text-cyan-700 hover:text-cyan-900">Back to sign in</button>
                 </div>
               ) : (
+                <>
               <div className="space-y-2">
                 <label className="text-xs font-black uppercase tracking-[.14em] text-slate-700">
                   {activeRole === "TEACHER"
@@ -409,6 +410,7 @@ export default function LoginPage() {
                 </div>
               </div>
 
+                </>
               )}
               <button
                 type="submit"
