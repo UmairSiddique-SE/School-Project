@@ -4,7 +4,7 @@ import * as bcrypt from 'bcryptjs';
 
 describe('AuthService refresh token validation', () => {
   const prisma = {
-    refreshToken: { findUnique: jest.fn(), update: jest.fn() },
+    refreshToken: { findUnique: jest.fn(), update: jest.fn(), create: jest.fn().mockResolvedValue({}) },
     user: {},
   };
   let service: AuthService;
