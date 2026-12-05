@@ -334,7 +334,7 @@ export class AdminService {
       'school','user','student','teacher','parent','staff','academicYear','class','subject',
       'attendance','exam','feeStructure','feePayment','accountEntry','leaveRequest','payroll',
       'book','transportRoute','hostel','announcement','notification','homework','event',
-      'gatePass','onboardingPayment','building',
+      'gatePass','onboardingPayment','building','auditLog',
     ];
     if (schoolId && meta.model === 'school') where.id = schoolId;
     else if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
@@ -355,7 +355,18 @@ export class AdminService {
         document: { student: { schoolId } },
         room: { building: { schoolId } },
       };
-      Object.assign(where, relationScopes[meta.model] || {});
+      const relationScope = relationScopes[meta.model];
+      if (relationScope) where.AND = [relationScope];
+      if (['schoolRequest', 'pendingSchoolRegistration', 'supportTicket', 'ticketReply'].includes(meta.model)) {
+        const selectedSchool = await this.prisma.school.findUnique({
+          where: { id: schoolId },
+          select: { slug: true },
+        });
+        const schoolSlug = selectedSchool?.slug || '__no_matching_school__';
+        if (meta.model === 'schoolRequest') where.subdomain = schoolSlug;
+        if (meta.model === 'pendingSchoolRegistration' || meta.model === 'supportTicket') where.schoolSlug = schoolSlug;
+        if (meta.model === 'ticketReply') where.ticket = { schoolSlug };
+      }
     }
     if (search?.trim()) {
       const q = search.trim();
