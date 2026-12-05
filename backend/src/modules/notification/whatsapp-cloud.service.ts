@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
 
 export type WhatsAppEventType =
   | 'ABSENCE_ALERT'
@@ -9,44 +10,40 @@ export type WhatsAppEventType =
   | 'EXAM_RESULT'
   | 'SCHOOL_NOTICE';
 
-export interface WhatsAppSchoolConfig {
-  schoolId: string;
-  phoneNumberId?: string;
-  accessToken?: string;
-  isEnabled: boolean;
-}
-
-export interface WhatsAppDeliveryLog {
-  id: string;
-  schoolId: string;
-  recipientPhone: string;
-  eventType: WhatsAppEventType;
-  templateName: string;
-  status: 'SENT' | 'FAILED' | 'NOT_CONFIGURED';
-  errorMessage?: string;
-  attempts: number;
-  createdAt: string;
-}
-
 @Injectable()
 export class WhatsAppCloudService {
   private readonly logger = new Logger(WhatsAppCloudService.name);
-  private configs = new Map<string, WhatsAppSchoolConfig>();
-  private logs: WhatsAppDeliveryLog[] = [];
 
-  setSchoolConfig(schoolId: string, cfg: Omit<WhatsAppSchoolConfig, 'schoolId'>) {
-    const next: WhatsAppSchoolConfig = { schoolId, ...cfg };
-    this.configs.set(schoolId, next);
+  constructor(private readonly prisma: PrismaService) {}
+
+  async setSchoolConfig(
+    schoolId: string,
+    cfg: { phoneNumberId?: string; accessToken?: string; isEnabled: boolean },
+  ) {
+    const saved = await this.prisma.whatsAppConfig.upsert({
+      where: { schoolId },
+      create: {
+        schoolId,
+        phoneNumberId: cfg.phoneNumberId,
+        accessToken: cfg.accessToken,
+        isEnabled: Boolean(cfg.isEnabled),
+      },
+      update: {
+        ...(cfg.phoneNumberId !== undefined ? { phoneNumberId: cfg.phoneNumberId } : {}),
+        ...(cfg.accessToken !== undefined ? { accessToken: cfg.accessToken } : {}),
+        isEnabled: Boolean(cfg.isEnabled),
+      },
+    });
     return {
-      schoolId,
-      isEnabled: next.isEnabled,
-      hasPhoneNumberId: Boolean(next.phoneNumberId),
-      hasAccessToken: Boolean(next.accessToken),
+      schoolId: saved.schoolId,
+      isEnabled: saved.isEnabled,
+      hasPhoneNumberId: Boolean(saved.phoneNumberId),
+      hasAccessToken: Boolean(saved.accessToken),
     };
   }
 
-  getSchoolConfig(schoolId: string) {
-    const cfg = this.configs.get(schoolId);
+  async getSchoolConfig(schoolId: string) {
+    const cfg = await this.prisma.whatsAppConfig.findUnique({ where: { schoolId } });
     return {
       schoolId,
       isEnabled: cfg?.isEnabled ?? false,
@@ -55,8 +52,12 @@ export class WhatsAppCloudService {
     };
   }
 
-  getDeliveryLogs(schoolId: string) {
-    return this.logs.filter((l) => l.schoolId === schoolId).slice(-100).reverse();
+  async getDeliveryLogs(schoolId: string) {
+    return this.prisma.whatsAppDeliveryLog.findMany({
+      where: { schoolId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
   }
 
   async sendTemplateMessage(params: {
@@ -65,28 +66,28 @@ export class WhatsAppCloudService {
     eventType: WhatsAppEventType;
     templateName: string;
     variables: string[];
-  }): Promise<WhatsAppDeliveryLog> {
-    const cfg = this.configs.get(params.schoolId);
-    const baseLog: WhatsAppDeliveryLog = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      schoolId: params.schoolId,
-      recipientPhone: params.recipientPhone,
-      eventType: params.eventType,
-      templateName: params.templateName,
-      status: 'NOT_CONFIGURED',
-      attempts: 0,
-      createdAt: new Date().toISOString(),
-    };
+  }) {
+    const cfg = await this.prisma.whatsAppConfig.findUnique({ where: { schoolId: params.schoolId } });
 
     if (!cfg?.isEnabled || !cfg.phoneNumberId || !cfg.accessToken) {
-      baseLog.errorMessage = 'WhatsApp Business Cloud API credentials are not configured for this school';
-      this.logs.push(baseLog);
-      return baseLog;
+      return this.prisma.whatsAppDeliveryLog.create({
+        data: {
+          schoolId: params.schoolId,
+          recipientPhone: params.recipientPhone,
+          eventType: params.eventType,
+          templateName: params.templateName,
+          status: 'NOT_CONFIGURED',
+          errorMessage: 'WhatsApp Business Cloud API credentials are not configured for this school',
+          attempts: 0,
+        },
+      });
     }
 
     const url = `https://graph.facebook.com/v19.0/${cfg.phoneNumberId}/messages`;
+    let status: 'SENT' | 'FAILED' = 'FAILED';
+    let errorMessage: string | undefined;
+
     try {
-      baseLog.attempts = 1;
       const res = await fetch(url, {
         method: 'POST',
         headers: {
@@ -110,18 +111,25 @@ export class WhatsAppCloudService {
         }),
       });
       if (!res.ok) {
-        baseLog.status = 'FAILED';
-        baseLog.errorMessage = `Meta Graph API returned HTTP ${res.status}`;
+        errorMessage = `Meta Graph API returned HTTP ${res.status}`;
       } else {
-        baseLog.status = 'SENT';
+        status = 'SENT';
       }
     } catch (err: any) {
-      baseLog.status = 'FAILED';
-      baseLog.errorMessage = err?.message || 'Network error calling WhatsApp Cloud API';
-      this.logger.warn(`WhatsApp delivery failed for school ${params.schoolId}: ${baseLog.errorMessage}`);
+      errorMessage = err?.message || 'Network error calling WhatsApp Cloud API';
+      this.logger.warn(`WhatsApp delivery failed for school ${params.schoolId}: ${errorMessage}`);
     }
 
-    this.logs.push(baseLog);
-    return baseLog;
+    return this.prisma.whatsAppDeliveryLog.create({
+      data: {
+        schoolId: params.schoolId,
+        recipientPhone: params.recipientPhone,
+        eventType: params.eventType,
+        templateName: params.templateName,
+        status,
+        errorMessage,
+        attempts: 1,
+      },
+    });
   }
 }

@@ -1,30 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-
-export interface ThreadMessage {
-  id: string;
-  threadId: string;
-  senderId: string;
-  senderRole: string;
-  senderName: string;
-  body: string;
-  attachmentUrl?: string;
-  attachmentSizeBytes?: number;
-  attachmentMimeType?: string;
-  isRead: boolean;
-  createdAt: string;
-}
-
-export interface CommunicationThread {
-  id: string;
-  schoolId: string;
-  studentId: string;
-  parentUserId: string;
-  teacherUserId: string;
-  subject: string;
-  createdAt: string;
-  updatedAt: string;
-}
+import { PrismaService } from '../database/prisma.service';
 
 const ALLOWED_MIME_TYPES = new Set([
   'application/pdf',
@@ -36,14 +11,13 @@ const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024; // 5 MB
 
 @Injectable()
 export class CommunicationService {
-  private threads = new Map<string, CommunicationThread>();
-  private messages = new Map<string, ThreadMessage[]>();
+  constructor(private readonly prisma: PrismaService) {}
 
-  createThread(
+  async createThread(
     schoolId: string,
     user: { id: string; role: string },
     dto: { studentId: string; parentUserId: string; teacherUserId: string; subject: string },
-  ): CommunicationThread {
+  ) {
     if (!dto.studentId || !dto.parentUserId || !dto.teacherUserId || !dto.subject?.trim()) {
       throw new BadRequestException('studentId, parentUserId, teacherUserId, and subject are required');
     }
@@ -53,34 +27,34 @@ export class CommunicationService {
     if (user.role === 'TEACHER' && user.id !== dto.teacherUserId) {
       throw new ForbiddenException('Teachers can only open threads as themselves');
     }
-    const id = randomUUID();
-    const now = new Date().toISOString();
-    const thread: CommunicationThread = {
-      id,
-      schoolId,
-      studentId: dto.studentId,
-      parentUserId: dto.parentUserId,
-      teacherUserId: dto.teacherUserId,
-      subject: dto.subject.trim(),
-      createdAt: now,
-      updatedAt: now,
-    };
-    this.threads.set(id, thread);
-    this.messages.set(id, []);
-    return thread;
+    return this.prisma.communicationThread.create({
+      data: {
+        schoolId,
+        studentId: dto.studentId,
+        parentUserId: dto.parentUserId,
+        teacherUserId: dto.teacherUserId,
+        subject: dto.subject.trim(),
+      },
+    });
   }
 
-  listThreads(schoolId: string, user: { id: string; role: string }): CommunicationThread[] {
-    const all = Array.from(this.threads.values()).filter((t) => t.schoolId === schoolId);
-    if (user.role === 'SCHOOL_ADMIN') return all;
-    if (user.role === 'PARENT') return all.filter((t) => t.parentUserId === user.id);
-    if (user.role === 'TEACHER') return all.filter((t) => t.teacherUserId === user.id);
-    return [];
+  async listThreads(schoolId: string, user: { id: string; role: string }) {
+    const where: any = { schoolId };
+    if (user.role === 'PARENT') where.parentUserId = user.id;
+    else if (user.role === 'TEACHER') where.teacherUserId = user.id;
+    else if (user.role !== 'SCHOOL_ADMIN') return [];
+
+    return this.prisma.communicationThread.findMany({
+      where,
+      orderBy: { updatedAt: 'desc' },
+    });
   }
 
-  private assertThreadAccess(schoolId: string, threadId: string, user: { id: string; role: string }): CommunicationThread {
-    const thread = this.threads.get(threadId);
-    if (!thread || thread.schoolId !== schoolId) {
+  private async assertThreadAccess(schoolId: string, threadId: string, user: { id: string; role: string }) {
+    const thread = await this.prisma.communicationThread.findFirst({
+      where: { id: threadId, schoolId },
+    });
+    if (!thread) {
       throw new NotFoundException('Conversation thread not found');
     }
     if (
@@ -93,18 +67,21 @@ export class CommunicationService {
     return thread;
   }
 
-  getMessages(schoolId: string, threadId: string, user: { id: string; role: string }): ThreadMessage[] {
-    this.assertThreadAccess(schoolId, threadId, user);
-    return this.messages.get(threadId) ?? [];
+  async getMessages(schoolId: string, threadId: string, user: { id: string; role: string }) {
+    await this.assertThreadAccess(schoolId, threadId, user);
+    return this.prisma.communicationMessage.findMany({
+      where: { threadId },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
-  postMessage(
+  async postMessage(
     schoolId: string,
     threadId: string,
     user: { id: string; role: string; name?: string },
     dto: { body: string; attachmentUrl?: string; attachmentSizeBytes?: number; attachmentMimeType?: string },
-  ): ThreadMessage {
-    const thread = this.assertThreadAccess(schoolId, threadId, user);
+  ) {
+    await this.assertThreadAccess(schoolId, threadId, user);
     if (!dto.body?.trim() && !dto.attachmentUrl) {
       throw new BadRequestException('Message body or attachment is required');
     }
@@ -116,32 +93,38 @@ export class CommunicationService {
         throw new BadRequestException('Unsupported attachment type');
       }
     }
-    const msg: ThreadMessage = {
-      id: randomUUID(),
-      threadId,
-      senderId: user.id,
-      senderRole: user.role,
-      senderName: user.name || user.role,
-      body: (dto.body || '').trim(),
-      attachmentUrl: dto.attachmentUrl,
-      attachmentSizeBytes: dto.attachmentSizeBytes,
-      attachmentMimeType: dto.attachmentMimeType,
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    };
-    const list = this.messages.get(threadId) ?? [];
-    list.push(msg);
-    this.messages.set(threadId, list);
-    thread.updatedAt = msg.createdAt;
-    return msg;
+
+    return this.prisma.$transaction(async (tx) => {
+      const msg = await tx.communicationMessage.create({
+        data: {
+          threadId,
+          senderId: user.id,
+          senderRole: user.role,
+          senderName: user.name || user.role,
+          body: (dto.body || '').trim(),
+          attachmentUrl: dto.attachmentUrl,
+          attachmentSizeBytes: dto.attachmentSizeBytes,
+          attachmentMimeType: dto.attachmentMimeType,
+          isRead: false,
+        },
+      });
+      await tx.communicationThread.update({
+        where: { id: threadId },
+        data: { updatedAt: new Date() },
+      });
+      return msg;
+    });
   }
 
-  markMessageRead(schoolId: string, threadId: string, messageId: string, user: { id: string; role: string }): ThreadMessage {
-    this.assertThreadAccess(schoolId, threadId, user);
-    const list = this.messages.get(threadId) ?? [];
-    const msg = list.find((m) => m.id === messageId);
+  async markMessageRead(schoolId: string, threadId: string, messageId: string, user: { id: string; role: string }) {
+    await this.assertThreadAccess(schoolId, threadId, user);
+    const msg = await this.prisma.communicationMessage.findFirst({
+      where: { id: messageId, threadId },
+    });
     if (!msg) throw new NotFoundException('Message not found');
-    msg.isRead = true;
-    return msg;
+    return this.prisma.communicationMessage.update({
+      where: { id: msg.id },
+      data: { isRead: true },
+    });
   }
 }

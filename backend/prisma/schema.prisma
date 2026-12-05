@@ -1174,3 +1174,122 @@ model TrustedDevice {
 
   @@index([userId, expiresAt])
 }
+
+model CommunicationThread {
+  id            String                 @id @default(uuid())
+  schoolId      String
+  studentId     String
+  parentUserId  String
+  teacherUserId String
+  subject       String
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  messages      CommunicationMessage[]
+
+  @@index([schoolId, parentUserId])
+  @@index([schoolId, teacherUserId])
+  @@index([schoolId, studentId])
+}
+
+model CommunicationMessage {
+  id                  String              @id @default(uuid())
+  threadId            String
+  senderId            String
+  senderRole          String
+  senderName          String
+  body                String
+  attachmentUrl       String?
+  attachmentSizeBytes Int?
+  attachmentMimeType  String?
+  isRead              Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  thread              CommunicationThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
+
+model WhatsAppConfig {
+  id            String   @id @default(uuid())
+  schoolId      String   @unique
+  phoneNumberId String?
+  accessToken   String?
+  isEnabled     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model WhatsAppDeliveryLog {
+  id             String   @id @default(uuid())
+  schoolId       String
+  recipientPhone String
+  eventType      String
+  templateName   String
+  status         String
+  errorMessage   String?
+  attempts       Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([schoolId, createdAt])
+}
+
+model QuestionBankItem {
+  id         String   @id @default(uuid())
+  schoolId   String
+  classId    String
+  subjectId  String
+  chapter    String
+  topic      String?
+  type       String
+  difficulty String
+  marks      Int
+  prompt     String
+  options    String[] @default([])
+  answerKey  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([schoolId, classId, subjectId])
+}
+
+model QuestionPaper {
+  id              String   @id @default(uuid())
+  schoolId        String
+  title           String
+  classId         String
+  subjectId       String
+  durationMinutes Int      @default(60)
+  totalMarks      Int
+  instructions    String   @default("Attempt all questions.")
+  questionIds     String[] @default([])
+  isPublished     Boolean  @default(false)
+  isArchived      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([schoolId, classId, subjectId])
+}
+
+model QrAttendanceCredential {
+  id        String    @id @default(uuid())
+  schoolId  String
+  studentId String
+  tokenHash String    @unique
+  isActive  Boolean   @default(true)
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([schoolId, studentId, isActive])
+}
+
+model QrAttendanceScan {
+  id         String   @id @default(uuid())
+  schoolId   String
+  studentId  String
+  scannedBy  String
+  mode       String   @default("CLASSROOM")
+  scanDate   String
+  createdAt  DateTime @default(now())
+
+  @@unique([schoolId, studentId, mode, scanDate])
+  @@index([schoolId, scanDate])
+}
