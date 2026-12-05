@@ -446,26 +446,11 @@ export class AuthService {
       throw new UnauthorizedException('This sign-in code has expired. Please sign in again.');
     }
     const attempts = challenge.attempts + 1;
-    if (attempts > 5) {
-      await this.prisma.loginOtpChallenge.update({
-        where: { id: challenge.id },
-        data: { usedAt: new Date() },
-      });
-      throw new UnauthorizedException('Too many incorrect codes. Please sign in again.');
-    }
-
-    const isCorrectOtp = await bcrypt.compare(
-      String(submittedOtp).trim(),
-      challenge.otpHash,
-    );
     await this.prisma.loginOtpChallenge.update({
       where: { id: challenge.id },
-      data: {
-        attempts,
-        ...(!isCorrectOtp && attempts >= 5 ? { usedAt: new Date() } : {}),
-      },
+      data: { attempts, ...(attempts >= 5 ? { usedAt: new Date() } : {}) },
     });
-    if (!isCorrectOtp) {
+    if (attempts > 5 || !(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
       throw new UnauthorizedException(
         attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
       );
