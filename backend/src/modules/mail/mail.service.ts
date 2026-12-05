@@ -52,6 +52,7 @@ export class MailService {
   private getSender(): string {
     return (
       this.configService.get<string>('SMTP_FROM') ||
+      this.configService.get<string>('SMTP_FROM_EMAIL') ||
       this.configService.get<string>('SMTP_USER') ||
       'noreply@schoolos.click'
     );
