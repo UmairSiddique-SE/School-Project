@@ -30,3 +30,54 @@ describe('AdminService subscription plan changes', () => {
     });
   });
 });
+
+
+describe('AdminService database viewer tenant filters', () => {
+  const makeService = () => {
+    const model = { count: jest.fn().mockResolvedValue(1), findMany: jest.fn().mockResolvedValue([{ id: 'record-1' }]) };
+    const prisma = { room: model, section: model, examResult: model } as any;
+    return { service: new AdminService(prisma, {} as any), model };
+  };
+
+  it('filters rooms through their building school relation', async () => {
+    const { service, model } = makeService();
+
+    await service.getDatabaseRecords('rooms', 'school-1');
+
+    expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { AND: [{ building: { schoolId: 'school-1' } }] },
+    }));
+  });
+
+  it('filters sections through their class school relation', async () => {
+    const { service, model } = makeService();
+
+    await service.getDatabaseRecords('sections', 'school-1');
+
+    expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ AND: [{ class: { schoolId: 'school-1' } }], deletedAt: null }),
+    }));
+  });
+
+  it('keeps exam results within the selected school through exam or student ownership', async () => {
+    const { service, model } = makeService();
+
+    await service.getDatabaseRecords('examResults', 'school-1');
+
+    expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { AND: [{ OR: [{ exam: { schoolId: 'school-1' } }, { student: { schoolId: 'school-1' } }] }] },
+    }));
+  });
+  it('keeps exam-result tenant ownership in an explicit AND scope', async () => {
+    const { service, model } = makeService();
+
+    await service.getDatabaseRecords('examResults', 'school-1', 'math');
+
+    expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        AND: [{ OR: [{ exam: { schoolId: 'school-1' } }, { student: { schoolId: 'school-1' } }] }],
+      },
+    }));
+  });
+
+});

@@ -334,10 +334,40 @@ export class AdminService {
       'school','user','student','teacher','parent','staff','academicYear','class','subject',
       'attendance','exam','feeStructure','feePayment','accountEntry','leaveRequest','payroll',
       'book','transportRoute','hostel','announcement','notification','homework','event',
-      'gatePass','onboardingPayment','building',
+      'gatePass','onboardingPayment','building','auditLog',
     ];
     if (schoolId && meta.model === 'school') where.id = schoolId;
     else if (schoolId && schoolScopedModels.includes(meta.model)) where.schoolId = schoolId;
+    else if (schoolId) {
+      // Models without a direct schoolId must still respect the selected tenant.
+      // OR scopes are used where records can be reached through either parent.
+      const relationScopes: Record<string, any> = {
+        section: { class: { schoolId } },
+        classSubject: { class: { schoolId } },
+        timetable: { section: { class: { schoolId } } },
+        examResult: { OR: [{ exam: { schoolId } }, { student: { schoolId } }] },
+        bookIssue: { OR: [{ book: { schoolId } }, { student: { schoolId } }] },
+        vehicle: { route: { schoolId } },
+        transportAssignment: { OR: [{ student: { schoolId } }, { vehicle: { route: { schoolId } } }] },
+        hostelRoom: { hostel: { schoolId } },
+        hostelAllocation: { OR: [{ student: { schoolId } }, { room: { hostel: { schoolId } } }] },
+        homeworkSubmission: { OR: [{ homework: { schoolId } }, { student: { schoolId } }] },
+        document: { student: { schoolId } },
+        room: { building: { schoolId } },
+      };
+      const relationScope = relationScopes[meta.model];
+      if (relationScope) where.AND = [relationScope];
+      if (['schoolRequest', 'pendingSchoolRegistration', 'supportTicket', 'ticketReply'].includes(meta.model)) {
+        const selectedSchool = await this.prisma.school.findUnique({
+          where: { id: schoolId },
+          select: { slug: true },
+        });
+        const schoolSlug = selectedSchool?.slug || '__no_matching_school__';
+        if (meta.model === 'schoolRequest') where.subdomain = schoolSlug;
+        if (meta.model === 'pendingSchoolRegistration' || meta.model === 'supportTicket') where.schoolSlug = schoolSlug;
+        if (meta.model === 'ticketReply') where.ticket = { schoolSlug };
+      }
+    }
     if (search?.trim()) {
       const q = search.trim();
       const fields: Record<string, string[]> = {
