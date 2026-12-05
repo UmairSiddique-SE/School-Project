@@ -10,6 +10,28 @@ describe('assertTenantAccess', () => {
     expect(() => assertTenantAccess('TEACHER', 'green-valley', 'city-school')).toThrow(ForbiddenException);
   });
 
+  it('rejects a matching tenant header when the browser origin belongs to another school', () => {
+    expect(() => assertTenantAccess(
+      'SCHOOL_ADMIN',
+      'green-valley',
+      'green-valley',
+      true,
+      'https://city-school.schoolos.click',
+      'schoolos.click',
+    )).toThrow(ForbiddenException);
+  });
+
+  it('allows a school account when both tenant header and browser origin match', () => {
+    expect(() => assertTenantAccess(
+      'SCHOOL_ADMIN',
+      'green-valley',
+      'green-valley',
+      true,
+      'https://green-valley.schoolos.click',
+      'schoolos.click',
+    )).not.toThrow();
+  });
+
   it('does not let a missing school association claim a tenant', () => {
     expect(() => assertTenantAccess('TEACHER', undefined, 'city-school')).toThrow(ForbiddenException);
   });
