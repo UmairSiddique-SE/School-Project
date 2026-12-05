@@ -30,6 +30,9 @@ export default function LoginPage() {
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [loginChallengeId, setLoginChallengeId] = useState("");
+  const [otpStep, setOtpStep] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [schoolStatus, setSchoolStatus] = useState<any>(null);
@@ -68,6 +71,34 @@ export default function LoginPage() {
     setSearchParams({ role: role.toLowerCase() }, { replace: true });
   };
 
+  const completeLogin = (user: any, accessToken: string) => {
+    if (activeRole === "TEACHER" && user.role !== "TEACHER") { toast.error("Access Denied: This portal is strictly for Teachers. Please select School Admin or Student LMS tab above."); return; }
+    if (activeRole === "STUDENT" && user.role !== "STUDENT") { toast.error("Access Denied: This portal is strictly for Students. Please select the correct tab above."); return; }
+    if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) { toast.error("Access Denied: This portal is strictly for School Staff and Administrators."); return; }
+    login(accessToken, user);
+    toast.success(`Welcome back, ${user.name}!`);
+    const slug = user.schoolSlug || urlSchoolSlug || "school";
+    if (user.role === "STUDENT") navigate(`/${slug}/student-portal`, { replace: true });
+    else if (user.role === "TEACHER") navigate(`/${slug}/teacher/classes`, { replace: true });
+    else if (user.role === "ACCOUNTANT") navigate(`/${slug}/finance`, { replace: true });
+    else if (user.role === "HR_MANAGER") navigate(`/${slug}/staff`, { replace: true });
+    else if (user.role === "RECEPTIONIST") navigate(`/${slug}/students`, { replace: true });
+    else if (user.activationStatus === "ACTIVE") navigate(`/${slug}/dashboard`, { replace: true });
+    else { toast.info("Your school portal is locked until approval. You can continue from onboarding."); navigate("/onboarding", { replace: true }); }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginChallengeId || !/^\d{6}$/.test(otpCode.trim())) { toast.error("Enter the 6-digit code sent to your registered email."); return; }
+    setLoading(true);
+    try {
+      const res = await apiClient.post("/auth/verify-login-otp", { challengeId: loginChallengeId, otp: otpCode.trim() });
+      completeLogin(res.data.user, res.data.accessToken);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Unable to verify this code. Please try again.");
+    } finally { setLoading(false); }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim() || !password) return;
@@ -81,42 +112,14 @@ export default function LoginPage() {
         portalRole: activeRole,
       });
 
-      const { user, accessToken } = res.data;
-
-      // Strict role check on frontend
-      if (activeRole === "TEACHER" && user.role !== "TEACHER") {
-        toast.error("Access Denied: This portal is strictly for Teachers. Please select School Admin or Student LMS tab above.");
+      if (res.data?.verificationRequired) {
+        setLoginChallengeId(res.data.loginChallengeId);
+        setOtpStep(true);
+        setOtpCode("");
+        toast.info(`A sign-in code was sent to ${res.data.email || "your registered email"}.`);
         return;
       }
-      if (activeRole === "STUDENT" && user.role !== "STUDENT") {
-        toast.error("Access Denied: This portal is strictly for Students. Please select the correct tab above.");
-        return;
-      }
-      if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) {
-        toast.error("Access Denied: This portal is strictly for School Staff and Administrators.");
-        return;
-      }
-
-      login(accessToken, user);
-      toast.success(`Welcome back, ${user.name}!`);
-      const slug = user.schoolSlug || urlSchoolSlug || "school";
-
-      if (user.role === "STUDENT") {
-        navigate(`/${slug}/student-portal`, { replace: true });
-      } else if (user.role === "TEACHER") {
-        navigate(`/${slug}/teacher/classes`, { replace: true });
-      } else if (user.role === "ACCOUNTANT") {
-        navigate(`/${slug}/finance`, { replace: true });
-      } else if (user.role === "HR_MANAGER") {
-        navigate(`/${slug}/staff`, { replace: true });
-      } else if (user.role === "RECEPTIONIST") {
-        navigate(`/${slug}/students`, { replace: true });
-      } else if (user.activationStatus === "ACTIVE") {
-        navigate(`/${slug}/dashboard`, { replace: true });
-      } else {
-        toast.info("Your school portal is locked until approval. You can continue from onboarding.");
-        navigate("/onboarding", { replace: true });
-      }
+      completeLogin(res.data.user, res.data.accessToken);
     } catch (err: any) {
       const data = err.response?.data;
       if (data?.isSchoolOffline) {
@@ -141,7 +144,7 @@ export default function LoginPage() {
       icon: School,
       title: "School Admin Portal",
       subtitle: "Institutional administration, staff and academic governance",
-      placeholder: "Admin Login ID or Email (e.g. admin01@admin.ums.edu.pk)",
+      placeholder: "Admin Login ID or registered email",
       helpText: "School Admins: Use your assigned Admin Login ID or registered email address.",
       btnText: "Sign In as School Admin",
     },
@@ -154,7 +157,7 @@ export default function LoginPage() {
       icon: Users,
       title: "Teacher Faculty Portal",
       subtitle: "Classes, student records, marks entry, homework & attendance",
-      placeholder: "Teacher Login ID (e.g. ali001@teacher.ums.edu.pk), Employee No or Email",
+      placeholder: "Teacher Login ID, Employee No or registered email",
       helpText: "Teachers: Use your assigned Teacher Login ID, Employee Code, or registered email.",
       btnText: "Sign In to Teacher Portal",
     },
@@ -167,7 +170,7 @@ export default function LoginPage() {
       icon: GraduationCap,
       title: "Student LMS Portal",
       subtitle: "View exam results, daily homework, attendance, fees & timetable",
-      placeholder: "Student Login ID (e.g. umair1@student.ums.edu.pk), Admission No or Email",
+      placeholder: "Student Login ID, Admission No or registered email",
       helpText: "Students: Use your Student Login ID, Admission No, or registered email.",
       btnText: "Sign In to Student LMS",
     },
@@ -336,7 +339,18 @@ export default function LoginPage() {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-5 p-6 sm:p-8">
+            <form onSubmit={otpStep ? handleVerifyOtp : handleSubmit} className="space-y-5 p-6 sm:p-8">
+              {otpStep ? (
+                <div className="space-y-3">
+                  <div className="rounded-xl border border-cyan-100 bg-cyan-50 p-4 text-sm text-cyan-900">
+                    <p className="font-bold">Verify this new device</p>
+                    <p className="mt-1 text-xs text-cyan-800">Enter the 6-digit code sent to your registered email. This device will stay trusted for 30 days.</p>
+                  </div>
+                  <label className="block text-xs font-black uppercase tracking-[.14em] text-slate-700" htmlFor="login-email-otp">Email verification code</label>
+                  <input id="login-email-otp" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus placeholder="Enter 6-digit code" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-4 text-center text-xl font-black tracking-[.45em] text-slate-900 outline-none transition focus:border-cyan-500 focus:bg-white focus:ring-4 focus:ring-cyan-500/10" />
+                  <button type="button" onClick={() => { setOtpStep(false); setOtpCode(""); setLoginChallengeId(""); }} className="text-xs font-bold text-cyan-700 hover:text-cyan-900">Back to sign in</button>
+                </div>
+              ) : (
               <div className="space-y-2">
                 <label className="text-xs font-black uppercase tracking-[.14em] text-slate-700">
                   {activeRole === "TEACHER"
@@ -386,19 +400,20 @@ export default function LoginPage() {
                   </button>
                 </div>
                 <div className="flex justify-end">
-                  <Link to="/forgot-password" className="text-xs font-bold text-cyan-300 hover:text-cyan-200">
+                  <Link to="/forgot-password" className="text-xs font-bold text-cyan-700 hover:text-cyan-900">
                     Forgot password?
                   </Link>
                 </div>
               </div>
 
+              )}
               <button
                 type="submit"
                 disabled={loading}
                 className={`flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${currentConfig.btnGradient} py-3.5 text-sm font-black text-white shadow-lg ${currentConfig.btnShadow} transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60`}
               >
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} />}
-                {loading ? "Verifying Credentials..." : currentConfig.btnText}
+                {loading ? (otpStep ? "Verifying Code..." : "Checking Credentials...") : (otpStep ? "Verify & Sign In" : currentConfig.btnText)}
               </button>
             </form>
           </div>
