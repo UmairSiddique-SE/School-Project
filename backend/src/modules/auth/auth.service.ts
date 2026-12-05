@@ -203,6 +203,7 @@ export class AuthService {
 
     if (!user)
       throw new UnauthorizedException('No account found for this Login ID or email');
+    if (!user.isActive) throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
 
     // A supplied school slug is an explicit tenant boundary. Never accept a
     // matching account found by a later global fallback from another school.
@@ -343,7 +344,7 @@ export class AuthService {
       return {
         verificationRequired: true,
         loginChallengeId: challengeId,
-        email: user.email.replace(/^(.).+(@.+)$/, '$1••••$2'),
+        email: user.email.replace(/^(.)([^@]*)(@.*)$/, '$1••••$3'),
         message: 'A verification code was sent to your registered email.',
       };
     }
@@ -587,6 +588,11 @@ export class AuthService {
         where: { userId: record.userId, revokedAt: null },
         data: { revokedAt: new Date() },
       }),
+      this.prisma.trustedDevice.deleteMany({ where: { userId: record.userId } }),
+      this.prisma.loginOtpChallenge.updateMany({
+        where: { userId: record.userId, usedAt: null },
+        data: { usedAt: new Date() },
+      }),
     ]);
     return { message: 'Password reset successfully' };
   }
@@ -777,6 +783,11 @@ export class AuthService {
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+    await this.prisma.trustedDevice.deleteMany({ where: { userId } });
+    await this.prisma.loginOtpChallenge.updateMany({
+      where: { userId, usedAt: null },
+      data: { usedAt: new Date() },
     });
     return { message: 'Password changed successfully. Please sign in again.' };
   }
