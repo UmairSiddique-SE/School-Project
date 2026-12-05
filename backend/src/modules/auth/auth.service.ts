@@ -740,21 +740,23 @@ export class AuthService {
             status: 'PENDING',
           },
         });
-      await tx.school.update({
-        where: { id: dto.schoolId },
-        data: { isActive: false },
-      });
-      const schoolUsers = await tx.user.findMany({
-        where: { schoolId: dto.schoolId },
-        select: { id: true },
-      });
-      await tx.refreshToken.updateMany({
-        where: {
-          userId: { in: schoolUsers.map((u) => u.id) },
-          revokedAt: null,
-        },
-        data: { revokedAt: now },
-      });
+      if (!activeUnexpired) {
+        await tx.school.update({
+          where: { id: dto.schoolId },
+          data: { isActive: false },
+        });
+        const schoolUsers = await tx.user.findMany({
+          where: { schoolId: dto.schoolId },
+          select: { id: true },
+        });
+        await tx.refreshToken.updateMany({
+          where: {
+            userId: { in: schoolUsers.map((u) => u.id) },
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+      }
       return payment;
     });
   }

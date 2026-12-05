@@ -252,3 +252,57 @@ describe('AuthService new-device login OTP', () => {
     expect(prisma.refreshToken.create).not.toHaveBeenCalled();
   });
 });
+
+
+describe('AuthService onboarding renewal payment', () => {
+  const tx = {
+    onboardingPayment: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: 'payment-1', status: 'PENDING' }),
+    },
+    subscription: { update: jest.fn().mockResolvedValue({}) },
+    school: { update: jest.fn().mockResolvedValue({}) },
+    user: { findMany: jest.fn().mockResolvedValue([{ id: 'admin-1' }, { id: 'teacher-1' }]) },
+    refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) },
+  };
+  const prisma = {
+    platformPlan: {
+      findUnique: jest.fn().mockResolvedValue({
+        planKey: 'PROFESSIONAL', name: 'Professional', price: 3000,
+        currency: 'PKR', isActive: true,
+      }),
+    },
+    school: {
+      findUnique: jest.fn().mockResolvedValue({
+        id: 'school-1', isActive: true,
+        subscription: { status: 'ACTIVE', endDate: new Date(Date.now() + 10 * 86400000) },
+      }),
+    },
+    $transaction: jest.fn((callback: any) => callback(tx)),
+  };
+  let service: AuthService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new AuthService(
+      prisma as any,
+      { sign: jest.fn() } as any,
+      { get: jest.fn().mockReturnValue('15m') } as any,
+      {} as any,
+    );
+  });
+
+  it('keeps an active school and its sessions available when renewal payment is submitted before expiry', async () => {
+    await service.submitOnboardingPayment({
+      schoolId: 'school-1',
+      plan: 'PROFESSIONAL',
+      method: 'BANK_TRANSFER',
+      reference: 'TXN-RENEW-12345',
+    } as any, { schoolId: 'school-1', role: 'SCHOOL_ADMIN' } as any);
+
+    expect(tx.onboardingPayment.create).toHaveBeenCalled();
+    expect(tx.school.update).not.toHaveBeenCalled();
+    expect(tx.subscription.update).not.toHaveBeenCalled();
+    expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
+  });
+});
