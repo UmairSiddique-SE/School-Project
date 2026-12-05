@@ -1,5 +1,6 @@
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import * as bcrypt from 'bcryptjs';
 
 describe('AuthService refresh token validation', () => {
   const prisma = {
@@ -55,5 +56,75 @@ describe('AuthService refresh token validation', () => {
       UnauthorizedException,
     );
     expect(prisma.refreshToken.update).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('AuthService new-device login OTP', () => {
+  const prisma = {
+    loginOtpChallenge: {
+      findUnique: jest.fn(),
+      update: jest.fn().mockResolvedValue({}),
+    },
+    trustedDevice: { create: jest.fn().mockResolvedValue({}) },
+    user: { update: jest.fn().mockResolvedValue({}) },
+    refreshToken: { create: jest.fn().mockResolvedValue({}) },
+  };
+  let service: AuthService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new AuthService(
+      prisma as any,
+      { sign: jest.fn().mockReturnValue('access-token') } as any,
+      { get: jest.fn((key: string) => key === 'JWT_REFRESH_EXPIRATION' ? '7d' : '15m') } as any,
+      {} as any,
+    );
+  });
+
+  it('verifies a valid code, issues tokens, and registers a 30-day trusted device', async () => {
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-1',
+      userId: 'user-1',
+      otpHash: await bcrypt.hash('123456', 4),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: {
+        id: 'user-1', name: 'School Admin', email: 'admin@schoolos.click',
+        role: 'SCHOOL_ADMIN', schoolId: null, loginId: null, phone: null,
+        isActive: true, emailVerified: true, school: null,
+      },
+    });
+
+    const result = await service.verifyLoginOtp('challenge-1', '123456');
+
+    expect(result.user.email).toBe('admin@schoolos.click');
+    expect(result.accessToken).toBe('access-token');
+    expect(result.trustedDeviceToken).toHaveLength(64);
+    expect(prisma.trustedDevice.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        userId: 'user-1',
+        expiresAt: expect.any(Date),
+        tokenHash: expect.any(String),
+      }),
+    }));
+    expect(prisma.refreshToken.create).toHaveBeenCalled();
+  });
+
+  it('rejects an incorrect code and never trusts the device', async () => {
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-2',
+      userId: 'user-1',
+      otpHash: await bcrypt.hash('654321', 4),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: { id: 'user-1', isActive: true, emailVerified: true, school: null },
+    });
+
+    await expect(service.verifyLoginOtp('challenge-2', '123456')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.trustedDevice.create).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
   });
 });

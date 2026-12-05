@@ -52,6 +52,7 @@ export class MailService {
   private getSender(): string {
     return (
       this.configService.get<string>('SMTP_FROM') ||
+      this.configService.get<string>('SMTP_FROM_EMAIL') ||
       this.configService.get<string>('SMTP_USER') ||
       'noreply@schoolos.click'
     );
@@ -101,6 +102,29 @@ export class MailService {
           : 'Verification email failed',
       );
 
+      return false;
+    }
+  }
+
+  async sendLoginOtp(to: string, otp: string): Promise<boolean> {
+    try {
+      await this.sendMail(
+        to,
+        'SchoolOS — New device sign-in verification',
+        `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f172a">
+            <h2>SchoolOS security verification</h2>
+            <p>A sign-in attempt was made from a new browser or device.</p>
+            <p>Use this one-time code to continue:</p>
+            <h1 style="letter-spacing:8px;color:#0f766e">${this.escapeHtml(otp)}</h1>
+            <p>This code expires in 10 minutes. If you did not request it, you can ignore this email and change your password.</p>
+          </div>
+        `,
+        `Your SchoolOS new-device sign-in code is ${otp}. It expires in 10 minutes.`,
+      );
+      return true;
+    } catch (error: unknown) {
+      this.logger.error(error instanceof Error ? error.message : 'Login OTP email failed');
       return false;
     }
   }

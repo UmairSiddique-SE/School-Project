@@ -200,6 +200,8 @@ model User {
   mustChangePassword  Boolean              @default(false)
   auditLogs           AuditLog[]
   emailVerifications  EmailVerification[]
+  loginOtpChallenges LoginOtpChallenge[]
+  trustedDevices      TrustedDevice[]
   passwordResetTokens PasswordResetToken[]
   refreshTokens       RefreshToken[]
   school              School?              @relation(fields: [schoolId], references: [id])
@@ -1146,4 +1148,29 @@ model GoogleClassroomCourse {
   section           Section  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
 
   @@index([schoolId])
+}
+
+model LoginOtpChallenge {
+  id        String    @id @default(uuid())
+  userId    String
+  otpHash   String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model TrustedDevice {
+  id         String   @id @default(uuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }

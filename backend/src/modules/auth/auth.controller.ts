@@ -2,7 +2,7 @@ import { Controller, Post, Body, Get, Patch, UseGuards, HttpCode, HttpStatus, Fo
 import type { Request, Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterSchoolDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, RefreshTokenDto, OnboardingPaymentDto, UpdateProfileDto, ChangePasswordDto } from './dto/auth.dto';
+import { LoginDto, LoginOtpDto, RegisterSchoolDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, RefreshTokenDto, OnboardingPaymentDto, UpdateProfileDto, ChangePasswordDto } from './dto/auth.dto';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PendingSchoolRegistrationService } from './pending-school-registration.service';
@@ -15,6 +15,7 @@ import { isAllowedSchoolOrigin } from '../../common/utils/tenant-origin';
 @Controller('auth')
 export class AuthController {
   private readonly refreshCookieName = 'schoolos_refresh';
+  private readonly trustedDeviceCookieName = 'schoolos_trusted_device';
 
   private getRefreshCookiePath() {
     const apiPrefix = (process.env.API_PREFIX || 'api').replace(/^\/+|\/+$/g, '');
@@ -84,6 +85,25 @@ export class AuthController {
     });
   }
 
+  private setTrustedDeviceCookie(response: Response, token: string) {
+    response.cookie(this.trustedDeviceCookieName, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: this.getRefreshCookiePath(),
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+  }
+
+  private readTrustedDeviceCookie(request: Request) {
+    const cookies = String(request.headers.cookie || '');
+    const match = cookies
+      .split(';')
+      .map((item) => item.trim())
+      .find((item) => item.startsWith(`${this.trustedDeviceCookieName}=`));
+    return match ? decodeURIComponent(match.slice(match.indexOf('=') + 1)) : undefined;
+  }
+
   private readRefreshCookie(request: Request) {
     const cookies = String(request.headers.cookie || '');
     const match = cookies
@@ -103,11 +123,31 @@ export class AuthController {
   registerSchool(@Body() dto: RegisterSchoolDto) { return this.schoolRegistrationService.register(dto); }
 
   @Post('login') @Throttle({ default: { limit: 10, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) response: Response) {
-    const result = await this.authService.login(dto);
-    if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
-    const { refreshToken: _refreshToken, ...safeResult } = result;
+  async login(
+    @Body() dto: LoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.login(dto, this.readTrustedDeviceCookie(request));
+    if ('refreshToken' in result && result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
+    if ('trustedDeviceToken' in result && result.trustedDeviceToken) this.setTrustedDeviceCookie(response, result.trustedDeviceToken as string);
+    const { refreshToken: _refreshToken, trustedDeviceToken: _trustedDeviceToken, ...safeResult } = result as any;
     void _refreshToken;
+    void _trustedDeviceToken;
+    return safeResult;
+  }
+
+  @Post('verify-login-otp') @Throttle({ default: { limit: 8, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
+  async verifyLoginOtp(
+    @Body() dto: LoginOtpDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.verifyLoginOtp(dto.challengeId, dto.otp);
+    if (result.refreshToken) this.setRefreshCookie(response, result.refreshToken);
+    this.setTrustedDeviceCookie(response, result.trustedDeviceToken);
+    const { refreshToken: _refreshToken, trustedDeviceToken: _trustedDeviceToken, ...safeResult } = result;
+    void _refreshToken;
+    void _trustedDeviceToken;
     return safeResult;
   }
 

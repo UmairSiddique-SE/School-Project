@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsIn,
   IsNumber,
+  Matches,
 } from 'class-validator';
 
 export class LoginDto {
@@ -24,6 +25,16 @@ export class LoginDto {
   @IsOptional()
   @IsString()
   portalRole?: string;
+}
+
+export class LoginOtpDto {
+  @IsString()
+  @IsNotEmpty()
+  challengeId: string;
+
+  @IsString()
+  @Matches(/^\\d{6}$/)
+  otp: string;
 }
 
 export class RegisterSchoolDto {

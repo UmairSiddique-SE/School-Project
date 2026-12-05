@@ -21,6 +21,7 @@ import {
   ChangePasswordDto,
 } from './dto/auth.dto';
 import { v4 as uuidv4 } from 'uuid';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import { JwtPayload } from './strategies/jwt.strategy';
 import { parseDurationMs } from '../../config/env.config';
 
@@ -36,7 +37,7 @@ export class AuthService {
     private readonly mailService: MailService,
   ) {}
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, trustedDeviceToken?: string) {
     const rawIdentifier = dto.email ? String(dto.email).trim() : '';
     const identifier = rawIdentifier.toLowerCase();
     const cleanId = identifier.replace(/[^a-z0-9]/g, '');
@@ -68,7 +69,9 @@ export class AuthService {
     const requestedRole = dto.portalRole ? String(dto.portalRole).trim().toUpperCase() : null;
 
     let roleFilter: any = {};
-    if (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') {
+    if (requestedRole === 'SUPER_ADMIN') {
+      roleFilter = { role: 'SUPER_ADMIN' };
+    } else if (requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') {
       roleFilter = { role: { in: ['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] } };
     } else if (requestedRole === 'TEACHER') {
       roleFilter = { role: 'TEACHER' };
@@ -202,6 +205,7 @@ export class AuthService {
 
     if (!user)
       throw new UnauthorizedException('No account found for this Login ID or email');
+    if (!user.isActive) throw new UnauthorizedException('This account is inactive. Contact your school administrator.');
 
     // A supplied school slug is an explicit tenant boundary. Never accept a
     // matching account found by a later global fallback from another school.
@@ -218,6 +222,9 @@ export class AuthService {
       );
 
     if (requestedRole) {
+      if (requestedRole === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
+        throw new UnauthorizedException('This login is strictly for Super Administrators.');
+      }
       if (requestedRole === 'TEACHER' && user.role !== 'TEACHER') {
         throw new UnauthorizedException('This login is strictly for Teachers. For School Admin or Student access, please switch to the correct portal.');
       }
@@ -300,6 +307,7 @@ export class AuthService {
     if (!user.emailVerified) {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
+
     const subscription = user.school?.subscription;
     if (
       subscription &&
@@ -309,6 +317,56 @@ export class AuthService {
       throw new UnauthorizedException(
         'Your subscription has expired. Please renew your plan.',
       );
+
+    // Password is valid. Require a second factor unless this browser presents
+    // a valid, unexpired HttpOnly trusted-device cookie issued after email OTP.
+    const trustedDeviceHash = trustedDeviceToken
+      ? createHash('sha256').update(trustedDeviceToken).digest('hex')
+      : null;
+    const trustedDevice = trustedDeviceHash
+      ? await this.prisma.trustedDevice.findFirst({
+          where: {
+            userId: user.id,
+            tokenHash: trustedDeviceHash,
+            expiresAt: { gt: new Date() },
+          },
+        })
+      : null;
+
+    if (!trustedDevice) {
+      const otp = String(randomInt(100000, 1000000));
+      const challengeId = uuidv4();
+      await this.prisma.loginOtpChallenge.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      await this.prisma.loginOtpChallenge.create({
+        data: {
+          id: challengeId,
+          userId: user.id,
+          otpHash: await bcrypt.hash(otp, 10),
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+        },
+      });
+      const sent = await this.mailService.sendLoginOtp(user.email, otp);
+      if (!sent) {
+        await this.prisma.loginOtpChallenge.update({
+          where: { id: challengeId },
+          data: { usedAt: new Date() },
+        });
+        throw new BadRequestException('We could not send a sign-in code. Please try again shortly.');
+      }
+      return {
+        verificationRequired: true,
+        loginChallengeId: challengeId,
+        email: user.email.replace(/^(.)([^@]*)(@.*)$/, '$1••••$3'),
+        message: 'A verification code was sent to your registered email.',
+      };
+    }
+    await this.prisma.trustedDevice.update({
+      where: { id: trustedDevice.id },
+      data: { lastUsedAt: new Date() },
+    });
     const now = new Date();
     await this.prisma.user.update({
       where: { id: user.id },
@@ -342,6 +400,105 @@ export class AuthService {
         phone: user.phone,
         lastLoginAt: now,
       },
+      ...tokens,
+    };
+  }
+
+  async verifyLoginOtp(challengeId: string, submittedOtp: string) {
+    const challenge = await this.prisma.loginOtpChallenge.findUnique({
+      where: { id: challengeId },
+      include: {
+        user: {
+          include: {
+            school: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                code: true,
+                isActive: true,
+                subscription: { select: { plan: true, status: true, endDate: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!challenge || challenge.usedAt || challenge.expiresAt <= new Date()) {
+      throw new UnauthorizedException('This sign-in code has expired. Please sign in again.');
+    }
+    const attempts = challenge.attempts + 1;
+    await this.prisma.loginOtpChallenge.update({
+      where: { id: challenge.id },
+      data: { attempts, ...(attempts >= 5 ? { usedAt: new Date() } : {}) },
+    });
+    if (attempts > 5 || !(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
+      throw new UnauthorizedException(
+        attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
+      );
+    }
+    if (!challenge.user.isActive || !challenge.user.emailVerified) {
+      throw new UnauthorizedException('This account is not active for sign-in.');
+    }
+    if (challenge.user.school && !challenge.user.school.isActive) {
+      throw new UnauthorizedException('This school portal is currently unavailable.');
+    }
+    const subscription = challenge.user.school?.subscription;
+    if (
+      subscription &&
+      subscription.status !== 'PENDING' &&
+      (subscription.status === 'EXPIRED' || subscription.endDate < new Date())
+    ) {
+      throw new UnauthorizedException('Your subscription has expired. Please renew your plan.');
+    }
+
+    const now = new Date();
+    await this.prisma.loginOtpChallenge.update({
+      where: { id: challenge.id },
+      data: { usedAt: now },
+    });
+    const trustedDeviceToken = randomBytes(32).toString('hex');
+    await this.prisma.trustedDevice.create({
+      data: {
+        userId: challenge.userId,
+        tokenHash: createHash('sha256').update(trustedDeviceToken).digest('hex'),
+        expiresAt: new Date(now.getTime() + 30 * DAY_MS),
+        lastUsedAt: now,
+      },
+    });
+    await this.prisma.user.update({
+      where: { id: challenge.userId },
+      data: { lastLoginAt: now },
+    });
+    const tokens = await this.generateTokens(
+      challenge.user.id,
+      challenge.user.email,
+      challenge.user.role,
+      challenge.user.schoolId ?? undefined,
+    );
+    const activationStatus = challenge.user.school
+      ? subscription?.status === 'ACTIVE' && subscription.endDate > now
+        ? 'ACTIVE'
+        : ['STUDENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(challenge.user.role) && challenge.user.school.isActive
+          ? 'ACTIVE'
+          : 'PAYMENT_PENDING'
+      : 'ACTIVE';
+    return {
+      user: {
+        id: challenge.user.id,
+        name: challenge.user.name,
+        email: challenge.user.email,
+        loginId: challenge.user.loginId || undefined,
+        role: challenge.user.role,
+        schoolId: challenge.user.schoolId,
+        schoolName: challenge.user.school?.name,
+        schoolSlug: challenge.user.school?.slug,
+        activationStatus,
+        plan: subscription?.plan,
+        phone: challenge.user.phone,
+        lastLoginAt: now,
+      },
+      trustedDeviceToken,
       ...tokens,
     };
   }
@@ -443,6 +600,11 @@ export class AuthService {
       this.prisma.refreshToken.updateMany({
         where: { userId: record.userId, revokedAt: null },
         data: { revokedAt: new Date() },
+      }),
+      this.prisma.trustedDevice.deleteMany({ where: { userId: record.userId } }),
+      this.prisma.loginOtpChallenge.updateMany({
+        where: { userId: record.userId, usedAt: null },
+        data: { usedAt: new Date() },
       }),
     ]);
     return { message: 'Password reset successfully' };
@@ -634,6 +796,11 @@ export class AuthService {
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
+    });
+    await this.prisma.trustedDevice.deleteMany({ where: { userId } });
+    await this.prisma.loginOtpChallenge.updateMany({
+      where: { userId, usedAt: null },
+      data: { usedAt: new Date() },
     });
     return { message: 'Password changed successfully. Please sign in again.' };
   }
