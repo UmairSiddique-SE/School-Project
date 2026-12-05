@@ -84,7 +84,7 @@ export class PendingSchoolRegistrationService {
   }
 
   async register(dto: RegisterSchoolDto) {
-    const schoolSlug = dto.schoolSlug.trim().toLowerCase();
+    const requestedSchoolSlug = dto.schoolSlug.trim().toLowerCase();
     const adminEmail = dto.adminEmail.trim().toLowerCase();
     // Never trust the client-selected plan for public registration.
     // SchoolOS currently exposes Professional as the single public subscription.
@@ -97,20 +97,37 @@ export class PendingSchoolRegistrationService {
       throw new BadRequestException('Selected subscription plan is unavailable');
     }
 
-    const existingSchool = await this.prisma.school.findUnique({
-      where: { slug: schoolSlug },
-      select: { id: true },
-    });
-    if (existingSchool) {
-      throw new ConflictException('A school with this slug already exists');
-    }
-
     const existingUser = await this.prisma.user.findUnique({
       where: { email: adminEmail },
       select: { id: true },
     });
     if (existingUser) {
       throw new ConflictException('Email already registered');
+    }
+
+    // Remove only this administrator's unfinished registration. Never delete
+    // another applicant's pending request just because they chose the same slug.
+    await this.prisma.$executeRaw`
+      DELETE FROM "PendingSchoolRegistration"
+      WHERE "adminEmail" = ${adminEmail}
+    `;
+
+    // A portal slug must be unique across both active schools and pending requests.
+    let schoolSlug = requestedSchoolSlug;
+    let suffix = 2;
+    while (true) {
+      const [existingSchool, existingPending] = await Promise.all([
+        this.prisma.school.findUnique({
+          where: { slug: schoolSlug },
+          select: { id: true },
+        }),
+        this.prisma.pendingSchoolRegistration.findUnique({
+          where: { schoolSlug },
+          select: { id: true },
+        }),
+      ]);
+      if (!existingSchool && !existingPending) break;
+      schoolSlug = `${requestedSchoolSlug}-${suffix++}`;
     }
 
     const passwordHash = await bcrypt.hash(dto.adminPassword, 12);
@@ -120,12 +137,6 @@ export class PendingSchoolRegistrationService {
     const now = new Date();
     const otpExpiresAt = new Date(now.getTime() + OTP_TTL_MS);
 
-    // Replace an unfinished session for this school or email so retries cannot
-    // fail against the unique pending-registration email constraint.
-    await this.prisma.$executeRaw`
-      DELETE FROM "PendingSchoolRegistration"
-      WHERE "schoolSlug" = ${schoolSlug} OR "adminEmail" = ${adminEmail}
-    `;
     await this.prisma.$executeRaw`
       INSERT INTO "PendingSchoolRegistration"
         ("id", "schoolName", "schoolSlug", "schoolCode", "schoolType", "logoUrl",
