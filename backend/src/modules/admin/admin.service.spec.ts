@@ -45,7 +45,7 @@ describe('AdminService database viewer tenant filters', () => {
     await service.getDatabaseRecords('rooms', 'school-1');
 
     expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { building: { schoolId: 'school-1' } },
+      where: { AND: [{ building: { schoolId: 'school-1' } }] },
     }));
   });
 
@@ -65,7 +65,7 @@ describe('AdminService database viewer tenant filters', () => {
     await service.getDatabaseRecords('examResults', 'school-1');
 
     expect(model.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ exam: { schoolId: 'school-1' } }, { student: { schoolId: 'school-1' } }] },
+      where: { AND: [{ OR: [{ exam: { schoolId: 'school-1' } }, { student: { schoolId: 'school-1' } }] }] },
     }));
   });
   it('keeps exam-result tenant ownership in an explicit AND scope', async () => {
