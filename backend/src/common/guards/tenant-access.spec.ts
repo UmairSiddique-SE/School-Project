@@ -22,7 +22,7 @@ describe('assertTenantAccess', () => {
   });
 
   it('allows a school account when both tenant header and browser origin match', () => {
-    expect(() => (assertTenantAccess as any)(
+    expect(() => assertTenantAccess(
       'SCHOOL_ADMIN',
       'green-valley',
       'green-valley',
