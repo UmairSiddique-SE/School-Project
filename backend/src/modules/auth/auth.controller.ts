@@ -120,6 +120,7 @@ export class AuthController {
   ) {}
 
   @Post('register-school')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   registerSchool(@Body() dto: RegisterSchoolDto) { return this.schoolRegistrationService.register(dto); }
 
   @Post('login') @Throttle({ default: { limit: 10, ttl: 60_000 } }) @HttpCode(HttpStatus.OK)
