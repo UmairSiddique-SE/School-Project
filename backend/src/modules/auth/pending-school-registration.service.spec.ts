@@ -118,4 +118,29 @@ describe('PendingSchoolRegistrationService', () => {
       expect.stringMatching(/^\d{6}$/),
     );
   });
+
+  it('keeps the previous pending registration when the replacement OTP email cannot be sent', async () => {
+    mailService.sendEmailVerification.mockResolvedValue(false);
+
+    await expect(service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'OWNER@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    })).rejects.toThrow('We could not send the verification email');
+
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    const cleanupStatement = prisma.$executeRaw.mock.calls[0][0].join('');
+    expect(cleanupStatement).toContain('WHERE "id"');
+    expect(cleanupStatement).not.toContain('"adminEmail"');
+  });
 });
