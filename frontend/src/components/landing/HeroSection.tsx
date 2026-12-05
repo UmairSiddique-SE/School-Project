@@ -87,7 +87,7 @@ export const HeroSection: React.FC = () => {
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                 <span className="ml-2 font-mono text-[11px] text-[#94A3B8]">
-                  edusphere-dashboard / main-campus
+                  schoolos-dashboard / main-campus
                 </span>
               </div>
               <span className="rounded-full bg-[#49D6E8]/10 border border-[#49D6E8]/20 px-2.5 py-0.5 text-[9px] font-bold text-[#49D6E8] uppercase tracking-wider">
