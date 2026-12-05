@@ -25,6 +25,13 @@ describe('AuthService refresh token validation', () => {
     )).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('rejects the legacy auto-generated payment reference without a screenshot', async () => {
+    await expect(service.submitOnboardingPayment(
+      { schoolId: 'school-1', plan: 'PROFESSIONAL', method: 'JAZZCASH', reference: 'EDU-12345678' } as any,
+      { schoolId: 'school-1', role: 'SCHOOL_ADMIN' } as any,
+    )).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rejects unknown refresh tokens', async () => {
     prisma.refreshToken.findUnique.mockResolvedValue(null);
 
