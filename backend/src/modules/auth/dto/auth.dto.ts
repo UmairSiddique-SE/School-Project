@@ -33,7 +33,7 @@ export class LoginOtpDto {
   challengeId: string;
 
   @IsString()
-  @Matches(/^\\d{6}$/)
+  @Matches(/^\d{6}$/)
   otp: string;
 }
 
