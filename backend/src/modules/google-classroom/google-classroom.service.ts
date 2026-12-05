@@ -107,7 +107,7 @@ export class GoogleClassroomService {
     });
     const school = await this.prisma.school.findUnique({ where: { id: payload.schoolId }, select: { slug: true } });
     if (!school?.slug) throw new NotFoundException('School workspace could not be found after Google authorization');
-    const frontend = this.config.get<string>('FRONTEND_URL') || 'https://schoolos-pro.vercel.app';
+    const frontend = this.config.get<string>('FRONTEND_URL') || 'https://schoolos.click';
     return { redirectUrl: `${frontend.replace(/\/$/, '')}/${school.slug}/google-classroom?connected=1` };
   }
 
