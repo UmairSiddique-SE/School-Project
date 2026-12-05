@@ -477,7 +477,7 @@ export class AuthService {
       throw new BadRequestException(
         'This plan does not require a payment submission',
       );
-    const allowedMethods = new Set(['CASH', 'BANK_TRANSFER', 'CHEQUE', 'CARD', 'ONLINE']);
+    const allowedMethods = new Set(['CASH', 'BANK_TRANSFER', 'CHEQUE', 'CARD', 'ONLINE', 'JAZZCASH', 'EASYPAISA']);
     const method = String(dto.method || '').trim().toUpperCase();
     if (!allowedMethods.has(method))
       throw new BadRequestException('Invalid payment method');
