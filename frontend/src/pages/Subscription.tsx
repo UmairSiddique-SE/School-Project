@@ -6,6 +6,7 @@ import apiClient from '@/api/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { SCHOOL_PAYMENT_METHODS } from '@/constants/schoolPaymentMethods';
 import { hasPaymentProof } from '@/utils/paymentProof';
+import { uploadImage } from '@/api/media';
 
 export default function Subscription() {
   const { user } = useAuth();
