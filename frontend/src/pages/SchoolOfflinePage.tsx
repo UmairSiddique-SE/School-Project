@@ -414,7 +414,7 @@ export default function SchoolOfflinePage() {
           {/* Super Admin Support Footer */}
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
             <span>
-              SchoolOS Platform Support Desk: <strong className="text-slate-300">support@schoolos.com</strong>
+              SchoolOS Platform Support Desk
             </span>
             <div className="flex items-center gap-3">
               <Link to="/school-login" className="text-cyan-400 hover:underline">
