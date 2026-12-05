@@ -49,10 +49,20 @@ export class PublicService {
     if (!/^[a-z0-9-]{3,70}$/.test(normalized)) {
       return { available: false, valid: false, slug: normalized, message: 'Use 3–70 lowercase letters, numbers, or hyphens.' };
     }
-    const existing = await this.prisma.school.findFirst({ where: { slug: normalized, deletedAt: null }, select: { id: true } });
-    return existing
-      ? { available: false, valid: true, slug: normalized, message: 'This school website address is already in use.' }
-      : { available: true, valid: true, slug: normalized, message: 'This school website address is available.' };
+    const [existingSchool, existingPending] = await Promise.all([
+      this.prisma.school.findUnique({
+        where: { slug: normalized },
+        select: { id: true },
+      }),
+      this.prisma.pendingSchoolRegistration.findUnique({
+        where: { schoolSlug: normalized },
+        select: { id: true },
+      }),
+    ]);
+    const isReserved = Boolean(existingSchool || existingPending);
+    return isReserved
+      ? { available: false, valid: true, slug: normalized, message: 'This school portal address is already reserved.' }
+      : { available: true, valid: true, slug: normalized, message: 'This school portal address is available.' };
   }
 
   async resolveBySlug(slug: string) {
