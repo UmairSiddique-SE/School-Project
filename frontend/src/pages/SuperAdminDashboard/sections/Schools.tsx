@@ -1440,7 +1440,7 @@ export default function Schools() {
                       <div className="flex items-center gap-3 mt-1.5 text-xs text-muted-foreground font-medium">
                         <span className="flex items-center gap-1 text-violet-400">
                           <Globe size={13} />
-                          {selected.slug}.edusphere.app
+                          schoolos.click/school-login/{selected.slug}
                         </span>
                         <span>•</span>
                         <span>{selected.city || "Pakistan"}</span>
