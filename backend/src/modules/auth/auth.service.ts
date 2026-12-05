@@ -476,7 +476,6 @@ export class AuthService {
       challenge.user.role,
       challenge.user.schoolId ?? undefined,
     );
-    const subscription = challenge.user.school?.subscription;
     const activationStatus = challenge.user.school
       ? subscription?.status === 'ACTIVE' && subscription.endDate > now
         ? 'ACTIVE'
