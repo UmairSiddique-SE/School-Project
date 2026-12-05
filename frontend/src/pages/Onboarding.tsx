@@ -74,8 +74,8 @@ export default function Onboarding() {
 
   const submitPayment = async () => {
     if (!data?.school.id || !data.plan || Number(data.plan.price) <= 0) return;
-    if (!reference.trim()) {
-      toast.error("Enter the payment reference/transaction ID.");
+    if (!reference.trim() && !proof) {
+      toast.error("Enter a transaction ID or attach a payment screenshot.");
       return;
     }
     setSubmitting(true);
@@ -181,12 +181,12 @@ export default function Onboarding() {
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none">{SCHOOL_PAYMENT_METHODS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-                <label className="text-sm font-semibold">Reference / transaction ID<input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. TXN123456" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none placeholder:text-slate-500" /></label>
+                <label className="text-sm font-semibold">Reference / transaction ID <span className="text-xs font-normal text-slate-400">(optional if screenshot attached)</span><input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. TXN123456" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none placeholder:text-slate-500" /></label>
               </div>
 
               <label className="mt-5 block rounded-2xl border border-dashed border-white/15 bg-black/10 p-5 text-center cursor-pointer hover:bg-white/5">
                 <Upload className="mx-auto text-cyan-300" />
-                <span className="mt-2 block font-semibold">Upload payment screenshot</span>
+                <span className="mt-2 block font-semibold">Upload payment screenshot (optional if reference entered)</span>
                 <span className="mt-1 block text-xs text-slate-500">PNG/JPG, up to 1.8 MB</span>
                 <input type="file" accept="image/png,image/jpeg" onChange={handleProof} className="hidden" />
                 {proofName && <span className="mt-3 flex items-center justify-center gap-2 text-sm text-emerald-300"><FileImage size={15} /> {proofName}</span>}
