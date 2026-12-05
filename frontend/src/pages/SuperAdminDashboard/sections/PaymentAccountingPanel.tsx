@@ -104,7 +104,7 @@ export default function PaymentAccountingPanel() {
     </div>
 
     <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4 text-[11px] text-muted-foreground">
-      <strong className="text-foreground">Payment details are automatic:</strong> when a school submits a payment, EduSphere stores the school, selected plan, exact plan amount, payment method, transaction/reference ID, payment proof, submitted time and status. Super Admin only needs to verify it; approval time and the subscription activation/expiry are recorded automatically.
+      <strong className="text-foreground">Payment details are automatic:</strong> when a school submits a payment, SchoolOS stores the school, selected plan, exact plan amount, payment method, transaction/reference ID, payment proof, submitted time and status. Super Admin only needs to verify it; approval time and the subscription activation/expiry are recorded automatically.
     </div>
   </section>;
 }
