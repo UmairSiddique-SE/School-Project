@@ -440,10 +440,23 @@ export class AuthService {
     if (!challenge.user.isActive || !challenge.user.emailVerified) {
       throw new UnauthorizedException('This account is not active for sign-in.');
     }
-    if (challenge.user.school && !challenge.user.school.isActive) {
+    const subscription = challenge.user.school?.subscription;
+    const pendingSchoolRequest =
+      challenge.user.role === 'SCHOOL_ADMIN' && challenge.user.schoolId
+        ? await this.prisma.schoolRequest.findFirst({
+            where: { email: challenge.user.email, status: 'PENDING' },
+            select: { id: true },
+          })
+        : null;
+    const isAwaitingSchoolApproval =
+      Boolean(pendingSchoolRequest) && subscription?.status === 'PENDING';
+    if (
+      challenge.user.school &&
+      !challenge.user.school.isActive &&
+      !isAwaitingSchoolApproval
+    ) {
       throw new UnauthorizedException('This school portal is currently unavailable.');
     }
-    const subscription = challenge.user.school?.subscription;
     if (
       subscription &&
       subscription.status !== 'PENDING' &&
