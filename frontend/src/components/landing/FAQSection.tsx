@@ -6,8 +6,8 @@ export const FAQSection: React.FC = () => {
 
   const faqs = [
     {
-      q: "What is EduSphere?",
-      a: "EduSphere is a cloud-native school management ERP built to streamline daily operations: admissions, attendance, fees, examinations, timetable, and campus public websites.",
+      q: "What is SchoolOS?",
+      a: "SchoolOS is a cloud-native school management ERP built to streamline daily operations: admissions, attendance, fees, examinations, timetable, and campus public websites.",
     },
     {
       q: "Which educational institutions can use it?",
