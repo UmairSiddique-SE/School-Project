@@ -36,6 +36,28 @@ describe('PendingSchoolRegistrationService', () => {
     );
   });
 
+  it('always assigns the single public Professional plan even if a caller bypasses DTO validation', async () => {
+    await service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'owner@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PREMIUM',
+    } as any);
+
+    expect(prisma.platformPlan.findUnique).toHaveBeenCalledWith({
+      where: { planKey: 'PROFESSIONAL' },
+    });
+  });
+
   it('replaces an older pending session for the same email when registration is retried', async () => {
     const result = await service.register({
       schoolName: 'Green Valley School',
