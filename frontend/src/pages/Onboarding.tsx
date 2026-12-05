@@ -4,6 +4,7 @@ import { CheckCircle2, Clock3, CreditCard, FileImage, Loader2, LogOut, RefreshCw
 import { toast } from "sonner";
 import apiClient from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
+import { SCHOOL_PAYMENT_METHODS } from "@/constants/schoolPaymentMethods";
 
 type Status = "PAYMENT_REQUIRED" | "APPROVAL_PENDING" | "ACTIVE";
 type OnboardingData = {
@@ -179,7 +180,7 @@ export default function Onboarding() {
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none"><option value="JAZZCASH">JazzCash</option><option value="EASYPAISA">Easypaisa</option><option value="BANK_TRANSFER">Bank Transfer</option></select></label>
+                <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none">{SCHOOL_PAYMENT_METHODS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
                 <label className="text-sm font-semibold">Reference / transaction ID<input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. TXN123456" className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none placeholder:text-slate-500" /></label>
               </div>
 
