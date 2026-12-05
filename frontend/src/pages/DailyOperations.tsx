@@ -89,7 +89,7 @@ const money = (val: number) => `PKR ${Number(val || 0).toLocaleString('en-PK')}`
 
 export default function DailyOperations() {
   const { user } = useAuth();
-  const schoolSlug = user?.schoolSlug || 'edusphere';
+  const schoolSlug = user?.schoolSlug || 'school';
   const navigate = useNavigate();
 
   // Tab State: 'overview' | 'attendance' | 'finance' | 'transport' | 'gatepass'
