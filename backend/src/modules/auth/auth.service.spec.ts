@@ -68,6 +68,7 @@ describe('AuthService new-device login OTP', () => {
     },
     trustedDevice: { create: jest.fn().mockResolvedValue({}) },
     user: { update: jest.fn().mockResolvedValue({}) },
+    schoolRequest: { findFirst: jest.fn() },
     refreshToken: { create: jest.fn().mockResolvedValue({}) },
   };
   let service: AuthService;
@@ -110,6 +111,36 @@ describe('AuthService new-device login OTP', () => {
       }),
     }));
     expect(prisma.refreshToken.create).toHaveBeenCalled();
+  });
+
+  it('allows a school admin to verify a new-device OTP while their school is awaiting payment approval', async () => {
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-pending-school',
+      userId: 'user-1',
+      otpHash: await bcrypt.hash('123456', 4),
+      attempts: 0,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: {
+        id: 'user-1', name: 'School Admin', email: 'admin@schoolos.click',
+        role: 'SCHOOL_ADMIN', schoolId: 'school-1', loginId: 'admin01@school.edu.pk', phone: null,
+        isActive: true, emailVerified: true,
+        school: {
+          id: 'school-1', name: 'Test School', slug: 'test-school', code: 'TEST',
+          isActive: false,
+          subscription: { plan: 'PROFESSIONAL', status: 'PENDING', endDate: new Date(Date.now() + 86400000) },
+        },
+      },
+    });
+    prisma.schoolRequest.findFirst.mockResolvedValue({ id: 'request-1' });
+
+    const result = await service.verifyLoginOtp('challenge-pending-school', '123456');
+
+    expect(result.user.role).toBe('SCHOOL_ADMIN');
+    expect(result.accessToken).toBe('access-token');
+    expect(prisma.schoolRequest.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { email: 'admin@schoolos.click', status: 'PENDING' },
+    }));
   });
 
   it('rejects an incorrect code and never trusts the device', async () => {
