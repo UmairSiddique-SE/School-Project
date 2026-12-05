@@ -67,9 +67,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const subscription = user.school?.subscription;
     const isPaymentPending = subscription?.status === 'PENDING';
 
-    // During onboarding, payment submission intentionally locks the school
-    // and SCHOOL_ADMIN account. Keep the current JWT usable so the user can
-    // remain on the registration timeline and see the approval-pending state.
+    // During onboarding, payment submission locks the school portal. Keep
+    // this narrowly scoped admin session usable so the owner can follow the
+    // approval timeline; legacy inactive admin records are supported only
+    // while their request and subscription are both pending.
     const pendingRequest =
       user.role === 'SCHOOL_ADMIN' && user.schoolId
         ? await this.prisma.schoolRequest.findFirst({
