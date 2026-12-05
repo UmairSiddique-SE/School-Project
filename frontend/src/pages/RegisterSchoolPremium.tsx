@@ -92,6 +92,22 @@ export default function RegisterSchoolPremium() {
 
   const selectedPlan = plans.find(p => p.planKey === 'PROFESSIONAL');
 
+  /* Scrub legacy pending sessions that may have stored the password before
+     the secure session format was introduced. */
+  useEffect(() => {
+    if (!pendingRegistration) return;
+    try {
+      const safeSession = serializePendingSchoolRegistration(
+        pendingRegistration.verificationUserId,
+        pendingRegistration.form,
+      );
+      sessionStorage.setItem('schoolos_pending_school_registration', safeSession);
+      sessionStorage.setItem('edusphere_pending_school_registration', safeSession);
+    } catch {
+      // The OTP session remains in memory even if browser storage is unavailable.
+    }
+  }, [pendingRegistration]);
+
   /* ── Init ────────────────────────────────────────────────────────────── */
   useEffect(() => {
     sessionStorage.setItem('schoolos_registration_plan', 'PROFESSIONAL');
