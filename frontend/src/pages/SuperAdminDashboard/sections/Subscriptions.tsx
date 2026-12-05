@@ -235,7 +235,6 @@ export default function Subscriptions() {
                       >
                         <Calendar size={12} /> Extend
                       </button>
->
                     </div>
                   </motion.div>
                 );
