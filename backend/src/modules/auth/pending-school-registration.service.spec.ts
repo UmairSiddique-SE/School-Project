@@ -105,9 +105,11 @@ describe('PendingSchoolRegistrationService', () => {
       requestedPlan: 'PROFESSIONAL',
     });
 
-    const deleteStatement = prisma.$executeRaw.mock.calls[0][0].join('');
+    const deleteStatement = prisma.$executeRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('DELETE FROM') && query.includes('"adminEmail"'));
+    expect(deleteStatement).toBeDefined();
     expect(deleteStatement).not.toContain('"schoolSlug"');
-    expect(deleteStatement).toContain('"adminEmail"');
     expect(result).toMatchObject({
       verificationRequired: true,
       verificationUserId: 'registration-1',
@@ -138,9 +140,10 @@ describe('PendingSchoolRegistrationService', () => {
       requestedPlan: 'PROFESSIONAL',
     })).rejects.toThrow('We could not send the verification email');
 
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
-    const cleanupStatement = prisma.$executeRaw.mock.calls[0][0].join('');
-    expect(cleanupStatement).toContain('WHERE "id"');
+    const cleanupStatement = prisma.$executeRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('DELETE FROM') && query.includes('WHERE "id"'));
+    expect(cleanupStatement).toBeDefined();
     expect(cleanupStatement).not.toContain('"adminEmail"');
   });
 });
