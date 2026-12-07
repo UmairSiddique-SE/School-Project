@@ -329,3 +329,104 @@ describe('AuthService onboarding renewal payment', () => {
     expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });
+
+
+describe('AuthService parent portal authentication', () => {
+  it('starts email OTP verification for an active parent account', async () => {
+    const parent = {
+      id: 'parent-1',
+      name: 'Parent User',
+      email: 'parent@example.com',
+      role: 'PARENT',
+      schoolId: 'school-1',
+      loginId: 'parent-001',
+      phone: null,
+      passwordHash: await bcrypt.hash('parent-password', 4),
+      isActive: true,
+      emailVerified: true,
+      deletedAt: null,
+      school: {
+        id: 'school-1',
+        name: 'Test School',
+        slug: 'test-school',
+        code: 'TEST',
+        isActive: true,
+        subscription: {
+          plan: 'PROFESSIONAL',
+          status: 'ACTIVE',
+          endDate: new Date(Date.now() + 86400000),
+        },
+      },
+    };
+    const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue(parent) },
+      trustedDevice: { findFirst: jest.fn().mockResolvedValue(null) },
+      loginOtpChallenge: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        create: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const mailService = { sendLoginOtp: jest.fn().mockResolvedValue(true) };
+    const service = new AuthService(
+      prisma as any,
+      { sign: jest.fn() } as any,
+      { get: jest.fn().mockReturnValue('15m') } as any,
+      mailService as any,
+    );
+
+    const result = await service.login({
+      email: parent.email,
+      password: 'parent-password',
+      schoolSlug: 'test-school',
+      portalRole: 'PARENT',
+    } as any);
+
+    expect(result.verificationRequired).toBe(true);
+    expect(result.loginChallengeId).toBeDefined();
+    expect(mailService.sendLoginOtp).toHaveBeenCalledWith(parent.email, expect.any(String));
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ role: 'PARENT' }),
+    }));
+  });
+
+  it('allows an active parent to refresh an existing session', async () => {
+    const prisma = {
+      refreshToken: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'parent-refresh-1',
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 60000),
+          user: {
+            id: 'parent-1',
+            email: 'parent@example.com',
+            role: 'PARENT',
+            schoolId: 'school-1',
+            isActive: true,
+            school: {
+              isActive: true,
+              subscription: {
+                status: 'ACTIVE',
+                endDate: new Date(Date.now() + 86400000),
+              },
+            },
+          },
+        }),
+        update: jest.fn().mockResolvedValue({}),
+        create: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const service = new AuthService(
+      prisma as any,
+      { sign: jest.fn().mockReturnValue('refreshed-access-token') } as any,
+      { get: jest.fn((key: string) => key === 'JWT_REFRESH_EXPIRATION' ? '7d' : '15m') } as any,
+      {} as any,
+    );
+
+    await expect(service.refreshToken('parent-refresh-token')).resolves.toEqual(
+      expect.objectContaining({ accessToken: 'refreshed-access-token' }),
+    );
+    expect(prisma.refreshToken.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'parent-refresh-1' },
+    }));
+  });
+});
