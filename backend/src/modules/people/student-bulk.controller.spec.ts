@@ -57,10 +57,19 @@ describe('StudentBulkController CSV import validation', () => {
   it('rejects sections outside the authenticated school before creating records', async () => {
     prisma.section.findMany.mockResolvedValue([]);
 
-    await expect(controller.importStudents(
-      { schoolId: 'school-1' },
-      { students: [validRow()] },
-    )).rejects.toThrow('Selected section does not belong to this school or is archived.');
+    try {
+      await controller.importStudents(
+        { schoolId: 'school-1' },
+        { students: [validRow()] },
+      );
+      throw new Error('Expected section validation to fail');
+    } catch (error) {
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        errors: expect.arrayContaining([
+          expect.objectContaining({ field: 'sectionId', message: 'Selected section does not belong to this school or is archived.' }),
+        ]),
+      });
+    }
 
     expect(prisma.section.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
@@ -97,10 +106,19 @@ describe('StudentBulkController CSV import validation', () => {
     ]);
     prisma.student.groupBy.mockResolvedValue([{ sectionId: 'section-1', _count: { _all: 5 } }]);
 
-    await expect(controller.importStudents(
-      { schoolId: 'school-1' },
-      { students: [validRow(), validRow({ name: 'Sara Khan' })] },
-    )).rejects.toThrow('cannot accept 2 more');
+    try {
+      await controller.importStudents(
+        { schoolId: 'school-1' },
+        { students: [validRow(), validRow({ name: 'Sara Khan' })] },
+      );
+      throw new Error('Expected section capacity validation to fail');
+    } catch (error) {
+      expect((error as BadRequestException).getResponse()).toMatchObject({
+        errors: expect.arrayContaining([
+          expect.objectContaining({ field: 'sectionId', message: expect.stringContaining('cannot accept 2 more') }),
+        ]),
+      });
+    }
 
     expect(peopleService.createStudent).not.toHaveBeenCalled();
   });
