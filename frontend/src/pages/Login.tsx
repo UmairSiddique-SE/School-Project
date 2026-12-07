@@ -390,6 +390,8 @@ export default function LoginPage() {
                     ? "Teacher Login ID / Employee No / Gmail"
                     : activeRole === "STUDENT"
                     ? "Student Admission No / B-Form / Login ID"
+                    : activeRole === "PARENT"
+                    ? "Parent Registered Email / Login ID"
                     : "School Admin Email"}
                 </label>
                 <div className="relative">
