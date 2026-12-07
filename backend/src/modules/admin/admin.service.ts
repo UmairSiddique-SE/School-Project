@@ -33,10 +33,10 @@ const DEFAULT_SETTINGS = [
   { key: 'subscription.defaultPlan', value: 'PROFESSIONAL', type: 'select', label: 'Default Plan', description: 'Default registration plan.', category: 'subscription' },
   { key: 'subscription.expiryWarningDays', value: '7', type: 'number', label: 'Expiry Warning (days before)', description: 'Expiry warning window.', category: 'subscription' },
   { key: 'subscription.autoSuspend', value: 'false', type: 'toggle', label: 'Auto-Suspend on Expiry', description: 'Suspend schools after expiry.', category: 'subscription' },
-  { key: 'email.smtpHost', value: 'smtp.gmail.com', type: 'text', label: 'SMTP Host', description: 'SMTP host.', category: 'email' },
-  { key: 'email.smtpPort', value: '587', type: 'number', label: 'SMTP Port', description: 'SMTP port.', category: 'email' },
-  { key: 'email.smtpUser', value: 'noreply@schoolos.click', type: 'text', label: 'SMTP Username', description: 'SMTP username.', category: 'email' },
-  { key: 'email.fromName', value: 'SchoolOS Platform', type: 'text', label: 'From Name', description: 'Email sender name.', category: 'email' },
+  { key: 'email.smtpHost', value: 'smtp-relay.brevo.com', type: 'text', label: 'SMTP Host', description: 'Reference only; runtime SMTP_HOST is configured securely in Render.', category: 'email' },
+  { key: 'email.smtpPort', value: '587', type: 'number', label: 'SMTP Port', description: 'Reference only; runtime SMTP_PORT is configured securely in Render.', category: 'email' },
+  { key: 'email.smtpUser', value: 'Managed in Render', type: 'text', label: 'SMTP Username', description: 'SMTP_USER is a provider credential and must be configured in Render, not here.', category: 'email' },
+  { key: 'email.fromName', value: 'SchoolOS Support', type: 'text', label: 'From Name', description: 'The live sender is controlled by SMTP_FROM in Render.', category: 'email' },
 ];
 
 @Injectable()
