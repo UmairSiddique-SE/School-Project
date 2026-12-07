@@ -553,7 +553,7 @@ export class PeopleService {
       const seq = student.admissionNo.replace(/\D/g, '').slice(-4) || '001';
       const loginId = roleLoginId(`${firstName}${seq}`, 'student', schoolCode);
       await this.prisma.user.create({
-        data: { name: student.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true },
+        data: { name: student.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true, mustChangePassword: true },
       });
     }
     return { success: true, message: 'Student password updated successfully', loginId: user?.loginId || email, password: password.trim() };
