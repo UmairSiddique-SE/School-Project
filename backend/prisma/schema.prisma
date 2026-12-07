@@ -609,6 +609,7 @@ model FeePayment {
   dueDate        DateTime?
   paidDate       DateTime?
   receiptNo      String        @unique @default(uuid())
+  idempotencyKey String?       @unique
   remarks        String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
