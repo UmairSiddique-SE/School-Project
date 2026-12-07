@@ -211,17 +211,8 @@ export class PendingSchoolRegistrationService {
     const now = new Date();
     const otpExpiresAt = new Date(now.getTime() + OTP_TTL_MS);
 
-    await this.prisma.$executeRaw`
-      UPDATE "PendingSchoolRegistration"
-      SET "otp" = ${await bcrypt.hash(otp, 10)},
-          "otpExpiresAt" = ${otpExpiresAt},
-          "otpAttempts" = 0,
-          "otpLastSentAt" = ${now},
-          "verifiedAt" = NULL,
-          "updatedAt" = CURRENT_TIMESTAMP
-      WHERE "id" = ${id}
-    `;
-
+    // Deliver first, then replace the stored OTP. A mail-provider failure
+    // must not invalidate the user's previously delivered verification code.
     const emailSent = await this.mailService.sendEmailVerification(
       pending.adminEmail,
       otp,
@@ -231,6 +222,17 @@ export class PendingSchoolRegistrationService {
         'We could not resend the verification email. Please try again.',
       );
     }
+
+    await this.prisma.$executeRaw`
+      UPDATE "PendingSchoolRegistration"
+      SET "otp" = ${await bcrypt.hash(otp, 10)},
+          "otpExpiresAt" = ${otpExpiresAt},
+          "otpAttempts" = 0,
+          "otpLastSentAt" = ${now},
+          "verifiedAt" = NULL,
+          "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${id} AND "verifiedAt" IS NULL
+    `;
 
     return {
       message: 'A new verification code has been sent.',
