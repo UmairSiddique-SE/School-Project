@@ -187,7 +187,7 @@ export class PeopleController {
   }
 
   @Post('teachers/:id/pay-salary')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'ACCOUNTANT')
   payTeacherSalary(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
     return this.peopleService.payTeacherSalary(id, user.schoolId, dto);
   }
