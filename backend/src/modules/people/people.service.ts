@@ -629,11 +629,124 @@ export class PeopleService {
   }
 
   async getStaff(schoolId: string) {
+    const payrollInclude = {
+      orderBy: [{ year: 'desc' as const }, { month: 'desc' as const }],
+      take: 6,
+    };
     const [staffMembers, teachers] = await Promise.all([
-      this.prisma.staff.findMany({ where: { schoolId, deletedAt: null }, orderBy: { name: 'asc' } }),
-      this.prisma.teacher.findMany({ where: { schoolId, deletedAt: null }, orderBy: { name: 'asc' } }),
+      this.prisma.staff.findMany({
+        where: { schoolId, deletedAt: null },
+        include: { payrolls: payrollInclude },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.teacher.findMany({
+        where: { schoolId, deletedAt: null },
+        include: { payrolls: payrollInclude },
+        orderBy: { name: 'asc' },
+      }),
     ]);
-    const teacherRows = teachers.map((t) => ({ id: t.id, employeeNo: t.employeeNo, name: t.name, email: t.email, phone: t.phone, gender: t.gender, designation: 'Teacher', qualification: t.qualification, experience: t.experience, salary: t.salary, isActive: t.isActive, deletedAt: t.deletedAt }));
+    const teacherRows = teachers.map((t) => ({
+      id: t.id,
+      employeeNo: t.employeeNo,
+      name: t.name,
+      email: t.email,
+      phone: t.phone,
+      gender: t.gender,
+      designation: 'Teacher',
+      qualification: t.qualification,
+      experience: t.experience,
+      salary: t.salary,
+      isActive: t.isActive,
+      deletedAt: t.deletedAt,
+      payrolls: t.payrolls,
+    }));
     return [...staffMembers, ...teacherRows];
+  }
+
+  async payStaffSalary(id: string, schoolId: string, data: any) {
+    const staff = await this.prisma.staff.findFirst({
+      where: { id, schoolId, deletedAt: null },
+    });
+    if (!staff) throw new NotFoundException('Staff member not found');
+
+    const month = data.month === undefined || data.month === null || data.month === ''
+      ? new Date().getMonth() + 1
+      : Number(data.month);
+    const year = data.year === undefined || data.year === null || data.year === ''
+      ? new Date().getFullYear()
+      : Number(data.year);
+    const basicSalary = Number(data.basicSalary ?? staff.salary ?? 0);
+    const allowances = Number(data.allowances ?? 0);
+    const deductions = Number(data.deductions ?? 0);
+
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      throw new BadRequestException('Month must be between 1 and 12');
+    }
+    if (!Number.isInteger(year) || year < 2000 || year > 2200) {
+      throw new BadRequestException('Enter a valid payroll year');
+    }
+    if (![basicSalary, allowances, deductions].every(Number.isFinite)) {
+      throw new BadRequestException('Salary amounts must be valid numbers');
+    }
+    if (basicSalary < 0 || allowances < 0 || deductions < 0) {
+      throw new BadRequestException('Salary amounts cannot be negative');
+    }
+    if (deductions > basicSalary + allowances) {
+      throw new BadRequestException('Deductions cannot exceed salary plus allowances');
+    }
+
+    const netSalary = basicSalary + allowances - deductions;
+    const paidDate = new Date();
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.payroll.findFirst({
+          where: { staffId: id, schoolId, month, year },
+        });
+        if (existing?.isPaid) {
+          throw new ConflictException('Salary has already been paid for this staff member and month');
+        }
+
+        const payroll = existing
+          ? await tx.payroll.update({
+              where: { id: existing.id },
+              data: { basicSalary, allowances, deductions, netSalary, isPaid: true, paidDate },
+            })
+          : await tx.payroll.create({
+              data: {
+                month,
+                year,
+                basicSalary,
+                allowances,
+                deductions,
+                netSalary,
+                isPaid: true,
+                paidDate,
+                schoolId,
+                staffId: id,
+              },
+            });
+
+        await tx.accountEntry.create({
+          data: {
+            type: 'EXPENSE',
+            category: 'SALARY',
+            description: `Salary paid to ${staff.name} (${staff.employeeNo}) for ${month}/${year}`,
+            amount: netSalary,
+            date: paidDate,
+            reference: `PAY-${year}-${month}-${staff.employeeNo}`,
+            schoolId,
+            payrollId: payroll.id,
+          },
+        });
+
+        return payroll;
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        throw new ConflictException('Salary has already been paid for this staff member and month');
+      }
+      throw error;
+    }
   }
 }
