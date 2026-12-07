@@ -6,7 +6,7 @@ describe('StudentBulkController CSV import validation', () => {
   let planLimitService: { assertStudentCapacity: jest.Mock };
   let prisma: {
     section: { findMany: jest.Mock };
-    student: { findMany: jest.Mock };
+    student: { findMany: jest.Mock; groupBy: jest.Mock };
     user: { findMany: jest.Mock };
   };
   let controller: StudentBulkController;
@@ -28,10 +28,13 @@ describe('StudentBulkController CSV import validation', () => {
     prisma = {
       section: {
         findMany: jest.fn().mockResolvedValue([
-          { id: 'section-1', capacity: 30, _count: { students: 5 } },
+          { id: 'section-1', capacity: 30 },
         ]),
       },
-      student: { findMany: jest.fn().mockResolvedValue([]) },
+      student: {
+        findMany: jest.fn().mockResolvedValue([]),
+        groupBy: jest.fn().mockResolvedValue([{ sectionId: 'section-1', _count: { _all: 5 } }]),
+      },
       user: { findMany: jest.fn().mockResolvedValue([]) },
     };
     controller = new StudentBulkController(
@@ -90,8 +93,9 @@ describe('StudentBulkController CSV import validation', () => {
 
   it('checks the whole batch against section capacity before creating records', async () => {
     prisma.section.findMany.mockResolvedValue([
-      { id: 'section-1', capacity: 6, _count: { students: 5 } },
+      { id: 'section-1', capacity: 6 },
     ]);
+    prisma.student.groupBy.mockResolvedValue([{ sectionId: 'section-1', _count: { _all: 5 } }]);
 
     await expect(controller.importStudents(
       { schoolId: 'school-1' },
