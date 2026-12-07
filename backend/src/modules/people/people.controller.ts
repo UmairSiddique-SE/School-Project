@@ -147,7 +147,7 @@ export class PeopleController {
   }
 
   @Get('teachers')
-  @Roles('SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'HR_MANAGER')
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'HR_MANAGER', 'ACCOUNTANT')
   getTeachers(@CurrentUser() user: any) {
     return this.peopleService.getTeachers(
       user.schoolId,
