@@ -359,6 +359,7 @@ describe('AuthService parent portal authentication', () => {
       },
     };
     const prisma = {
+      school: { findUnique: jest.fn().mockResolvedValue({ id: 'school-1' }) },
       user: { findFirst: jest.fn().mockResolvedValue(parent) },
       trustedDevice: { findFirst: jest.fn().mockResolvedValue(null) },
       loginOtpChallenge: {
