@@ -219,6 +219,10 @@ export class AuthService {
       }
     }
 
+    if (user.role === 'PARENT' && requestedRole !== 'PARENT') {
+      throw new UnauthorizedException('Parent accounts must use the Parent Portal.');
+    }
+
     if (requestedRole) {
       if (requestedRole === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
         throw new UnauthorizedException('This login is strictly for Super Administrators.');
