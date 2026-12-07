@@ -9,7 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import apiClient from "@/api/apiClient";
 import { toast } from "sonner";
 
-type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
+type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" | "PARENT";
 
 function normalizeLoginIdentifier(value: string) {
   const trimmed = value.trim();
@@ -20,11 +20,12 @@ function normalizeLoginIdentifier(value: string) {
 export default function LoginPage() {
   const { schoolSlug: urlSchoolSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialRoleParam = searchParams.get("role")?.toUpperCase();
+  const initialRoleParam = (searchParams.get("role") || searchParams.get("portal"))?.toUpperCase();
 
   const [activeRole, setActiveRole] = useState<PortalRole>(() => {
     if (initialRoleParam === "TEACHER") return "TEACHER";
     if (initialRoleParam === "STUDENT") return "STUDENT";
+    if (initialRoleParam === "PARENT") return "PARENT";
     return "SCHOOL_ADMIN";
   });
 
@@ -41,9 +42,10 @@ export default function LoginPage() {
   const schoolName = schoolStatus?.name || (urlSchoolSlug ? urlSchoolSlug.replace(/-/g, " ") : "your school");
 
   useEffect(() => {
-    const roleParam = searchParams.get("role")?.toUpperCase();
+    const roleParam = (searchParams.get("role") || searchParams.get("portal"))?.toUpperCase();
     if (roleParam === "TEACHER") setActiveRole("TEACHER");
     else if (roleParam === "STUDENT") setActiveRole("STUDENT");
+    else if (roleParam === "PARENT") setActiveRole("PARENT");
     else if (roleParam === "SCHOOL_ADMIN" || roleParam === "ADMIN") setActiveRole("SCHOOL_ADMIN");
   }, [searchParams]);
 
@@ -77,11 +79,13 @@ export default function LoginPage() {
   const completeLogin = (user: any, accessToken: string) => {
     if (activeRole === "TEACHER" && user.role !== "TEACHER") { toast.error("Access Denied: This portal is strictly for Teachers. Please select School Admin or Student LMS tab above."); return; }
     if (activeRole === "STUDENT" && user.role !== "STUDENT") { toast.error("Access Denied: This portal is strictly for Students. Please select the correct tab above."); return; }
+    if (activeRole === "PARENT" && user.role !== "PARENT") { toast.error("Access Denied: This portal is strictly for Parents. Please select the correct tab above."); return; }
     if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) { toast.error("Access Denied: This portal is strictly for School Staff and Administrators."); return; }
     login(accessToken, user);
     toast.success(`Welcome back, ${user.name}!`);
     const slug = user.schoolSlug || urlSchoolSlug || "school";
     if (user.role === "STUDENT") navigate(`/${slug}/student-portal`, { replace: true });
+    else if (user.role === "PARENT") navigate(`/${slug}/parent-portal`, { replace: true });
     else if (user.role === "TEACHER") navigate(`/${slug}/teacher/classes`, { replace: true });
     else if (user.role === "ACCOUNTANT") navigate(`/${slug}/finance`, { replace: true });
     else if (user.role === "HR_MANAGER") navigate(`/${slug}/staff`, { replace: true });
@@ -176,6 +180,19 @@ export default function LoginPage() {
       placeholder: "Student Login ID, Admission No or registered email",
       helpText: "Students: Use your Student Login ID, Admission No, or registered email.",
       btnText: "Sign In to Student LMS",
+    },
+    PARENT: {
+      badge: "Parent Portal",
+      badgeColor: "bg-amber-50 text-amber-700 border-amber-200",
+      accentGradient: "from-amber-500 to-orange-600",
+      btnGradient: "from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700",
+      btnShadow: "shadow-amber-500/25",
+      icon: Users,
+      title: "Parent Portal",
+      subtitle: "Follow your child's attendance, results, homework and fee records",
+      placeholder: "Parent registered email or Login ID",
+      helpText: "Parents: Use the email address or Login ID registered by your school.",
+      btnText: "Sign In to Parent Portal",
     },
   };
 
@@ -285,7 +302,7 @@ export default function LoginPage() {
           )}
 
           {/* 3-Way Portal Selector Tabs */}
-          <div className="mb-5 grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 shadow-sm">
+          <div className="mb-5 grid grid-cols-4 gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 shadow-sm">
             <button
               type="button"
               onClick={() => handleRoleChange("SCHOOL_ADMIN")}
@@ -323,6 +340,18 @@ export default function LoginPage() {
             >
               <GraduationCap size={14} />
               <span>Student LMS</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRoleChange("PARENT")}
+              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all ${
+                activeRole === "PARENT"
+                  ? "bg-white text-amber-700 border border-amber-200 shadow-sm font-black"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+              }`}
+            >
+              <Users size={14} />
+              <span>Parent</span>
             </button>
           </div>
 
