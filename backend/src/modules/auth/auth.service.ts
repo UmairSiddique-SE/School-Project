@@ -775,6 +775,7 @@ export class AuthService {
         phone: true,
         schoolId: true,
         lastLoginAt: true,
+        mustChangePassword: true,
         isActive: true,
         emailVerified: true,
         school: {
