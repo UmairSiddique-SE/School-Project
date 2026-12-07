@@ -81,3 +81,23 @@ describe('AdminService database viewer tenant filters', () => {
   });
 
 });
+
+describe('AdminService email connection status', () => {
+  it('returns safe SMTP connection diagnostics from the mail service', async () => {
+    const status = {
+      provider: 'SMTP',
+      configured: true,
+      senderConfigured: true,
+      connected: true,
+      sender: 'SchoolOS Support <support@schoolos.click>',
+      host: 'smtp-relay.brevo.com',
+      port: 587,
+      checkedAt: new Date().toISOString(),
+    };
+    const mailService = { getConnectionStatus: jest.fn().mockResolvedValue(status) };
+    const service = new AdminService({} as PrismaService, mailService as any);
+
+    await expect(service.getEmailConnectionStatus()).resolves.toEqual(status);
+    expect(mailService.getConnectionStatus).toHaveBeenCalledTimes(1);
+  });
+});
