@@ -31,6 +31,19 @@ describe('PublicService school discovery status', () => {
               endDate: new Date('2027-01-05T00:00:00.000Z'),
             },
           },
+          {
+            id: 'school-expired',
+            name: 'Expired School',
+            slug: 'expired-school',
+            city: 'Lahore',
+            country: 'Pakistan',
+            logoUrl: null,
+            isActive: true,
+            subscription: {
+              status: 'ACTIVE',
+              endDate: new Date('2026-01-01T00:00:00.000Z'),
+            },
+          },
         ]),
       },
     };
@@ -41,7 +54,11 @@ describe('PublicService school discovery status', () => {
     expect(result.map((school) => school.status)).toEqual([
       'PENDING_APPROVAL',
       'ACTIVE',
+      'INACTIVE',
     ]);
+    expect(result.every((school) => !Object.prototype.hasOwnProperty.call(school, 'subscription'))).toBe(true);
+    expect(result[1]).toMatchObject({ id: 'school-active', loginAvailable: true });
+    expect(result[2]).toMatchObject({ id: 'school-expired', loginAvailable: true, status: 'INACTIVE' });
     expect(prisma.school.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({
