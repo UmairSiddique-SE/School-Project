@@ -6,6 +6,7 @@ import {
   Mail, ShieldCheck, AlertTriangle, Users, School, Eye, EyeOff
 } from "lucide-react";
 import apiClient, { setAccessToken } from "@/api/apiClient";
+import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 
 type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
@@ -40,6 +41,7 @@ export default function LoginPage() {
   const [firstLoginNewPassword, setFirstLoginNewPassword] = useState("");
   const [firstLoginConfirmPassword, setFirstLoginConfirmPassword] = useState("");
   const navigate = useNavigate();
+  const { login } = useAuth();
   const schoolName = schoolStatus?.name || (urlSchoolSlug ? urlSchoolSlug.replace(/-/g, " ") : "your school");
 
   useEffect(() => {
