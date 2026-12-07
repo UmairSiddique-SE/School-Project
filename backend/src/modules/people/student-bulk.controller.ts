@@ -26,7 +26,7 @@ export class StudentBulkController {
 
   private normalizeBForm(value: unknown): string {
     const cleaned = String(value || '').trim().replace(/[^\d-]/g, '');
-    const digits = cleaned.replace(/\\D/g, '');
+    const digits = cleaned.replace(/\D/g, '');
     return digits.length === 13
       ? `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`
       : cleaned;
