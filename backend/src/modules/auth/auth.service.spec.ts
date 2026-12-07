@@ -332,6 +332,27 @@ describe('AuthService onboarding renewal payment', () => {
 
 
 describe('AuthService parent portal authentication', () => {
+  it('requires the explicit Parent portal role for parent accounts', async () => {
+    const parent = {
+      id: 'parent-1', email: 'parent@example.com', name: 'Parent User',
+      role: 'PARENT', schoolId: 'school-1', passwordHash: await bcrypt.hash('parent-password', 4),
+      isActive: true, emailVerified: true, deletedAt: null, school: null,
+    };
+    const prisma = {
+      user: { findFirst: jest.fn().mockResolvedValue(parent) },
+      trustedDevice: { findFirst: jest.fn().mockResolvedValue(null) },
+      loginOtpChallenge: { updateMany: jest.fn(), create: jest.fn() },
+    };
+    const service = new AuthService(
+      prisma as any, { sign: jest.fn() } as any,
+      { get: jest.fn().mockReturnValue('15m') } as any,
+      { sendLoginOtp: jest.fn().mockResolvedValue(true) } as any,
+    );
+
+    await expect(service.login({ email: parent.email, password: 'parent-password' } as any))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+    expect(prisma.loginOtpChallenge.create).not.toHaveBeenCalled();
+  });
   it('starts email OTP verification for an active parent account', async () => {
     const parent = {
       id: 'parent-1',
