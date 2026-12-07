@@ -1067,6 +1067,7 @@ export default function Finance() {
                     {isAdmin && (
                       <button
                         onClick={() => {
+                          paymentIdempotencyKey.current = null;
                           setPaymentForm({ ...emptyPayment, feeStructureId: s.id, amount: String(s.amount) });
                           setCollectStep(1);
                           setShowCollect(true);
