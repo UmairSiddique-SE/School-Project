@@ -470,7 +470,7 @@ export class PeopleService {
     let generatedParentPassword: string | null = null;
     try {
       const student = await this.prisma.$transaction(async (tx) => {
-        await tx.user.create({ data: { name: data.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true } });
+        await tx.user.create({ data: { name: data.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true, mustChangePassword: true } });
         const createdStudent = await tx.student.create({ data: { admissionNo, name: data.name, avatarUrl: data.avatarUrl || null, rollNo, email, phone: data.phone || data.studentMobile || null, address: data.address || data.currentAddress || null, gender: data.gender || 'MALE', dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null, bloodGroup: data.bloodGroup || null, religion: data.religion || null, sectionId: data.sectionId || null, status: data.status || 'ACTIVE', session: data.session || null, bFormNumber: data.bFormNumber || null, currentAddress: data.currentAddress || null, permanentAddress: data.permanentAddress || null, emergencyContact: data.emergencyContact || null, previousSchool: data.previousSchool || null, previousClass: data.previousClass || null, leavingCertificateUrl: data.leavingCertificateUrl || null, admissionType: data.admissionType || 'NEW', previousAcademicRecord: data.previousAcademicRecord || null, medicalNotes: data.medicalNotes || null, specialRequirements: data.specialRequirements || null, transportRequired: data.transportRequired === true || data.transportRequired === 'true', hostelRequired: data.hostelRequired === true || data.hostelRequired === 'true', remarks: data.remarks || null, electiveSubjectIds: Array.isArray(data.electiveSubjectIds) ? data.electiveSubjectIds : [], schoolId } });
         if (data.fatherName || data.motherName || data.guardianName) {
           const parentName = data.fatherName || data.guardianName || data.motherName || 'Parent of ' + data.name;
@@ -523,7 +523,7 @@ export class PeopleService {
       if (student.email) {
         await this.prisma.user.updateMany({
           where: { email: student.email, schoolId },
-          data: { passwordHash },
+          data: { passwordHash, mustChangePassword: true },
         });
       }
     }
@@ -545,7 +545,7 @@ export class PeopleService {
     const email = student.email || `${student.admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '')}@school.edu.pk`;
     const user = await this.prisma.user.findFirst({ where: { email, schoolId } });
     if (user) {
-      await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash, emailVerified: true } });
+      await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash, emailVerified: true, mustChangePassword: true } });
     } else {
       const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { name: true, code: true } });
       const schoolCode = school?.code || generateSchoolCode(school?.name || 'School');
