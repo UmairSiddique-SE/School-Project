@@ -6,7 +6,7 @@
 
 export interface QueuedOperation {
   id: string;
-  /** Idempotency key — unique per mutation. Backend can use X-Idempotency-Key header to prevent duplicate processing. */
+  /** Stable per-mutation key; server handlers that support idempotency use X-Idempotency-Key to prevent duplicate processing. */
   idempotencyKey: string;
   url: string;
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
