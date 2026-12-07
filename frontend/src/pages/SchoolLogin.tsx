@@ -255,7 +255,7 @@ export default function SchoolLogin() {
                     <ArrowRight size={16} />
                   </Link>
                 </div>
-                {(!school.isActive || school.status === "PENDING_APPROVAL") && (
+                {school.status !== "ACTIVE" && (
                   <p className="mt-2 text-[11px] leading-4 text-amber-600 font-medium">
                     Login may remain available, but portal modules unlock after approval.
                   </p>
