@@ -119,7 +119,9 @@ export class StudentBulkController {
     const errors: ImportRowError[] = [];
     const normalizedRows = rows.map((row, index) => this.normalizeRow(row, index, errors));
     this.addDuplicateErrors(normalizedRows.map((row) => row.admissionNo), 'admissionNo', 'admission number', errors);
-    this.addDuplicateErrors(normalizedRows.map((row) => row.email), 'email', 'email address', errors);
+    this.addDuplicateErrors(normalizedRows.map((row) => row.email || (row.admissionNo
+      ? `${row.admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '')}@school.edu.pk`
+      : '')), 'email', 'email address', errors);
     this.addDuplicateErrors(normalizedRows.map((row) => row.bFormNumber), 'bFormNumber', 'B-Form/CNIC number', errors);
 
     const sectionIds = [...new Set(normalizedRows.map((row) => row.sectionId).filter(Boolean))];
@@ -222,7 +224,12 @@ export class StudentBulkController {
       try {
         created.push(await this.peopleService.createStudent(user.schoolId, normalizedRows[index]));
       } catch (error: any) {
-        const message = error?.response?.message || error?.message || 'Student could not be imported.';
+        const responseMessage = error?.response?.message;
+        const message = Array.isArray(responseMessage)
+          ? responseMessage.join(', ')
+          : typeof responseMessage === 'string'
+            ? responseMessage
+            : error?.message || 'Student could not be imported.';
         return {
           total: normalizedRows.length,
           created: created.length,
