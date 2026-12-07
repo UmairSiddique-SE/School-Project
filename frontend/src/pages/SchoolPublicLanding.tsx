@@ -525,21 +525,21 @@ export default function SchoolPublicLanding() {
                     className="absolute right-0 mt-2 w-52 rounded-lg border border-slate-200 bg-white text-[#17243A] p-1.5 shadow-xl z-50"
                   >
                     <Link
-                      to={`${loginBase}?portal=STUDENT`}
+                      to={`${loginBase}?role=STUDENT`}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >
                       <GraduationCap size={14} style={{ color: royal }} /> Student Portal
                     </Link>
                     <Link
-                      to={`${loginBase}?portal=PARENT`}
+                      to={`${loginBase}?role=PARENT`}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >
                       <Users size={14} style={{ color: gold }} /> Parent Portal
                     </Link>
                     <Link
-                      to={`${loginBase}?portal=SCHOOL_ADMIN`}
+                      to={`${loginBase}?role=SCHOOL_ADMIN`}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >
@@ -1295,9 +1295,9 @@ export default function SchoolPublicLanding() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-white">Portals &amp; Admissions</h4>
             <ul className="space-y-2 text-xs">
               <li><a href="#admissions" className="hover:text-white transition">Admissions Information</a></li>
-              <li><Link to={`${loginBase}?portal=STUDENT`} className="hover:text-white transition">Student Portal</Link></li>
-              <li><Link to={`${loginBase}?portal=PARENT`} className="hover:text-white transition">Parent Portal</Link></li>
-              <li><Link to={`${loginBase}?portal=SCHOOL_ADMIN`} className="hover:text-white transition">Staff Login</Link></li>
+              <li><Link to={`${loginBase}?role=STUDENT`} className="hover:text-white transition">Student Portal</Link></li>
+              <li><Link to={`${loginBase}?role=PARENT`} className="hover:text-white transition">Parent Portal</Link></li>
+              <li><Link to={`${loginBase}?role=SCHOOL_ADMIN`} className="hover:text-white transition">Staff Login</Link></li>
             </ul>
           </div>
 
