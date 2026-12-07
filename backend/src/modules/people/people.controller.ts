@@ -407,7 +407,7 @@ export class PeopleController {
   }
 
   @Get('staff')
-  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'IT_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'IT_ADMIN', 'ACCOUNTANT')
   getStaff(@CurrentUser() user: any) { return this.peopleService.getStaff(user.schoolId); }
 
   @Post('staff')
@@ -415,6 +415,12 @@ export class PeopleController {
   async createStaff(@CurrentUser() user: any, @Body() dto: any) {
     await this.planLimitService.assertStaffCapacity(user.schoolId);
     return this.peopleService.createStaff(user.schoolId, { ...dto, requestingUserId: user.id });
+  }
+
+  @Post('staff/:id/pay-salary')
+  @Roles('SCHOOL_ADMIN', 'ACCOUNTANT')
+  payStaffSalary(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.peopleService.payStaffSalary(id, user.schoolId, dto);
   }
 
   @Patch('staff/:id')
