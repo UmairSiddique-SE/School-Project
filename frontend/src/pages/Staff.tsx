@@ -847,31 +847,72 @@ export default function Staff() {
                 ))}
               </div>
 
+              <div className="px-6 pb-6">
+                <div className="rounded-2xl border border-border overflow-hidden">
+                  <div className="px-4 py-3 bg-muted/30 border-b border-border flex items-center justify-between">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-foreground">Recent Payroll History</h4>
+                    <span className="text-[10px] font-bold text-muted-foreground">{selectedStaff.payrolls?.length || 0} records</span>
+                  </div>
+                  {selectedStaff.payrolls?.length ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-muted/20 text-[9px] uppercase tracking-wider text-muted-foreground">
+                          <tr><th className="px-4 py-2">Pay Period</th><th className="px-4 py-2">Net Salary</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Paid Date</th></tr>
+                        </thead>
+                        <tbody>
+                          {selectedStaff.payrolls.map((record) => (
+                            <tr key={record.id} className="border-t border-border/60">
+                              <td className="px-4 py-2 font-bold text-foreground">{new Date(record.year, record.month - 1, 1).toLocaleDateString('en-PK', { month: 'short', year: 'numeric' })}</td>
+                              <td className="px-4 py-2 font-bold text-emerald-500">{fmtSalary(record.netSalary)}</td>
+                              <td className="px-4 py-2"><span className={record.isPaid ? 'text-emerald-500 font-bold' : 'text-amber-500 font-bold'}>{record.isPaid ? 'Paid' : 'Pending'}</span></td>
+                              <td className="px-4 py-2 text-muted-foreground">{fmtDate(record.paidDate || undefined)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="px-4 py-5 text-xs text-muted-foreground">No payroll records have been processed for this employee yet.</p>
+                  )}
+                </div>
+              </div>
+
               <div className="p-5 bg-muted/20 border-t border-border/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {canResetPasswords && (
+                    <button
+                      onClick={() => {
+                        setResetModalStaff(selectedStaff);
+                        setNewGeneratedPass(generate8DigitPassword());
+                        setCopiedSuccess(false);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 hover:bg-amber-500/20 transition"
+                    >
+                      <KeyRound size={14} /> Reset 8-Digit Password
+                    </button>
+                  )}
+                  {canToggleStatus && (
+                    <button
+                      onClick={() => handleToggleStatus(selectedStaff)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${selectedStaff.isActive !== false ? 'bg-rose-500/10 text-rose-500 border border-rose-500/30 hover:bg-rose-500/20' : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/20'}`}
+                    >
+                      <Power size={14} /> {selectedStaff.isActive !== false ? 'Deactivate Account' : 'Activate Account'}
+                    </button>
+                  )}
+                </div>
                 <div className="flex items-center gap-2">
+                  {canPaySalary && (
+                    <button onClick={() => openSalaryModal(selectedStaff)} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 hover:brightness-110 transition">
+                      <DollarSign size={14} /> Pay Salary
+                    </button>
+                  )}
                   <button
-                    onClick={() => {
-                      setResetModalStaff(selectedStaff);
-                      setNewGeneratedPass(generate8DigitPassword());
-                      setCopiedSuccess(false);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 hover:bg-amber-500/20 transition"
+                    onClick={() => printSalarySlip(selectedStaff)}
+                    className="px-4 py-2 rounded-xl bg-muted border border-border text-foreground text-xs font-bold flex items-center gap-1.5 hover:bg-accent transition"
                   >
-                    <KeyRound size={14} /> Reset 8-Digit Password
-                  </button>
-                  <button
-                    onClick={() => handleToggleStatus(selectedStaff)}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${selectedStaff.isActive !== false ? 'bg-rose-500/10 text-rose-500 border border-rose-500/30 hover:bg-rose-500/20' : 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/20'}`}
-                  >
-                    <Power size={14} /> {selectedStaff.isActive !== false ? 'Deactivate Account' : 'Activate Account'}
+                    <Printer size={14} /> Print Paid Salary Slip
                   </button>
                 </div>
-                <button
-                  onClick={() => printSalarySlip(selectedStaff)}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 hover:brightness-110 transition"
-                >
-                  <Printer size={14} /> Print Salary Slip
-                </button>
               </div>
             </motion.div>
           </motion.div>
