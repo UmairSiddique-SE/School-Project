@@ -105,7 +105,6 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await apiClient.patch("/auth/change-password", { currentPassword: firstLoginCurrentPassword, newPassword: firstLoginNewPassword });
-      const updatedUser = { ...firstLoginUser, mustChangePassword: false };
       setAccessToken(null);
       toast.success("Password updated. Sign in again with your new password.");
       const slug = firstLoginUser.schoolSlug || urlSchoolSlug || "school";
