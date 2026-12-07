@@ -73,7 +73,7 @@ apiClient.interceptors.request.use((config) => {
   }
 
   const requestMethod = String(config.method || 'get').toUpperCase();
-  if (requestMethod === 'POST' && /\\/finance\\/payments\\/?$/.test(String(config.url || ''))) {
+  if (requestMethod === 'POST' && /\/finance\/payments\/?$/.test(String(config.url || ''))) {
     config.headers = config.headers ?? {};
     if (!config.headers['X-Idempotency-Key']) {
       config.headers['X-Idempotency-Key'] = typeof crypto !== 'undefined' && crypto.randomUUID
