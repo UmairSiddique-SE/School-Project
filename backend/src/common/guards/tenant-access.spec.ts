@@ -36,6 +36,39 @@ describe('assertTenantAccess', () => {
     expect(() => assertTenantAccess('TEACHER', undefined, 'city-school')).toThrow(ForbiddenException);
   });
 
+  it('normalizes root domains with leading or trailing dots', () => {
+    expect(() => assertTenantAccess(
+      'SCHOOL_ADMIN',
+      'green-valley',
+      'green-valley',
+      true,
+      'https://green-valley.schoolos.click',
+      '.schoolos.click.',
+    )).not.toThrow();
+  });
+
+  it('rejects tenant origins that use a non-standard port', () => {
+    expect(() => assertTenantAccess(
+      'SCHOOL_ADMIN',
+      'green-valley',
+      'green-valley',
+      true,
+      'https://green-valley.schoolos.click:4443',
+      'schoolos.click',
+    )).toThrow(ForbiddenException);
+  });
+
+  it('rejects reserved platform subdomains as school tenant origins', () => {
+    expect(() => assertTenantAccess(
+      'SCHOOL_ADMIN',
+      'green-valley',
+      'green-valley',
+      true,
+      'https://admin.schoolos.click',
+      'schoolos.click',
+    )).toThrow(ForbiddenException);
+  });
+
   it('allows platform super admins to access platform routes', () => {
     expect(() => assertTenantAccess('SUPER_ADMIN', undefined, 'green-valley')).not.toThrow();
   });
