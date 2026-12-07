@@ -80,7 +80,7 @@ export default function LoginPage() {
   };
 
   const completeLogin = (user: any, accessToken: string) => {
-    if (user?.mustChangePassword) {
+    if (user?.role === "STUDENT" && user?.mustChangePassword) {
       setAccessToken(accessToken);
       setFirstLoginToken(accessToken);
       setFirstLoginUser(user);
