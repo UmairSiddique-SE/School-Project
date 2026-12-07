@@ -5,16 +5,16 @@ import { PrismaService } from '../database/prisma.service';
 export class PlanLimitService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async assertStudentCapacity(schoolId: string) {
+  async assertStudentCapacity(schoolId: string, additionalStudents = 1) {
     const plan = await this.getPlan(schoolId);
     if (plan.maxStudents >= 999999) return;
 
     const count = await this.prisma.student.count({
       where: { schoolId, deletedAt: null },
     });
-    if (count >= plan.maxStudents) {
+    if (count + Math.max(1, additionalStudents) > plan.maxStudents) {
       throw new BadRequestException(
-        `Your ${plan.name} plan allows up to ${plan.maxStudents} students. Upgrade your plan to add more students.`,
+        `Your ${plan.name} plan allows up to ${plan.maxStudents} students. You currently have ${count} and are trying to add ${additionalStudents}. Upgrade your plan to add more students.`,
       );
     }
   }
