@@ -14,13 +14,14 @@ describe('JwtAuthGuard student first-login password enforcement', () => {
   let prisma: any;
   let guard: JwtAuthGuard;
 
-  const context = (path: string) => ({
+  const context = (path: string, mustChangePassword = true) => ({
     switchToHttp: () => ({
       getRequest: () => ({
         user: {
           id: 'student-user-1',
           schoolId: 'school-1',
           role: 'STUDENT',
+          mustChangePassword,
           school: { slug: 'green-valley' },
         },
         originalUrl: path,
@@ -45,10 +46,7 @@ describe('JwtAuthGuard student first-login password enforcement', () => {
           },
         }),
       },
-      user: {
-        findUnique: jest.fn().mockResolvedValue({ mustChangePassword: true }),
-        updateMany: jest.fn(),
-      },
+      user: { updateMany: jest.fn() },
       subscription: { update: jest.fn() },
       $transaction: jest.fn().mockResolvedValue([]),
     };
@@ -59,10 +57,6 @@ describe('JwtAuthGuard student first-login password enforcement', () => {
     await expect(guard.canActivate(context('/api/people/students'))).rejects.toThrow(
       ForbiddenException,
     );
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
-      where: { id: 'student-user-1' },
-      select: { mustChangePassword: true },
-    });
   });
 
   it('allows the authenticated student to change the temporary password', async () => {
@@ -70,8 +64,6 @@ describe('JwtAuthGuard student first-login password enforcement', () => {
   });
 
   it('allows the student portal after the forced password change is complete', async () => {
-    prisma.user.findUnique.mockResolvedValue({ mustChangePassword: false });
-
-    await expect(guard.canActivate(context('/api/people/students'))).resolves.toBe(true);
+    await expect(guard.canActivate(context('/api/people/students', false))).resolves.toBe(true);
   });
 });
