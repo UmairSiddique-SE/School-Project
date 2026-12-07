@@ -185,7 +185,11 @@ export default function Staff() {
     setLoading(true);
     apiClient
       .get('/people/staff')
-      .then((res) => setStaff(Array.isArray(res.data) ? res.data : []))
+      .then((res) => {
+        const records = Array.isArray(res.data) ? res.data : [];
+        setStaff(records);
+        setSelectedStaff((current) => current ? records.find((item: StaffMember) => item.id === current.id) || current : current);
+      })
       .catch(() => setStaff([]))
       .finally(() => setLoading(false));
 
@@ -445,12 +449,14 @@ export default function Staff() {
           >
             Refresh
           </button>
-          <button
-            onClick={openAddModal}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white font-black text-[9px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg shadow-primary/20"
-          >
-            <Plus size={14} /> Add Staff Member
-          </button>
+          {canManageStaff && (
+            <button
+              onClick={openAddModal}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white font-black text-[9px] uppercase tracking-widest hover:scale-105 transition-all shadow-lg shadow-primary/20"
+            >
+              <Plus size={14} /> Add Staff Member
+            </button>
+          )}
         </div>
       </div>
 
@@ -719,38 +725,53 @@ export default function Staff() {
                       </td>
                       <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => {
-                              setResetModalStaff(s);
-                              setNewGeneratedPass(generate8DigitPassword());
-                              setCopiedSuccess(false);
-                            }}
-                            className="h-9 w-9 rounded-xl bg-muted hover:bg-primary/20 text-muted-foreground hover:text-primary transition-all flex items-center justify-center border border-border"
-                            title="Reset 8-digit Password"
-                          >
-                            <KeyRound size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleToggleStatus(s)}
-                            className={`h-9 w-9 rounded-xl transition-all flex items-center justify-center border border-border ${s.isActive !== false ? 'bg-muted hover:bg-amber-500/20 text-muted-foreground hover:text-amber-500' : 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'}`}
-                            title={s.isActive !== false ? 'Deactivate Account' : 'Activate Account'}
-                          >
-                            <Power size={14} />
-                          </button>
+                          {canResetPasswords && (
+                            <button
+                              onClick={() => {
+                                setResetModalStaff(s);
+                                setNewGeneratedPass(generate8DigitPassword());
+                                setCopiedSuccess(false);
+                              }}
+                              className="h-9 w-9 rounded-xl bg-muted hover:bg-primary/20 text-muted-foreground hover:text-primary transition-all flex items-center justify-center border border-border"
+                              title="Reset 8-digit Password"
+                            >
+                              <KeyRound size={14} />
+                            </button>
+                          )}
+                          {canToggleStatus && (
+                            <button
+                              onClick={() => handleToggleStatus(s)}
+                              className={`h-9 w-9 rounded-xl transition-all flex items-center justify-center border border-border ${s.isActive !== false ? 'bg-muted hover:bg-amber-500/20 text-muted-foreground hover:text-amber-500' : 'bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20'}`}
+                              title={s.isActive !== false ? 'Deactivate Account' : 'Activate Account'}
+                            >
+                              <Power size={14} />
+                            </button>
+                          )}
+                          {canPaySalary && (
+                            <button
+                              onClick={() => openSalaryModal(s)}
+                              className="h-9 w-9 rounded-xl bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-all flex items-center justify-center border border-emerald-500/20"
+                              title="Pay Monthly Salary"
+                            >
+                              <DollarSign size={14} />
+                            </button>
+                          )}
                           <button
                             onClick={() => printSalarySlip(s)}
                             className="h-9 w-9 rounded-xl bg-muted hover:bg-emerald-500/20 text-muted-foreground hover:text-emerald-500 transition-all flex items-center justify-center border border-border"
-                            title="Print Salary Slip"
+                            title="Print Paid Salary Slip"
                           >
                             <Printer size={14} />
                           </button>
-                          <button
-                            onClick={() => handleDelete(s)}
-                            className="h-9 w-9 rounded-xl bg-muted hover:bg-rose-500/20 text-muted-foreground hover:text-rose-500 transition-all flex items-center justify-center border border-border"
-                            title="Archive Staff"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {canDeleteStaff && (
+                            <button
+                              onClick={() => handleDelete(s)}
+                              className="h-9 w-9 rounded-xl bg-muted hover:bg-rose-500/20 text-muted-foreground hover:text-rose-500 transition-all flex items-center justify-center border border-border"
+                              title="Archive Staff"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </motion.tr>
