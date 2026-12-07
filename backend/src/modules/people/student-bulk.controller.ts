@@ -25,7 +25,7 @@ export class StudentBulkController {
   ) {}
 
   private normalizeBForm(value: unknown): string {
-    const cleaned = String(value || '').trim().replace(/[^\\d-]/g, '');
+    const cleaned = String(value || '').trim().replace(/[^\d-]/g, '');
     const digits = cleaned.replace(/\\D/g, '');
     return digits.length === 13
       ? `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`
@@ -63,7 +63,7 @@ export class StudentBulkController {
     if (!normalized.address) {
       errors.push({ row: rowNumber, field: 'address', message: 'Student address is required.' });
     }
-    if (normalized.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalized.email)) {
+    if (normalized.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized.email)) {
       errors.push({ row: rowNumber, field: 'email', message: 'Enter a valid email address.' });
     }
     if (normalized.gender && !['MALE', 'FEMALE', 'OTHER'].includes(normalized.gender)) {
@@ -75,7 +75,7 @@ export class StudentBulkController {
         errors.push({ row: rowNumber, field: 'dateOfBirth', message: 'Date of birth must be a valid past date.' });
       }
     }
-    if (normalized.session && !/^\\d{4}-\\d{4}$/.test(normalized.session)) {
+    if (normalized.session && !/^\d{4}-\d{4}$/.test(normalized.session)) {
       errors.push({ row: rowNumber, field: 'session', message: 'Session must use YYYY-YYYY format.' });
     }
     if (row?.password && String(row.password).trim().length < 8) {
