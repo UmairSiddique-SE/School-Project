@@ -77,6 +77,8 @@ export class AuthService {
       roleFilter = { role: 'TEACHER' };
     } else if (requestedRole === 'STUDENT') {
       roleFilter = { role: 'STUDENT' };
+    } else if (requestedRole === 'PARENT') {
+      roleFilter = { role: 'PARENT' };
     } else if (requestedRole === 'IT_ADMIN') {
       roleFilter = { role: 'IT_ADMIN' };
     }
@@ -217,11 +219,6 @@ export class AuthService {
       }
     }
 
-    if (user.role === 'PARENT')
-      throw new UnauthorizedException(
-        'Parent accounts do not have portal login access',
-      );
-
     if (requestedRole) {
       if (requestedRole === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
         throw new UnauthorizedException('This login is strictly for Super Administrators.');
@@ -231,6 +228,9 @@ export class AuthService {
       }
       if (requestedRole === 'STUDENT' && user.role !== 'STUDENT') {
         throw new UnauthorizedException('This LMS login is strictly for Students. For Teacher or School Admin access, please switch to the correct portal.');
+      }
+      if (requestedRole === 'PARENT' && user.role !== 'PARENT') {
+        throw new UnauthorizedException('This login is strictly for Parents. Please use the Parent Portal.');
       }
       if ((requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') && !['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role)) {
         throw new UnauthorizedException('This login is strictly for School Staff and Administrators. Teachers and Students must use their respective portals.');
@@ -399,7 +399,7 @@ export class AuthService {
     const activationStatus = user.school
       ? subscription?.status === 'ACTIVE' && subscription.endDate > now
         ? 'ACTIVE'
-        : ['STUDENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role) && user.school.isActive
+        : ['STUDENT', 'PARENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role) && user.school.isActive
           ? 'ACTIVE'
           : 'PAYMENT_PENDING'
       : 'ACTIVE';
@@ -525,7 +525,7 @@ export class AuthService {
     const activationStatus = challenge.user.school
       ? subscription?.status === 'ACTIVE' && subscription.endDate > now
         ? 'ACTIVE'
-        : ['STUDENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(challenge.user.role) && challenge.user.school.isActive
+        : ['STUDENT', 'PARENT', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(challenge.user.role) && challenge.user.school.isActive
           ? 'ACTIVE'
           : 'PAYMENT_PENDING'
       : 'ACTIVE';
@@ -567,10 +567,6 @@ export class AuthService {
     });
     if (!stored || stored.revokedAt || stored.expiresAt < new Date())
       throw new UnauthorizedException('Invalid or expired refresh token');
-    if (stored.user.role === 'PARENT')
-      throw new UnauthorizedException(
-        'Parent accounts do not have portal login access',
-      );
     const subscription = stored.user.school?.subscription;
     const expired =
       subscription &&
@@ -615,8 +611,6 @@ export class AuthService {
       where: { email: dto.email.trim().toLowerCase() },
     });
     if (!user)
-      return { message: 'If that email exists, a reset link has been sent' };
-    if (user.role === 'PARENT')
       return { message: 'If that email exists, a reset link has been sent' };
     const token = uuidv4();
     await this.prisma.passwordResetToken.create({
