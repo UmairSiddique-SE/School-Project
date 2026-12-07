@@ -150,7 +150,7 @@ export default function SchoolLogin() {
           </div>
 
           {/* Interactive Role Switcher Pills */}
-          <div className="mx-auto mb-6 inline-flex max-w-md items-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 shadow-sm">
+          <div className="mx-auto mb-6 inline-flex max-w-2xl flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 shadow-sm">
             <button
               type="button"
               onClick={() => selectRole("SCHOOL_ADMIN")}
