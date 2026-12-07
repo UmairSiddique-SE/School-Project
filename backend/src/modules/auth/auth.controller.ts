@@ -220,8 +220,8 @@ export class AuthController {
   updateProfile(@CurrentUser() user: any, @Body() dto: UpdateProfileDto) { return this.authService.updateProfile(user.id, dto); }
 
   @Patch('change-password') @UseGuards(JwtAuthGuard) @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   changePassword(@CurrentUser() user: any, @Body() dto: ChangePasswordDto) {
-    if (user?.role === 'STUDENT') throw new ForbiddenException('Students cannot change their password. Please contact the School Admin.');
     return this.authService.changePassword(user.id, dto);
   }
 }
