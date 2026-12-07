@@ -51,9 +51,9 @@ describe('assertTenantAccess', () => {
     expect(() => assertTenantAccess(
       'SCHOOL_ADMIN',
       'green-valley',
-      'green-valley',
+      'city-school',
       true,
-      'https://green-valley.schoolos.click:4443',
+      'https://city-school.schoolos.click:4443',
       'schoolos.click',
     )).toThrow(ForbiddenException);
   });
@@ -62,7 +62,7 @@ describe('assertTenantAccess', () => {
     expect(() => assertTenantAccess(
       'SCHOOL_ADMIN',
       'green-valley',
-      'green-valley',
+      'admin',
       true,
       'https://admin.schoolos.click',
       'schoolos.click',
