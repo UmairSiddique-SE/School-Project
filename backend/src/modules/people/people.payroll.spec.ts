@@ -1,0 +1,109 @@
+import { ConflictException } from '@nestjs/common';
+import { PeopleService } from './people.service';
+
+describe('PeopleService payroll duplicate prevention', () => {
+  let prisma: any;
+  let service: PeopleService;
+
+  const teacher = {
+    id: 'teacher-1',
+    schoolId: 'school-1',
+    name: 'Ali Teacher',
+    employeeNo: 'EMP-2026-0001',
+    salary: 50000,
+  };
+
+  beforeEach(() => {
+    prisma = {
+      teacher: { findFirst: jest.fn().mockResolvedValue(teacher) },
+      $transaction: jest.fn(),
+    };
+    service = new PeopleService(prisma as any);
+  });
+
+  it('links the salary ledger entry to the payroll row in the same transaction', async () => {
+    const payroll = { id: 'payroll-1', isPaid: true, netSalary: 52000 };
+    const tx = {
+      payroll: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue(payroll),
+        update: jest.fn(),
+      },
+      accountEntry: { create: jest.fn().mockResolvedValue({ id: 'entry-1' }) },
+    };
+    prisma.$transaction.mockImplementation(async (callback: any) => callback(tx));
+
+    const result = await service.payTeacherSalary('teacher-1', 'school-1', {
+      month: 12,
+      year: 2026,
+      basicSalary: 50000,
+      allowances: 5000,
+      deductions: 3000,
+    });
+
+    expect(result).toBe(payroll);
+    expect(tx.payroll.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        schoolId: 'school-1',
+        teacherId: 'teacher-1',
+        month: 12,
+        year: 2026,
+        isPaid: true,
+      }),
+    }));
+    expect(tx.accountEntry.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        type: 'EXPENSE',
+        category: 'SALARY',
+        amount: 52000,
+        schoolId: 'school-1',
+        payrollId: 'payroll-1',
+      }),
+    }));
+  });
+
+  it('does not create a second ledger entry for an already-paid month', async () => {
+    const tx = {
+      payroll: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'payroll-1', isPaid: true }),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+      accountEntry: { create: jest.fn() },
+    };
+    prisma.$transaction.mockImplementation(async (callback: any) => callback(tx));
+
+    await expect(service.payTeacherSalary('teacher-1', 'school-1', {
+      month: 12,
+      year: 2026,
+      basicSalary: 50000,
+    })).rejects.toBeInstanceOf(ConflictException);
+
+    expect(tx.accountEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('converts a concurrent unique-constraint race into a safe conflict', async () => {
+    prisma.$transaction.mockRejectedValue({ code: 'P2002' });
+
+    await expect(service.payTeacherSalary('teacher-1', 'school-1', {
+      month: 12,
+      year: 2026,
+      basicSalary: 50000,
+    })).rejects.toThrow('Salary has already been paid for this teacher and month');
+  });
+
+  it('does not pay a teacher from another school', async () => {
+    prisma.teacher.findFirst.mockResolvedValue(null);
+
+    await expect(service.payTeacherSalary('teacher-from-other-school', 'school-1', {
+      month: 12,
+      year: 2026,
+      basicSalary: 50000,
+    })).rejects.toThrow('Teacher not found');
+
+    expect(prisma.teacher.findFirst).toHaveBeenCalledWith({
+      where: { id: 'teacher-from-other-school', schoolId: 'school-1', deletedAt: null },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
