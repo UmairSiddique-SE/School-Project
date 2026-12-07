@@ -322,7 +322,7 @@ export class AuthService {
     }
     if (!(await bcrypt.compare(dto.password, user.passwordHash)))
       throw new UnauthorizedException('Invalid Login ID or password');
-    if (!user.emailVerified) {
+    if (!user.emailVerified && user.role !== 'PARENT') {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
@@ -341,7 +341,7 @@ export class AuthService {
     const trustedDeviceHash = trustedDeviceToken
       ? createHash('sha256').update(trustedDeviceToken).digest('hex')
       : null;
-    const trustedDevice = trustedDeviceHash
+    const trustedDevice = user.emailVerified && trustedDeviceHash
       ? await this.prisma.trustedDevice.findFirst({
           where: {
             userId: user.id,
@@ -477,7 +477,7 @@ export class AuthService {
     );
     const canAccessOnboarding = isAwaitingSchoolApproval || canContinueOnboarding;
     if (
-      !challenge.user.emailVerified ||
+      (!challenge.user.emailVerified && challenge.user.role !== 'PARENT') ||
       (!challenge.user.isActive && !canAccessOnboarding)
     ) {
       throw new UnauthorizedException('This account is not active for sign-in.');
@@ -514,7 +514,12 @@ export class AuthService {
     });
     await this.prisma.user.update({
       where: { id: challenge.userId },
-      data: { lastLoginAt: now },
+      data: {
+        lastLoginAt: now,
+        ...(challenge.user.role === 'PARENT' && !challenge.user.emailVerified
+          ? { emailVerified: true }
+          : {}),
+      },
     });
     const tokens = await this.generateTokens(
       challenge.user.id,
