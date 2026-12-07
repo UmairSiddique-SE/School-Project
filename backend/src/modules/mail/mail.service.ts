@@ -20,8 +20,7 @@ export class MailService {
     this.smtpConfigured = Boolean(smtpUser && smtpPass);
     this.senderConfigured = Boolean(
       this.configService.get<string>('SMTP_FROM') ||
-      this.configService.get<string>('SMTP_FROM_EMAIL') ||
-      smtpUser,
+      this.configService.get<string>('SMTP_FROM_EMAIL'),
     );
 
     this.logger.log(
