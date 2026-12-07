@@ -67,6 +67,27 @@ describe('StudentBulkController CSV import validation', () => {
     expect(peopleService.createStudent).not.toHaveBeenCalled();
   });
 
+  it('rejects duplicate admission numbers, emails and B-Form numbers within the same CSV', async () => {
+    const duplicate = validRow({
+      name: 'Sara Khan',
+      admissionNo: 'ADM-2026-0099',
+      email: 'same@example.test',
+      bFormNumber: '3520212345671',
+    });
+    const first = validRow({
+      admissionNo: 'ADM-2026-0099',
+      email: 'same@example.test',
+      bFormNumber: '3520212345671',
+    });
+
+    await expect(controller.importStudents(
+      { schoolId: 'school-1' },
+      { students: [first, duplicate] },
+    )).rejects.toThrow('CSV validation failed. No students were imported.');
+
+    expect(peopleService.createStudent).not.toHaveBeenCalled();
+  });
+
   it('checks the whole batch against section capacity before creating records', async () => {
     prisma.section.findMany.mockResolvedValue([
       { id: 'section-1', capacity: 6, _count: { students: 5 } },
