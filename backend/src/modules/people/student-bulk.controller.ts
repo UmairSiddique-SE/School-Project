@@ -14,6 +14,19 @@ import { PeopleService } from './people.service';
 import { PlanLimitService } from './plan-limit.service';
 
 type ImportRowError = { row: number; field: string; message: string };
+type NormalizedStudentImportRow = {
+  [key: string]: any;
+  name: string;
+  sectionId: string;
+  fatherName: string;
+  fatherMobile1: string;
+  address: string;
+  email: string;
+  admissionNo: string;
+  bFormNumber: string;
+  gender: string;
+  session: string;
+};
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('people/students')
@@ -32,7 +45,7 @@ export class StudentBulkController {
       : cleaned;
   }
 
-  private normalizeRow(row: any, index: number, errors: ImportRowError[]) {
+  private normalizeRow(row: any, index: number, errors: ImportRowError[]): NormalizedStudentImportRow {
     const normalized = {
       ...row,
       name: typeof row?.name === 'string' ? row.name.trim() : '',
@@ -112,12 +125,12 @@ export class StudentBulkController {
   @Post('import')
   @Roles('SCHOOL_ADMIN')
   async importStudents(@CurrentUser() user: any, @Body() dto: any) {
-    const rows = Array.isArray(dto?.students) ? dto.students : [];
+    const rows: any[] = Array.isArray(dto?.students) ? dto.students : [];
     if (!rows.length) throw new BadRequestException('At least one student record is required');
     if (rows.length > 500) throw new BadRequestException('A maximum of 500 students can be imported at once');
 
     const errors: ImportRowError[] = [];
-    const normalizedRows = rows.map((row, index) => this.normalizeRow(row, index, errors));
+    const normalizedRows: NormalizedStudentImportRow[] = rows.map((row: any, index: number) => this.normalizeRow(row, index, errors));
     this.addDuplicateErrors(normalizedRows.map((row) => row.admissionNo), 'admissionNo', 'admission number', errors);
     this.addDuplicateErrors(normalizedRows.map((row) => row.email || (row.admissionNo
       ? `${row.admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '')}@school.edu.pk`
@@ -135,11 +148,18 @@ export class StudentBulkController {
           select: {
             id: true,
             capacity: true,
-            _count: { select: { students: { where: { deletedAt: null } } } },
           },
         })
       : [];
     const sectionById = new Map(sections.map((section) => [section.id, section]));
+    const sectionCounts = sectionIds.length
+      ? await this.prisma.student.groupBy({
+          by: ['sectionId'],
+          where: { schoolId: user.schoolId, sectionId: { in: sectionIds }, deletedAt: null },
+          _count: { _all: true },
+        })
+      : [];
+    const existingCountBySection = new Map(sectionCounts.map((entry) => [entry.sectionId, entry._count._all] as const));
     const rowsPerSection = new Map<string, number>();
     normalizedRows.forEach((row, index) => {
       const section = sectionById.get(row.sectionId);
@@ -151,7 +171,7 @@ export class StudentBulkController {
     });
     for (const [sectionId, incoming] of rowsPerSection) {
       const section = sectionById.get(sectionId)!;
-      const existing = section._count.students;
+      const existing = existingCountBySection.get(sectionId) || 0;
       if (existing + incoming > section.capacity) {
         errors.push({
           row: 0,
