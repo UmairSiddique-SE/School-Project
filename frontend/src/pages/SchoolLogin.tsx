@@ -16,7 +16,7 @@ interface SchoolItem {
   subscription?: { plan?: string; status?: string; endDate?: string } | null;
 }
 
-type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
+type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" | "PARENT";
 
 const getLoginPath = (slug: string, role?: string) =>
   `/school-login/${encodeURIComponent(String(slug || "").trim().replace(/^\/+|\/+$/g, "").split("/")[0])}${role ? `?role=${encodeURIComponent(role)}` : ""}`;
@@ -24,10 +24,11 @@ const getLoginPath = (slug: string, role?: string) =>
 export default function SchoolLogin() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const rawRole = searchParams.get("role")?.toUpperCase();
+  const rawRole = (searchParams.get("role") || searchParams.get("portal"))?.toUpperCase();
   const [portalRole, setPortalRole] = useState<PortalRole>(() => {
     if (rawRole === "TEACHER") return "TEACHER";
     if (rawRole === "STUDENT") return "STUDENT";
+    if (rawRole === "PARENT") return "PARENT";
     return "SCHOOL_ADMIN";
   });
 
@@ -37,9 +38,10 @@ export default function SchoolLogin() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const roleParam = searchParams.get("role")?.toUpperCase();
+    const roleParam = (searchParams.get("role") || searchParams.get("portal"))?.toUpperCase();
     if (roleParam === "TEACHER") setPortalRole("TEACHER");
     else if (roleParam === "STUDENT") setPortalRole("STUDENT");
+    else if (roleParam === "PARENT") setPortalRole("PARENT");
     else if (roleParam === "SCHOOL_ADMIN" || roleParam === "ADMIN") setPortalRole("SCHOOL_ADMIN");
   }, [searchParams]);
 
@@ -108,6 +110,17 @@ export default function SchoolLogin() {
       btnBg: "bg-indigo-50",
       icon: GraduationCap,
     },
+    PARENT: {
+      badge: "Parent Portal Gateway",
+      title: "Parent Portal",
+      subtitle: "Select your school campus to follow your child's attendance, results and fees.",
+      accent: "from-amber-500 to-orange-600",
+      cta: "Open Parent Portal",
+      cardBorder: "hover:border-amber-400 hover:shadow-amber-500/10",
+      btnText: "text-amber-700",
+      btnBg: "bg-amber-50",
+      icon: Users,
+    },
   }[portalRole];
 
   const RoleIcon = roleMeta.icon;
@@ -170,6 +183,17 @@ export default function SchoolLogin() {
               }`}
             >
               <GraduationCap size={14} /> Student LMS
+            </button>
+            <button
+              type="button"
+              onClick={() => selectRole("PARENT")}
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+                portalRole === "PARENT"
+                  ? "bg-white text-amber-700 border border-amber-200 shadow-sm font-black"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
+              }`}
+            >
+              <Users size={14} /> Parent Portal
             </button>
           </div>
 
