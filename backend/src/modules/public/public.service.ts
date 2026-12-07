@@ -38,14 +38,31 @@ export class PublicService {
       },
     });
 
-    return schools.map((school) => ({
-      ...school,
-      loginAvailable: Boolean(school.slug),
-      status:
-        school.isActive && school.subscription?.status !== 'PENDING'
+    const now = new Date();
+    return schools.map((school) => {
+      const subscription = school.subscription;
+      const subscriptionActive =
+        school.isActive &&
+        subscription?.status === 'ACTIVE' &&
+        Boolean(subscription.endDate) &&
+        subscription.endDate > now;
+
+      return {
+        id: school.id,
+        name: school.name,
+        slug: school.slug,
+        city: school.city,
+        country: school.country,
+        logoUrl: school.logoUrl,
+        isActive: school.isActive,
+        loginAvailable: Boolean(school.slug),
+        status: subscriptionActive
           ? 'ACTIVE'
-          : 'PENDING_APPROVAL',
-    }));
+          : subscription?.status === 'PENDING'
+            ? 'PENDING_APPROVAL'
+            : 'INACTIVE',
+      };
+    });
   }
 
   async checkSlugAvailability(slug: string) {
