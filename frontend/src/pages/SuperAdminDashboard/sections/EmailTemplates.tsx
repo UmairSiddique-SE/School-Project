@@ -161,7 +161,7 @@ export default function EmailTemplates() {
             <div className="min-w-0">
               <p className="text-sm font-bold text-foreground">SMTP connection</p>
               <p className="text-xs text-muted-foreground truncate">
-                {emailStatus.connected ? 'Connected' : emailStatus.configured ? 'Credentials found · connection failed' : 'Credentials missing'}
+                {emailStatus.connected ? (emailStatus.senderConfigured ? 'Connected' : 'Connected · sender address missing') : emailStatus.configured ? 'Credentials found · connection failed' : 'Credentials missing'}
                 {emailStatus.sender ? ` · Sender: ${emailStatus.sender}` : ''}
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">Connection check only. Send a test email below to verify message submission.</p>
