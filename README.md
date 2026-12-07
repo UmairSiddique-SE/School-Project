@@ -162,7 +162,7 @@ npm run dev
 ## Production Deployment
 
 ### Backend
-Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `ROOT_DOMAIN=schoolos.click`, `FRONTEND_URL=https://schoolos.click`, `CORS_ORIGINS=https://schoolos.click,https://www.schoolos.click`, and SMTP/Cloudinary credentials on the host. Do not use the credentials from `docker-compose.yml` in production.
+Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `ROOT_DOMAIN=schoolos.click`, `FRONTEND_URL=https://schoolos.click`, `CORS_ORIGINS=https://schoolos.click,https://www.schoolos.click`, and the Brevo SMTP/Cloudinary credentials on the host. Configure `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM=SchoolOS Support <support@schoolos.click>` in Render; never commit real credentials. Verify the SMTP connection from Super Admin → Email Templates, then send a test email to confirm message submission. Do not use the credentials from `docker-compose.yml` in production.
 
 Deployed on Railway / Render / VPS with:
 ```bash
