@@ -277,49 +277,59 @@ export class PeopleService {
 
     // Keep the payroll record and ledger entry atomic so a failed ledger write
     // cannot leave a salary marked as paid without its accounting entry.
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.payroll.findFirst({
-        where: { teacherId: id, schoolId, month, year },
-      });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.payroll.findFirst({
+          where: { teacherId: id, schoolId, month, year },
+        });
 
-      if (existing?.isPaid) {
+        if (existing?.isPaid) {
+          throw new ConflictException('Salary has already been paid for this teacher and month');
+        }
+
+        const payroll = existing
+          ? await tx.payroll.update({
+              where: { id: existing.id },
+              data: { basicSalary, allowances, deductions, netSalary, isPaid: true, paidDate },
+            })
+          : await tx.payroll.create({
+              data: {
+                month,
+                year,
+                basicSalary,
+                allowances,
+                deductions,
+                netSalary,
+                isPaid: true,
+                paidDate,
+                schoolId,
+                teacherId: id,
+              },
+            });
+
+        await tx.accountEntry.create({
+          data: {
+            type: 'EXPENSE',
+            category: 'SALARY',
+            description: `Salary paid to ${teacher.name} (${teacher.employeeNo}) for ${month}/${year}`,
+            amount: netSalary,
+            date: paidDate,
+            reference: `PAY-${year}-${month}-${teacher.employeeNo}`,
+            schoolId,
+            payrollId: payroll.id,
+          },
+        });
+
+        return payroll;
+      });
+    } catch (error: any) {
+      // The database uniqueness constraints are the final guard against two
+      // simultaneous salary submissions creating duplicate payroll/ledger rows.
+      if (error?.code === 'P2002') {
         throw new ConflictException('Salary has already been paid for this teacher and month');
       }
-
-      const payroll = existing
-        ? await tx.payroll.update({
-            where: { id: existing.id },
-            data: { basicSalary, allowances, deductions, netSalary, isPaid: true, paidDate },
-          })
-        : await tx.payroll.create({
-            data: {
-              month,
-              year,
-              basicSalary,
-              allowances,
-              deductions,
-              netSalary,
-              isPaid: true,
-              paidDate,
-              schoolId,
-              teacherId: id,
-            },
-          });
-
-      await tx.accountEntry.create({
-        data: {
-          type: 'EXPENSE',
-          category: 'SALARY',
-          description: `Salary paid to ${teacher.name} (${teacher.employeeNo}) for ${month}/${year}`,
-          amount: netSalary,
-          date: paidDate,
-          reference: `PAY-${year}-${month}-${teacher.employeeNo}`,
-          schoolId,
-        },
-      });
-
-      return payroll;
-    });
+      throw error;
+    }
   }
 
   async assignTeacherSection(id: string, schoolId: string, sectionId: string) {
