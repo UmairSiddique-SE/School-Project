@@ -28,6 +28,17 @@ interface StaffMember {
   role?: string;
   accountStatus?: string;
   lastLoginAt?: string | null;
+  payrolls?: Array<{
+    id: string;
+    month: number;
+    year: number;
+    basicSalary: number;
+    allowances: number;
+    deductions: number;
+    netSalary: number;
+    isPaid: boolean;
+    paidDate?: string | null;
+  }>;
 }
 
 // Teacher is managed exclusively under the Teachers module
@@ -145,6 +156,11 @@ const nextNo = (staff: StaffMember[]) => {
 
 export default function Staff() {
   const { user } = useAuth();
+  const canManageStaff = user?.role === 'SCHOOL_ADMIN' || user?.role === 'HR_MANAGER';
+  const canResetPasswords = user?.role === 'SCHOOL_ADMIN' || user?.role === 'IT_ADMIN';
+  const canToggleStatus = ['SCHOOL_ADMIN', 'HR_MANAGER', 'IT_ADMIN'].includes(user?.role || '');
+  const canDeleteStaff = user?.role === 'SCHOOL_ADMIN';
+  const canPaySalary = user?.role === 'SCHOOL_ADMIN' || user?.role === 'ACCOUNTANT';
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [actualTeacherCount, setActualTeacherCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
@@ -162,6 +178,8 @@ export default function Staff() {
   const [newGeneratedPass, setNewGeneratedPass] = useState(generate8DigitPassword());
   const [resettingPass, setResettingPass] = useState(false);
   const [copiedSuccess, setCopiedSuccess] = useState(false);
+  const [salaryModalStaff, setSalaryModalStaff] = useState<{ staff: StaffMember; month: number; year: number; basicSalary: number; allowances: number; deductions: number; remarks: string } | null>(null);
+  const [processingSalary, setProcessingSalary] = useState(false);
 
   const fetchStaff = () => {
     setLoading(true);
