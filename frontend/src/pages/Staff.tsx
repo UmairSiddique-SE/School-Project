@@ -1391,6 +1391,69 @@ export default function Staff() {
           </motion.div>
         )}
       </AnimatePresence>
+      <AnimatePresence>
+        {salaryModalStaff && (
+          <motion.div
+            className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            onClick={() => !processingSalary && setSalaryModalStaff(null)}
+          >
+            <motion.div
+              className="w-full max-w-lg rounded-3xl border border-border bg-card shadow-2xl overflow-hidden"
+              initial={{ y: 18, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: 18, scale: 0.98 }}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="p-6 border-b border-border flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-black text-foreground">Process Monthly Salary</h3>
+                  <p className="text-xs text-muted-foreground mt-1">{salaryModalStaff.staff.name} · {salaryModalStaff.staff.employeeNo}</p>
+                </div>
+                <button onClick={() => !processingSalary && setSalaryModalStaff(null)} className="h-9 w-9 rounded-xl bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center">
+                  <X size={16} />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Month</span>
+                    <input type="number" min="1" max="12" value={salaryModalStaff.month} onChange={(e) => setSalaryModalStaff({ ...salaryModalStaff, month: Number(e.target.value) })} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold text-foreground" />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Year</span>
+                    <input type="number" min="2000" max="2200" value={salaryModalStaff.year} onChange={(e) => setSalaryModalStaff({ ...salaryModalStaff, year: Number(e.target.value) })} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold text-foreground" />
+                  </label>
+                </div>
+                <label className="block space-y-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Basic Salary (PKR)</span>
+                  <input type="number" min="0" value={salaryModalStaff.basicSalary} onChange={(e) => setSalaryModalStaff({ ...salaryModalStaff, basicSalary: Number(e.target.value) })} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold text-foreground" />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Allowances (PKR)</span>
+                    <input type="number" min="0" value={salaryModalStaff.allowances} onChange={(e) => setSalaryModalStaff({ ...salaryModalStaff, allowances: Number(e.target.value) })} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold text-foreground" />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Deductions (PKR)</span>
+                    <input type="number" min="0" value={salaryModalStaff.deductions} onChange={(e) => setSalaryModalStaff({ ...salaryModalStaff, deductions: Number(e.target.value) })} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm font-bold text-foreground" />
+                  </label>
+                </div>
+                <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-4 flex items-center justify-between">
+                  <span className="text-xs font-black uppercase tracking-wider text-emerald-600">Net Salary</span>
+                  <span className="text-xl font-black text-emerald-600">PKR {Math.max(0, salaryModalStaff.basicSalary + salaryModalStaff.allowances - salaryModalStaff.deductions).toLocaleString('en-PK')}</span>
+                </div>
+                <p className="text-[10px] text-muted-foreground">A salary payment and its expense ledger entry will be saved together. The same employee cannot be paid twice for the same month.</p>
+              </div>
+              <div className="p-5 border-t border-border flex justify-end gap-2">
+                <button onClick={() => setSalaryModalStaff(null)} disabled={processingSalary} className="px-4 py-2.5 rounded-xl border border-border text-xs font-bold text-muted-foreground hover:bg-muted disabled:opacity-50">Cancel</button>
+                <button onClick={() => void handlePaySalary()} disabled={processingSalary || salaryModalStaff.basicSalary + salaryModalStaff.allowances <= 0 || salaryModalStaff.deductions > salaryModalStaff.basicSalary + salaryModalStaff.allowances} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center gap-2 disabled:opacity-50">
+                  {processingSalary ? <Loader2 size={14} className="animate-spin" /> : <DollarSign size={14} />}
+                  {processingSalary ? 'Processing…' : 'Confirm Salary Payment'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
