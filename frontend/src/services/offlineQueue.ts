@@ -83,7 +83,7 @@ export async function markOperationAttempt(id: string, failed: boolean): Promise
  * Add a mutation operation to the offline sync queue
  */
 export async function queueOfflineOperation(
-  op: Omit<QueuedOperation, 'id' | 'idempotencyKey' | 'timestamp' | 'retryCount' | 'maxRetries'>
+  op: Omit<QueuedOperation, 'id' | 'idempotencyKey' | 'timestamp' | 'retryCount' | 'maxRetries'> & { idempotencyKey?: string }
 ): Promise<QueuedOperation> {
   const db = await openDatabase();
   const fullOp: QueuedOperation = {
@@ -91,7 +91,7 @@ export async function queueOfflineOperation(
     id: `sync_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
     // Idempotency key ties this exact mutation to a stable identity so that
     // if the same op is replayed on reconnect, the backend can deduplicate it.
-    idempotencyKey: `idem_${op.url.replace(/\//g, '_')}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+    idempotencyKey: op.idempotencyKey || `idem_${op.url.replace(/\//g, '_')}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     timestamp: Date.now(),
     retryCount: 0,
     maxRetries: 3,
