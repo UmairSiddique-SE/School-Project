@@ -475,16 +475,19 @@ export class PeopleService {
         if (data.fatherName || data.motherName || data.guardianName) {
           const parentName = data.fatherName || data.guardianName || data.motherName || 'Parent of ' + data.name;
           const parentEmail = data.parentEmail || `${admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '')}_parent@school.edu.pk`;
-          const suppliedParentPassword = data.parentPassword ? String(data.parentPassword).trim() : '';
-          if (suppliedParentPassword && suppliedParentPassword.length < 8) {
-            throw new BadRequestException('Parent password must be at least 8 characters');
-          }
-          const rawParentPass = suppliedParentPassword || randomBytes(12).toString('base64url');
-          if (!suppliedParentPassword) generatedParentPassword = rawParentPass;
-          const parentPasswordHash = await bcrypt.hash(rawParentPass, 12);
           let parentUser = await tx.user.findUnique({ where: { email: parentEmail } });
-          if (!parentUser) parentUser = await tx.user.create({ data: { name: parentName, email: parentEmail, passwordHash: parentPasswordHash, role: 'PARENT', schoolId } });
-          else if (parentUser.schoolId !== schoolId) throw new ConflictException('Parent account belongs to another school');
+          if (!parentUser) {
+            const suppliedParentPassword = data.parentPassword ? String(data.parentPassword).trim() : '';
+            if (suppliedParentPassword && suppliedParentPassword.length < 8) {
+              throw new BadRequestException('Parent password must be at least 8 characters');
+            }
+            const rawParentPass = suppliedParentPassword || randomBytes(12).toString('base64url');
+            if (!suppliedParentPassword) generatedParentPassword = rawParentPass;
+            const parentPasswordHash = await bcrypt.hash(rawParentPass, 12);
+            parentUser = await tx.user.create({ data: { name: parentName, email: parentEmail, passwordHash: parentPasswordHash, role: 'PARENT', schoolId } });
+          } else if (parentUser.schoolId !== schoolId) {
+            throw new ConflictException('Parent account belongs to another school');
+          }
           const parent = await tx.parent.create({ data: { name: parentName, email: parentEmail, phone: data.fatherMobile1 || data.guardianMobile || data.motherMobile || '0000000000', relation: data.fatherName ? 'FATHER' : data.guardianName ? 'GUARDIAN' : 'MOTHER', fatherName: data.fatherName || null, fatherMobile1: data.fatherMobile1 || null, fatherMobile2: data.fatherMobile2 || null, fatherWhatsapp: data.fatherWhatsapp || null, fatherCnic: data.fatherCnic || null, fatherOccupation: data.fatherOccupation || null, fatherStatus: data.fatherStatus || 'ALIVE', motherName: data.motherName || null, motherMobile: data.motherMobile || null, motherCnic: data.motherCnic || null, motherOccupation: data.motherOccupation || null, guardianName: data.guardianName || null, guardianRelation: data.guardianRelation || null, guardianMobile: data.guardianMobile || null, addressCountry: data.addressCountry || data.country || null, addressProvince: data.addressProvince || data.province || null, addressCity: data.addressCity || data.district || null, addressLine: data.addressLine || data.currentAddress || data.address || null, schoolId, userId: parentUser.id } });
           await tx.studentParent.create({ data: { studentId: createdStudent.id, parentId: parent.id, isPrimary: true } });
         }
