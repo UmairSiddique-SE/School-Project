@@ -5,7 +5,6 @@ import {
   ArrowLeft, ArrowRight, GraduationCap, LockKeyhole, Loader2,
   Mail, ShieldCheck, AlertTriangle, Users, School, Eye, EyeOff
 } from "lucide-react";
-import { useAuth } from "@/context/AuthContext";
 import apiClient, { setAccessToken } from "@/api/apiClient";
 import { toast } from "sonner";
 
@@ -37,11 +36,9 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [schoolStatus, setSchoolStatus] = useState<any>(null);
   const [firstLoginUser, setFirstLoginUser] = useState<any>(null);
-  const [firstLoginToken, setFirstLoginToken] = useState("");
   const [firstLoginCurrentPassword, setFirstLoginCurrentPassword] = useState("");
   const [firstLoginNewPassword, setFirstLoginNewPassword] = useState("");
   const [firstLoginConfirmPassword, setFirstLoginConfirmPassword] = useState("");
-  const { login } = useAuth();
   const navigate = useNavigate();
   const schoolName = schoolStatus?.name || (urlSchoolSlug ? urlSchoolSlug.replace(/-/g, " ") : "your school");
 
@@ -82,7 +79,6 @@ export default function LoginPage() {
   const completeLogin = (user: any, accessToken: string) => {
     if (user?.role === "STUDENT" && user?.mustChangePassword) {
       setAccessToken(accessToken);
-      setFirstLoginToken(accessToken);
       setFirstLoginUser(user);
       setFirstLoginCurrentPassword(password);
       return;
@@ -110,10 +106,10 @@ export default function LoginPage() {
     try {
       await apiClient.patch("/auth/change-password", { currentPassword: firstLoginCurrentPassword, newPassword: firstLoginNewPassword });
       const updatedUser = { ...firstLoginUser, mustChangePassword: false };
-      login(firstLoginToken, updatedUser);
-      toast.success("Password updated. Your student account is ready.");
-      const slug = updatedUser.schoolSlug || urlSchoolSlug || "school";
-      navigate(`/${slug}/student-portal`, { replace: true });
+      setAccessToken(null);
+      toast.success("Password updated. Sign in again with your new password.");
+      const slug = firstLoginUser.schoolSlug || urlSchoolSlug || "school";
+      navigate(`/${slug}/login?role=student`, { replace: true });
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Unable to update your password. Check your current password and try again.");
     } finally { setLoading(false); }
@@ -391,7 +387,7 @@ export default function LoginPage() {
                 </label>
                 <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 py-3.5 text-sm font-black text-white shadow-lg disabled:opacity-60">
                   {loading ? <Loader2 size={18} className="animate-spin" /> : <LockKeyhole size={18} />}
-                  {loading ? "Updating Password..." : "Change Password & Continue"}
+                  {loading ? "Updating Password..." : "Change Password & Sign In Again"}
                 </button>
               </form>
             ) : (
