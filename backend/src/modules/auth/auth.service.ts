@@ -415,6 +415,7 @@ export class AuthService {
         schoolSlug: user.school?.slug,
         activationStatus,
         plan: subscription?.plan,
+        mustChangePassword: user.mustChangePassword,
         phone: user.phone,
         lastLoginAt: now,
       },
@@ -541,6 +542,7 @@ export class AuthService {
         schoolSlug: challenge.user.school?.slug,
         activationStatus,
         plan: subscription?.plan,
+        mustChangePassword: challenge.user.mustChangePassword,
         phone: challenge.user.phone,
         lastLoginAt: now,
       },
@@ -809,6 +811,7 @@ export class AuthService {
         schoolSlug: user.school?.slug,
         activationStatus,
         plan: subscription?.plan,
+        mustChangePassword: user.mustChangePassword,
         lastLoginAt: user.lastLoginAt,
       },
     };
@@ -837,7 +840,7 @@ export class AuthService {
       throw new UnauthorizedException('Current password is incorrect');
     await this.prisma.user.update({
       where: { id: userId },
-      data: { passwordHash: await bcrypt.hash(dto.newPassword, 12) },
+      data: { passwordHash: await bcrypt.hash(dto.newPassword, 12), mustChangePassword: false },
     });
     await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
