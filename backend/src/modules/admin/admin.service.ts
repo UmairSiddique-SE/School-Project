@@ -147,6 +147,10 @@ export class AdminService {
   async updateEmailTemplate(id: string, data: any) { return this.prisma.emailTemplate.update({ where: { id }, data: { name: data.name, subject: data.subject, category: data.category, body: data.body, variables: data.variables ? JSON.stringify(data.variables) : undefined } }); }
   async deleteEmailTemplate(id: string) { return this.prisma.emailTemplate.delete({ where: { id } }); }
 
+  async getEmailConnectionStatus() {
+    return this.mailService.getConnectionStatus();
+  }
+
   async sendEmailTemplateTest(id: string, to: string) {
     const template = await this.prisma.emailTemplate.findUnique({ where: { id } });
     if (!template) throw new NotFoundException('Email template not found');
