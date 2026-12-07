@@ -297,20 +297,63 @@ export default function Staff() {
     }
   };
 
+  const openSalaryModal = (s: StaffMember) => {
+    setSalaryModalStaff({
+      staff: s,
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
+      basicSalary: Number(s.salary || 0),
+      allowances: 0,
+      deductions: 0,
+      remarks: '',
+    });
+  };
+
+  const handlePaySalary = async () => {
+    if (!salaryModalStaff) return;
+    setProcessingSalary(true);
+    const { staff: member } = salaryModalStaff;
+    const endpoint = member.designation === 'Teacher'
+      ? `/people/teachers/${member.id}/pay-salary`
+      : `/people/staff/${member.id}/pay-salary`;
+    try {
+      await apiClient.post(endpoint, {
+        month: salaryModalStaff.month,
+        year: salaryModalStaff.year,
+        basicSalary: salaryModalStaff.basicSalary,
+        allowances: salaryModalStaff.allowances,
+        deductions: salaryModalStaff.deductions,
+        remarks: salaryModalStaff.remarks,
+      });
+      toast.success(`Salary of PKR ${(salaryModalStaff.basicSalary + salaryModalStaff.allowances - salaryModalStaff.deductions).toLocaleString()} paid to ${member.name}`);
+      setSalaryModalStaff(null);
+      fetchStaff();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Failed to process salary payment');
+    } finally {
+      setProcessingSalary(false);
+    }
+  };
+
   const printSalarySlip = (s: StaffMember) => {
     const popup = window.open('', '_blank', 'width=800,height=750');
     if (!popup) return toast.error('Please allow popups to print salary slip');
 
+    const payroll = s.payrolls?.find((record) => record.isPaid);
+    if (!payroll) {
+      toast.info('No paid payroll record exists yet. Process the salary before printing an official slip.');
+      return;
+    }
     const schoolName = user?.schoolName || 'SchoolOS Campus';
-    const now = new Date();
-    const monthYear = now.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' });
-    const issueDate = now.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' });
-    const basicSalary = Number(s.salary || 0);
-    const allowance = Math.round(basicSalary * 0.1);
-    const medicalAllowance = Math.round(basicSalary * 0.05);
-    const grossSalary = basicSalary + allowance + medicalAllowance;
-    const taxDeduction = basicSalary > 50000 ? Math.round(basicSalary * 0.02) : 0;
-    const netSalary = grossSalary - taxDeduction;
+    const monthYear = new Date(payroll.year, payroll.month - 1, 1).toLocaleDateString('en-PK', { month: 'long', year: 'numeric' });
+    const issueDate = payroll.paidDate
+      ? new Date(payroll.paidDate).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })
+      : '—';
+    const basicSalary = Number(payroll.basicSalary || 0);
+    const allowance = Number(payroll.allowances || 0);
+    const grossSalary = basicSalary + allowance;
+    const taxDeduction = Number(payroll.deductions || 0);
+    const netSalary = Number(payroll.netSalary || grossSalary - taxDeduction);
 
     const html = `<!doctype html>
 <html>
@@ -356,10 +399,9 @@ export default function Staff() {
       </thead>
       <tbody>
         <tr><td>Basic Salary</td><td style="text-align: right;">${basicSalary.toLocaleString()}</td></tr>
-        <tr><td>House Rent & Utility Allowance (10%)</td><td style="text-align: right;">${allowance.toLocaleString()}</td></tr>
-        <tr><td>Medical Allowance (5%)</td><td style="text-align: right;">${medicalAllowance.toLocaleString()}</td></tr>
+        <tr><td>Allowances</td><td style="text-align: right;">${allowance.toLocaleString()}</td></tr>
         <tr><td>Gross Salary</td><td style="text-align: right; font-weight: 700;">${grossSalary.toLocaleString()}</td></tr>
-        <tr><td>Tax / Standard Deduction</td><td style="text-align: right; color: #dc2626;">-${taxDeduction.toLocaleString()}</td></tr>
+        <tr><td>Recorded Deductions</td><td style="text-align: right; color: #dc2626;">-${taxDeduction.toLocaleString()}</td></tr>
         <tr class="total-row"><td>Net Payable Amount</td><td style="text-align: right; color: #16a34a;">PKR ${netSalary.toLocaleString()}</td></tr>
       </tbody>
     </table>
