@@ -636,7 +636,9 @@ model AccountEntry {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   schoolId      String
+  payrollId     String?  @unique
   school        School   @relation(fields: [schoolId], references: [id])
+  payroll       Payroll? @relation(fields: [payrollId], references: [id])
 
   @@index([schoolId, date])
   @@index([type])
@@ -681,8 +683,11 @@ model Payroll {
   school      School    @relation(fields: [schoolId], references: [id])
   staff       Staff?    @relation(fields: [staffId], references: [id])
   teacher     Teacher?  @relation(fields: [teacherId], references: [id])
+  accountEntry AccountEntry?
 
   @@index([schoolId, month, year])
+  @@unique([schoolId, teacherId, month, year])
+  @@unique([schoolId, staffId, month, year])
 }
 
 model Book {
