@@ -97,7 +97,14 @@ export default function StudentsLive() {
         toast.success(`${created} student(s) imported`);
       }
       await load();
-    } catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'Import failed'); }
+    } catch (e: any) {
+      const data = e?.response?.data;
+      const message = typeof data?.message === 'string' ? data.message : e?.message || 'Import failed';
+      const rowErrors = Array.isArray(data?.errors)
+        ? data.errors.slice(0, 3).map((item: any) => item.row ? `Row ${item.row}: ${item.message}` : item.message).join(' · ')
+        : '';
+      toast.error(rowErrors ? `${message} ${rowErrors}` : message);
+    }
     finally { setImporting(false); }
   };
 
