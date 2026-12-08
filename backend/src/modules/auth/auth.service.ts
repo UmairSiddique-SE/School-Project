@@ -322,7 +322,13 @@ export class AuthService {
     }
     if (!(await bcrypt.compare(dto.password, user.passwordHash)))
       throw new UnauthorizedException('Invalid Login ID or password');
-    if (!user.emailVerified) {
+    // Parent accounts are created by the school. On their first sign-in,
+    // the password plus the emailed login OTP verifies ownership of the
+    // registered email. Synthetic phone-based addresses cannot receive OTPs.
+    if (user.role === 'PARENT' && user.email.toLowerCase().endsWith('@parent.edu')) {
+      throw new BadRequestException('Your school has not added a deliverable parent email address. Please ask the school to update your contact email before signing in.');
+    }
+    if (!user.emailVerified && user.role !== 'PARENT') {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
@@ -481,7 +487,7 @@ export class AuthService {
     );
     const canAccessOnboarding = isAwaitingSchoolApproval || canContinueOnboarding;
     if (
-      !challenge.user.emailVerified ||
+      (!challenge.user.emailVerified && challenge.user.role !== 'PARENT') ||
       (!challenge.user.isActive && !canAccessOnboarding)
     ) {
       throw new UnauthorizedException('This account is not active for sign-in.');
@@ -518,7 +524,10 @@ export class AuthService {
     });
     await this.prisma.user.update({
       where: { id: challenge.userId },
-      data: { lastLoginAt: now },
+      data: {
+        lastLoginAt: now,
+        ...(challenge.user.role === 'PARENT' ? { emailVerified: true } : {}),
+      },
     });
     const tokens = await this.generateTokens(
       challenge.user.id,
