@@ -792,6 +792,7 @@ export class PeopleService {
       });
       await tx.trustedDevice.deleteMany({ where: { userId: accountId } });
       await tx.loginOtpChallenge.deleteMany({ where: { userId: accountId } });
+      await tx.refreshToken.deleteMany({ where: { userId: accountId } });
 
       return { id: parent.id, name: parent.name, email };
     });
