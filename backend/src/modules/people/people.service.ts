@@ -627,7 +627,7 @@ export class PeopleService {
 
   async createParent(schoolId: string, data: any) {
     const email = String(data.email || '').trim().toLowerCase();
-    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new BadRequestException('A valid parent email is required for OTP-verified Parent Portal access');
     }
     const password = String(data.password || '').trim();
