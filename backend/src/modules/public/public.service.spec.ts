@@ -117,7 +117,14 @@ describe('PublicService public school tenant responses', () => {
     const result = await service.resolveBySlug('example-school');
 
     expect(prisma.school.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-      where: { slug: 'example-school', deletedAt: null, isActive: true },
+      where: {
+        OR: [
+          { slug: 'example-school' },
+          { domain: 'example-school.schoolos.click' },
+        ],
+        deletedAt: null,
+        isActive: true,
+      },
     }));
     const query = prisma.school.findFirst.mock.calls[0][0];
     expect(query.select).toHaveProperty('subscription');
