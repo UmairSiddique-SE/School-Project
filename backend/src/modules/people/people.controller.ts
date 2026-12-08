@@ -38,6 +38,7 @@ export class PeopleController {
         where: { userId: account.id, schoolId: user.schoolId, deletedAt: null },
         include: {
           students: {
+            where: { student: { deletedAt: null } },
             include: {
               student: {
                 include: {

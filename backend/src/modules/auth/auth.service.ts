@@ -77,6 +77,8 @@ export class AuthService {
       roleFilter = { role: 'TEACHER' };
     } else if (requestedRole === 'STUDENT') {
       roleFilter = { role: 'STUDENT' };
+    } else if (requestedRole === 'PARENT') {
+      roleFilter = { role: 'PARENT' };
     } else if (requestedRole === 'IT_ADMIN') {
       roleFilter = { role: 'IT_ADMIN' };
     }
@@ -98,6 +100,42 @@ export class AuthService {
       },
       include: userInclude,
     });
+
+    // Parent contact numbers live on the Parent profile rather than
+    // necessarily on User.phone. Resolve them only inside an explicitly
+    // selected school, and reject ambiguous matches instead of guessing.
+    if (!user && requestedRole === 'PARENT' && rawIdentifier && targetSchoolId) {
+      const parentMatches = await this.prisma.parent.findMany({
+        where: {
+          schoolId: targetSchoolId,
+          deletedAt: null,
+          userId: { not: null },
+          OR: [
+            { phone: rawIdentifier },
+            { fatherMobile1: rawIdentifier },
+            { fatherMobile2: rawIdentifier },
+            { motherMobile: rawIdentifier },
+            { guardianMobile: rawIdentifier },
+          ],
+        },
+        select: { userId: true },
+        take: 2,
+      });
+      if (parentMatches.length > 1) {
+        throw new UnauthorizedException('This phone number matches multiple parent records. Please sign in using your registered email.');
+      }
+      if (parentMatches.length === 1 && parentMatches[0].userId) {
+        user = await this.prisma.user.findFirst({
+          where: {
+            id: parentMatches[0].userId,
+            schoolId: targetSchoolId,
+            role: 'PARENT',
+            deletedAt: null,
+          },
+          include: userInclude,
+        });
+      }
+    }
 
     if (!user) {
       user = await this.prisma.user.findFirst({
@@ -217,11 +255,6 @@ export class AuthService {
       }
     }
 
-    if (user.role === 'PARENT')
-      throw new UnauthorizedException(
-        'Parent accounts do not have portal login access',
-      );
-
     if (requestedRole) {
       if (requestedRole === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
         throw new UnauthorizedException('This login is strictly for Super Administrators.');
@@ -234,6 +267,9 @@ export class AuthService {
       }
       if ((requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') && !['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role)) {
         throw new UnauthorizedException('This login is strictly for School Staff and Administrators. Teachers and Students must use their respective portals.');
+      }
+      if (requestedRole === 'PARENT' && user.role !== 'PARENT') {
+        throw new UnauthorizedException('This login is strictly for Parents. Please use the correct portal.');
       }
       if (requestedRole === 'IT_ADMIN' && user.role !== 'IT_ADMIN') {
         throw new UnauthorizedException('This login is strictly for IT Administrators.');
@@ -322,7 +358,13 @@ export class AuthService {
     }
     if (!(await bcrypt.compare(dto.password, user.passwordHash)))
       throw new UnauthorizedException('Invalid Login ID or password');
-    if (!user.emailVerified) {
+    // Parent accounts are created by the school. On their first sign-in,
+    // the password plus the emailed login OTP verifies ownership of the
+    // registered email. Synthetic phone-based addresses cannot receive OTPs.
+    if (user.role === 'PARENT' && user.email.toLowerCase().endsWith('@parent.edu')) {
+      throw new BadRequestException('Your school has not added a deliverable parent email address. Please ask the school to update your contact email before signing in.');
+    }
+    if (!user.emailVerified && user.role !== 'PARENT') {
       throw new UnauthorizedException('Please verify your email before signing in');
     }
 
@@ -481,7 +523,7 @@ export class AuthService {
     );
     const canAccessOnboarding = isAwaitingSchoolApproval || canContinueOnboarding;
     if (
-      !challenge.user.emailVerified ||
+      (!challenge.user.emailVerified && challenge.user.role !== 'PARENT') ||
       (!challenge.user.isActive && !canAccessOnboarding)
     ) {
       throw new UnauthorizedException('This account is not active for sign-in.');
@@ -518,7 +560,10 @@ export class AuthService {
     });
     await this.prisma.user.update({
       where: { id: challenge.userId },
-      data: { lastLoginAt: now },
+      data: {
+        lastLoginAt: now,
+        ...(challenge.user.role === 'PARENT' ? { emailVerified: true } : {}),
+      },
     });
     const tokens = await this.generateTokens(
       challenge.user.id,
