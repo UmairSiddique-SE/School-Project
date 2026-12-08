@@ -110,23 +110,25 @@ export class PendingSchoolRegistrationService {
     }
 
 
-    // A portal slug must be unique across both active schools and pending requests.
-    let schoolSlug = requestedSchoolSlug;
-    let suffix = 2;
-    while (true) {
-      const [existingSchool, existingPending] = await Promise.all([
-        this.prisma.school.findUnique({
-          where: { slug: schoolSlug },
-          select: { id: true },
-        }),
-        this.prisma.pendingSchoolRegistration.findUnique({
-          where: { schoolSlug },
-          select: { id: true },
-        }),
-      ]);
-      if (!existingSchool && !existingPending) break;
-      schoolSlug = `${requestedSchoolSlug}-${suffix++}`;
+    // A requested tenant URL must be explicit and predictable. Never silently
+    // assign a different URL: the applicant may have already shared the chosen
+    // address, and suffixing it can create a tenant they did not request.
+    const [existingSchool, existingPending] = await Promise.all([
+      this.prisma.school.findUnique({
+        where: { slug: requestedSchoolSlug },
+        select: { id: true },
+      }),
+      this.prisma.pendingSchoolRegistration.findUnique({
+        where: { schoolSlug: requestedSchoolSlug },
+        select: { id: true },
+      }),
+    ]);
+    if (existingSchool || existingPending) {
+      throw new ConflictException(
+        'This school URL is already in use. Please choose a different subdomain.',
+      );
     }
+    const schoolSlug = requestedSchoolSlug;
 
     const passwordHash = await bcrypt.hash(dto.adminPassword, 12);
     const otp = String(randomInt(100000, 1000000));
