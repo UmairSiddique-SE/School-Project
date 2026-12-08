@@ -747,7 +747,7 @@ export class PeopleService {
     if (!parent) throw new NotFoundException('Parent record not found');
 
     const email = String(data?.email || '').trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.endsWith('@parent.edu') || /_parent@school\\.edu\\.pk$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith('@parent.edu') || /_parent@school\.edu\.pk$/.test(email)) {
       throw new BadRequestException('Enter a real, deliverable parent email address.');
     }
     const password = String(data?.password || '').trim();
