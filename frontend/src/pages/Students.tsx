@@ -3716,7 +3716,6 @@ _Please keep these credentials safe._`;
                   <p className="text-[11px] text-violet-900">Parent sign-in: <span className="font-mono font-bold">{window.location.origin}/{user?.schoolSlug || ''}/login?role=parent</span>. A 6-digit email verification code is required.</p>
                 </div>
               )}
-              </div>
 
               {/* WhatsApp Direct Send & Another Number */}
               <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/20 p-3.5 space-y-2.5">
