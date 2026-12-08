@@ -298,14 +298,15 @@ export default function Students() {
   const [form, setForm] = useState<FormState>(emptyForm());
 
   const calculateNextRollNo = (targetSectionId: string, currentStudents: Student[]) => {
-    if (!targetSectionId) return '1';
+    if (!targetSectionId) return 'ST0001-1';
     const inSection = currentStudents.filter((s) => s.sectionId === targetSectionId && !s.deletedAt);
     let maxRoll = 0;
     for (const s of inSection) {
-      const num = parseInt(String(s.rollNo || '').replace(/\D/g, ''), 10);
+      const match = String(s.rollNo || '').match(/(\d+)/);
+      const num = match ? parseInt(match[1], 10) : 0;
       if (!isNaN(num) && num > maxRoll) maxRoll = num;
     }
-    return String(maxRoll + 1);
+    return `ST${String(maxRoll + 1).padStart(4, '0')}-1`;
   };
 
   const validateStep = (stepNumber: number): { valid: boolean; error?: string } => {
@@ -1727,11 +1728,11 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                   </select>
                 </Field>
 
-                <Field label="Roll Number">
+                <Field label="Student code (roll ID)">
                   <div className="relative">
                     <input
                       className={`${inputClass} font-mono font-bold text-cyan-600`}
-                      placeholder="e.g. 1, 2, 3..."
+                      placeholder="ST0001-1"
                       value={form.rollNo}
                       onChange={(e) => update('rollNo', e.target.value)}
                     />
@@ -1975,9 +1976,9 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-base font-black text-white">Father Information</h2>
+                      <h2 className="text-base font-black text-white">Family Information</h2>
                       <span className="text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-900/20 text-white px-2.5 py-0.5 rounded-full border border-white/30">
-                        Primary Parent
+                        Parent / Guardian
                       </span>
                     </div>
                     <p className="text-xs text-blue-100 font-normal">Primary contact numbers used for SMS alerts, attendance, and fee notices.</p>
@@ -2074,6 +2075,17 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                       placeholder="0321-7654321"
                       value={form.fatherMobile2}
                       onChange={(e) => update('fatherMobile2', formatPhone(e.target.value))}
+                    />
+                  </Field>
+
+                  <Field label="Mother Mobile (Optional)">
+                    <input
+                      inputMode="numeric"
+                      maxLength={12}
+                      className={`${inputClass} font-mono`}
+                      placeholder="0300-1234567"
+                      value={form.motherMobile}
+                      onChange={(e) => update('motherMobile', formatPhone(e.target.value))}
                     />
                   </Field>
 
@@ -2194,102 +2206,6 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
               </div>
             </div>
 
-            {/* Mother Information Card */}
-            <div className="rounded-3xl border border-violet-500/30 bg-card shadow-sm overflow-hidden transition-all hover:shadow-md">
-              <div className="bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 px-6 py-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-2xl bg-white dark:bg-slate-900/20 flex items-center justify-center shrink-0">
-                    <HeartPulse size={20} className="text-white" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-black text-white">Mother Information</h2>
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-900/20 text-white px-2.5 py-0.5 rounded-full border border-white/30">
-                        Family Record
-                      </span>
-                    </div>
-                    <p className="text-xs text-purple-100 font-normal">Mother name, status, contact, and CNIC number.</p>
-                  </div>
-                </div>
-
-                {/* Mother Status Toggle */}
-                <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900/20 backdrop-blur-sm p-1 rounded-2xl border border-white/30">
-                  <button
-                    type="button"
-                    onClick={() => update('motherStatus', 'ALIVE')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                      form.motherStatus === 'ALIVE'
-                        ? 'bg-white dark:bg-slate-900 text-purple-900 shadow-sm'
-                        : 'text-white/80 hover:text-white'
-                    }`}
-                  >
-                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                    Alive
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => update('motherStatus', 'DECEASED')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                      form.motherStatus === 'DECEASED'
-                        ? 'bg-rose-600 text-white shadow-sm'
-                        : 'text-white/80 hover:text-white'
-                    }`}
-                  >
-                    <span className="h-2 w-2 rounded-full bg-rose-200" />
-                    Deceased
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-6 sm:p-8 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Field label={form.motherStatus === 'DECEASED' ? 'Mother Name (Late)' : 'Mother Full Name'}>
-                    <input
-                      className={inputClass}
-                      placeholder="e.g. Parveen Bibi"
-                      value={form.motherName}
-                      onChange={(e) => update('motherName', e.target.value)}
-                    />
-                  </Field>
-
-                  <Field label="Mother Mobile Number">
-                    <input
-                      inputMode="numeric"
-                      maxLength={12}
-                      className={`${inputClass} font-mono`}
-                      placeholder="0300-1234567"
-                      value={form.motherMobile}
-                      onChange={(e) => update('motherMobile', formatPhone(e.target.value))}
-                    />
-                  </Field>
-
-                  <Field label="Mother CNIC">
-                    <input
-                      inputMode="numeric"
-                      maxLength={15}
-                      className={`${inputClass} font-mono`}
-                      placeholder="35201-xxxxxxx-x"
-                      value={form.motherCnic}
-                      onChange={(e) => update('motherCnic', formatCnic(e.target.value))}
-                    />
-                  </Field>
-
-                  {/* Mother Occupation Dropdown */}
-                  <Field label="Mother Occupation">
-                    <select
-                      className={inputClass}
-                      value={form.motherOccupation}
-                      onChange={(e) => update('motherOccupation', e.target.value)}
-                    >
-                      <option value="">Select Mother Occupation</option>
-                      {motherOccupations.map((occ) => (
-                        <option key={occ} value={occ}>{occ}</option>
-                      ))}
-                    </select>
-                  </Field>
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* ══════════════════════════════════════════════════════════ */}
@@ -2514,105 +2430,6 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                   <span className="font-mono font-bold text-emerald-950">{candidateLoginId}</span>, their Admission Number, or their official Email{' '}
                   <span className="font-mono font-bold text-emerald-950">{candidateEmail}</span> with this password.
                 </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════ */}
-          {/* SECTION 6: SUBMITTED DOCUMENTS & ADMISSION CHECKLIST      */}
-          {/* ══════════════════════════════════════════════════════════ */}
-          <div className="rounded-3xl border border-teal-500/30 bg-card shadow-sm overflow-hidden transition-all hover:shadow-md">
-            <div className="bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-700 px-6 py-4 text-white flex items-center justify-between shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-2xl bg-white dark:bg-slate-900/20 flex items-center justify-center shrink-0">
-                  <CheckSquare size={20} className="text-white" />
-                </div>
-                <div>
-                  <h2 className="text-base font-black text-white flex items-center gap-2">
-                    Submitted Documents & File Verification Checklist
-                  </h2>
-                  <p className="text-xs text-teal-100 font-normal">
-                    Mark physical documents received from parent/guardian for official student record file.
-                  </p>
-                </div>
-              </div>
-              <span className="text-[11px] font-black uppercase tracking-wider bg-white dark:bg-slate-900/20 text-white px-3 py-1 rounded-full border border-white/30 shrink-0">
-                Documents File
-              </span>
-            </div>
-
-            <div className="p-6 sm:p-8 space-y-4">
-              <p className="text-xs font-semibold text-slate-600 mb-2">
-                Select all physical document proofs collected during the admission verification process:
-              </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  {
-                    key: 'bForm' as const,
-                    title: 'NADRA B-Form / Birth Certificate Copy',
-                    desc: 'Clear copy of official NADRA B-Form / Registration',
-                  },
-                  {
-                    key: 'fatherCnic' as const,
-                    title: 'Father CNIC / National ID Card Copy',
-                    desc: 'Valid Pakistani CNIC / Overseas NICOP photocopy',
-                  },
-                  {
-                    key: 'motherOrGuardianCnic' as const,
-                    title: 'Mother / Guardian CNIC Copy',
-                    desc: 'Secondary parent or legal guardian identity proof',
-                  },
-                  {
-                    key: 'photos' as const,
-                    title: 'Passport Size Photographs (3 Attested)',
-                    desc: 'Recent blue-background passport-size photographs',
-                  },
-                  {
-                    key: 'leavingCertificate' as const,
-                    title: 'School Leaving Certificate (SLC)',
-                    desc: 'Original transfer certificate from previous institution',
-                  },
-                  {
-                    key: 'academicRecord' as const,
-                    title: 'Previous Progress Report / Marksheet',
-                    desc: 'Previous class report card or result gazette',
-                  },
-                  {
-                    key: 'admissionFormSigned' as const,
-                    title: 'Signed Official Admission Application Form',
-                    desc: 'Undertaking & code of conduct signed by parent',
-                  },
-                ].map((item) => {
-                  const isChecked = checklist[item.key];
-                  return (
-                    <label
-                      key={item.key}
-                      className={`flex items-start gap-3 p-4 rounded-2xl border transition cursor-pointer select-none ${
-                        isChecked
-                          ? 'border-cyan-500 bg-cyan-50/70 shadow-sm'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:bg-slate-900'
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={(e) =>
-                          setChecklist((prev) => ({ ...prev, [item.key]: e.target.checked }))
-                        }
-                        className="mt-1 h-5 w-5 rounded accent-cyan-600 shrink-0 cursor-pointer"
-                      />
-                      <div className="flex-1">
-                        <span className={`text-xs font-bold block ${isChecked ? 'text-cyan-950' : 'text-slate-800'}`}>
-                          {item.title}
-                        </span>
-                        <span className="text-[11px] text-slate-500 block mt-0.5">
-                          {item.desc}
-                        </span>
-                      </div>
-                    </label>
-                  );
-                })}
               </div>
             </div>
           </div>
