@@ -4,6 +4,16 @@ import { Mail, Plus, Edit2, X, Eye, Trash2, Loader2, Copy, RefreshCw, Send } fro
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 
+interface EmailStatus {
+  configured: boolean;
+  senderConfigured: boolean;
+  connected: boolean;
+  sender: string | null;
+  host: string;
+  port: number;
+  checkedAt: string;
+}
+
 interface Template {
   id: string;
   name: string;
@@ -31,6 +41,8 @@ export default function EmailTemplates() {
   const [selected, setSelected] = useState<Template | null>(null);
   const [form, setForm] = useState({ name: '', subject: '', category: 'Onboarding', body: '' });
   const [saving, setSaving] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
+  const [checkingEmail, setCheckingEmail] = useState(false);
 
   const fetchTemplates = () => {
     setLoading(true);
@@ -40,7 +52,29 @@ export default function EmailTemplates() {
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { fetchTemplates(); }, []);
+  const checkEmailConnection = async () => {
+    setCheckingEmail(true);
+    try {
+      const response = await apiClient.get('/admin/email-status');
+      setEmailStatus(response.data);
+      if (response.data?.connected) {
+        toast.success('SMTP connection verified. Send a test email to confirm delivery.');
+      } else {
+        toast.error(response.data?.configured
+          ? 'SMTP credentials are present, but the connection could not be verified.'
+          : 'SMTP credentials are missing from the backend environment.');
+      }
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Could not check the email provider connection.');
+    } finally {
+      setCheckingEmail(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTemplates();
+    void checkEmailConnection();
+  }, []);
 
   const openEdit = (t: Template) => {
     setSelected(t);
@@ -117,6 +151,28 @@ export default function EmailTemplates() {
           </button>
         </div>
       </div>
+
+      {emailStatus && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${emailStatus.connected ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'}`}>
+              <Mail size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-foreground">SMTP connection</p>
+              <p className="text-xs text-muted-foreground truncate">
+                {emailStatus.connected ? (emailStatus.senderConfigured ? 'Connected' : 'Connected · sender address missing') : emailStatus.configured ? 'Credentials found · connection failed' : 'Credentials missing'}
+                {emailStatus.sender ? ` · Sender: ${emailStatus.sender}` : ''}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">Connection check only. Send a test email below to verify message submission.</p>
+            </div>
+          </div>
+          <button onClick={() => void checkEmailConnection()} disabled={checkingEmail} className="inline-flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-xs font-bold text-foreground hover:bg-accent disabled:opacity-60">
+            <RefreshCw size={13} className={checkingEmail ? 'animate-spin' : ''} />
+            {checkingEmail ? 'Checking…' : 'Check Connection'}
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex h-64 items-center justify-center"><Loader2 size={32} className="animate-spin text-primary" /></div>
