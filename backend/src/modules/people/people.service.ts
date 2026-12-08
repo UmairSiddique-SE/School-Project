@@ -631,17 +631,63 @@ export class PeopleService {
       throw new BadRequestException('A valid parent email is required for OTP-verified Parent Portal access');
     }
     const password = String(data.password || '').trim();
-    if (password.length < 12) throw new BadRequestException('A password of at least 12 characters is required');
-    const passwordHash = await bcrypt.hash(password, 12);
+
     return this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { name: data.name, email, passwordHash, role: 'PARENT', schoolId } });
-      const parent = await tx.parent.create({ data: { name: data.name, email, phone: data.phone, relation: data.relation || 'Parent', schoolId, userId: user.id } });
-      if (data.studentId) {
-        const student = await tx.student.findFirst({ where: { id: data.studentId, schoolId, deletedAt: null } });
-        if (!student) throw new BadRequestException('Selected student does not belong to this school');
-        await tx.studentParent.create({ data: { parentId: parent.id, studentId: student.id, isPrimary: true } });
+      let user = await tx.user.findUnique({ where: { email } });
+      let parent: any = null;
+      const reusedAccount = Boolean(user);
+
+      if (user) {
+        if (user.schoolId !== schoolId || user.role !== 'PARENT' || !user.isActive || user.deletedAt) {
+          throw new ConflictException('This email is already linked to another or inactive account');
+        }
+        parent = await tx.parent.findFirst({
+          where: { userId: user.id, schoolId, deletedAt: null },
+        });
+      } else {
+        if (password.length < 12) {
+          throw new BadRequestException('A password of at least 12 characters is required');
+        }
+        const passwordHash = await bcrypt.hash(password, 12);
+        user = await tx.user.create({
+          data: { name: data.name, email, passwordHash, role: 'PARENT', schoolId },
+        });
       }
-      return parent;
+
+      if (!parent) {
+        parent = await tx.parent.create({
+          data: {
+            name: data.name,
+            email,
+            phone: data.phone,
+            relation: data.relation || 'Parent',
+            schoolId,
+            userId: user.id,
+          },
+        });
+      }
+
+      if (data.studentId) {
+        const student = await tx.student.findFirst({
+          where: { id: data.studentId, schoolId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!student) throw new BadRequestException('Selected student does not belong to this school');
+        const existingLink = await tx.studentParent.findFirst({
+          where: { parentId: parent.id, studentId: student.id },
+          select: { id: true },
+        });
+        if (!existingLink) {
+          await tx.studentParent.create({
+            data: { parentId: parent.id, studentId: student.id, isPrimary: true },
+          });
+        }
+      }
+
+      return {
+        parent,
+        credentials: { email, password: reusedAccount ? null : password, reusedAccount },
+      };
     });
   }
 
