@@ -1,7 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { PendingSchoolRegistrationService } from './pending-school-registration.service';
 import { RegisterSchoolDto } from './dto/auth.dto';
+import { isReservedSchoolSubdomain } from '../../common/utils/tenant-origin';
 
 @Injectable()
 export class SchoolRegistrationService {
@@ -28,6 +29,9 @@ export class SchoolRegistrationService {
 
   async register(dto: RegisterSchoolDto) {
     const requestedSlug = dto.schoolSlug.trim().toLowerCase();
+    if (isReservedSchoolSubdomain(requestedSlug)) {
+      throw new BadRequestException('This school URL is reserved by SchoolOS. Please choose a different subdomain.');
+    }
     const email = dto.adminEmail.trim().toLowerCase();
     const existingUser = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existingUser) throw new ConflictException('Email already registered');
