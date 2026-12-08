@@ -545,7 +545,8 @@ export class PeopleService {
           admissionNo,
           fullEmail: email,
           password: generatedPassword,
-          parentEmail: parentEmailForCredentials,\n          parentPassword: generatedParentPassword,
+          parentEmail: parentEmailForCredentials,
+          parentPassword: generatedParentPassword,
         },
       };
     } catch (error: any) {
