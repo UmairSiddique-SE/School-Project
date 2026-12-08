@@ -50,6 +50,7 @@ type FormState = {
 
   // Father Details
   fatherName: string;
+  parentEmail: string;
   fatherMobile1: string;
   fatherMobile2: string;
   fatherWhatsapp: string;
@@ -180,6 +181,7 @@ const emptyForm = (): FormState => ({
   avatarUrl: '',
 
   fatherName: '',
+  parentEmail: '',
   fatherMobile1: '',
   fatherMobile2: '',
   fatherWhatsapp: '',
@@ -286,8 +288,8 @@ export default function Students() {
   });
 
   // Success Banner after admission & Modal Dialog
-  const [lastAdmitted, setLastAdmitted] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string } } | null>(null);
-  const [admittedModal, setAdmittedModal] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string } } | null>(null);
+  const [lastAdmitted, setLastAdmitted] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string; parentEmail?: string | null; parentPassword?: string | null } } | null>(null);
+  const [admittedModal, setAdmittedModal] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string; parentEmail?: string | null; parentPassword?: string | null } } | null>(null);
 
   // Move / Transfer state
   const [moveMode, setMoveMode] = useState<'promote' | 'transfer' | null>(null);
@@ -357,6 +359,9 @@ export default function Students() {
       }
       if (form.motherCnic && (!cnicValid(form.motherCnic) || form.motherCnic.replace(/\D/g, '').length !== 13)) {
         return { valid: false, error: 'Mother CNIC must contain 13 digits (35201-xxxxxxx-x)' };
+      }
+      if (form.parentEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.parentEmail.trim())) {
+        return { valid: false, error: 'Enter a valid Parent/Guardian email for Parent Portal access' };
       }
       return { valid: true };
     }
@@ -527,6 +532,7 @@ export default function Students() {
       dateOfBirth: student.dateOfBirth ? String(student.dateOfBirth).slice(0, 10) : '',
 
       fatherName: primaryParent?.fatherName || '',
+      parentEmail: primaryParent?.email || '',
       fatherMobile1: formatPhone(primaryParent?.fatherMobile1 || ''),
       fatherMobile2: formatPhone(primaryParent?.fatherMobile2 || ''),
       fatherWhatsapp: formatPhone(primaryParent?.fatherWhatsapp || ''),
@@ -796,6 +802,7 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
 
         // Father Information
         fatherName: form.fatherName.trim() || undefined,
+        parentEmail: form.parentEmail.trim().toLowerCase() || undefined,
         fatherMobile1: form.fatherMobile1 || undefined,
         fatherMobile2: form.fatherMobile2 || undefined,
         fatherCnic: form.fatherCnic || undefined,
@@ -2048,6 +2055,17 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                       placeholder="0300-1234567"
                       value={form.fatherMobile1}
                       onChange={(e) => update('fatherMobile1', formatPhone(e.target.value))}
+                    />
+                  </Field>
+
+                  <Field label="Parent / Guardian Email (for Parent Portal)">
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      className={inputClass}
+                      placeholder="parent@example.com"
+                      value={form.parentEmail}
+                      onChange={(e) => update('parentEmail', e.target.value)}
                     />
                   </Field>
 
