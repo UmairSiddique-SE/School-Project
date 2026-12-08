@@ -77,6 +77,8 @@ export class AuthService {
       roleFilter = { role: 'TEACHER' };
     } else if (requestedRole === 'STUDENT') {
       roleFilter = { role: 'STUDENT' };
+    } else if (requestedRole === 'PARENT') {
+      roleFilter = { role: 'PARENT' };
     } else if (requestedRole === 'IT_ADMIN') {
       roleFilter = { role: 'IT_ADMIN' };
     }
@@ -217,11 +219,6 @@ export class AuthService {
       }
     }
 
-    if (user.role === 'PARENT')
-      throw new UnauthorizedException(
-        'Parent accounts do not have portal login access',
-      );
-
     if (requestedRole) {
       if (requestedRole === 'SUPER_ADMIN' && user.role !== 'SUPER_ADMIN') {
         throw new UnauthorizedException('This login is strictly for Super Administrators.');
@@ -234,6 +231,9 @@ export class AuthService {
       }
       if ((requestedRole === 'SCHOOL_ADMIN' || requestedRole === 'ADMIN') && !['SCHOOL_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'].includes(user.role)) {
         throw new UnauthorizedException('This login is strictly for School Staff and Administrators. Teachers and Students must use their respective portals.');
+      }
+      if (requestedRole === 'PARENT' && user.role !== 'PARENT') {
+        throw new UnauthorizedException('This login is strictly for Parents. Please use the correct portal.');
       }
       if (requestedRole === 'IT_ADMIN' && user.role !== 'IT_ADMIN') {
         throw new UnauthorizedException('This login is strictly for IT Administrators.');
