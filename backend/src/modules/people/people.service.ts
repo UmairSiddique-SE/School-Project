@@ -765,27 +765,33 @@ export class PeopleService {
 
     const passwordHash = await bcrypt.hash(password, 12);
     return this.prisma.$transaction(async (tx) => {
-      if (!parent.userId) {
-        throw new ConflictException('This parent record has no linked login account. Create a parent account first.');
-      }
-      const account = await tx.user.findFirst({
-        where: { id: parent.userId, schoolId, role: 'PARENT', deletedAt: null },
-        select: { id: true, isActive: true },
-      });
-      if (!account || !account.isActive) {
-        throw new ConflictException('The linked parent login account is inactive. Contact support before reactivating it.');
+      let accountId = parent.userId;
+      if (accountId) {
+        const account = await tx.user.findFirst({
+          where: { id: accountId, schoolId, role: 'PARENT', deletedAt: null },
+          select: { id: true, isActive: true },
+        });
+        if (!account || !account.isActive) {
+          throw new ConflictException('The linked parent login account is inactive. Contact support before reactivating it.');
+        }
+        await tx.user.update({
+          where: { id: account.id },
+          data: { email, passwordHash, emailVerified: false },
+        });
+      } else {
+        const account = await tx.user.create({
+          data: { name: parent.name, email, passwordHash, role: 'PARENT', schoolId, emailVerified: false },
+          select: { id: true },
+        });
+        accountId = account.id;
       }
 
-      await tx.user.update({
-        where: { id: account.id },
-        data: { email, passwordHash, emailVerified: false },
-      });
       await tx.parent.update({
         where: { id: parent.id },
-        data: { email },
+        data: { email, userId: accountId },
       });
-      await tx.trustedDevice.deleteMany({ where: { userId: account.id } });
-      await tx.loginOtpChallenge.deleteMany({ where: { userId: account.id } });
+      await tx.trustedDevice.deleteMany({ where: { userId: accountId } });
+      await tx.loginOtpChallenge.deleteMany({ where: { userId: accountId } });
 
       return { id: parent.id, name: parent.name, email };
     });
