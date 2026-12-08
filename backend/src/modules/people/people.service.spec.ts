@@ -46,7 +46,7 @@ describe('PeopleService parent account credentials', () => {
         findUnique: jest.fn().mockResolvedValue(existingParentUser),
       },
       student: { create: jest.fn().mockResolvedValue({ id: 'student-1' }) },
-      parent: { create: jest.fn().mockResolvedValue({ id: 'parent-1' }) },
+      parent: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'parent-1' }) },
       studentParent: { create: jest.fn().mockResolvedValue({}) },
     };
     const prisma = {
