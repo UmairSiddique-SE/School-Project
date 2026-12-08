@@ -79,7 +79,10 @@ describe('PendingSchoolRegistrationService', () => {
       requestedPlan: 'PROFESSIONAL',
     })).rejects.toThrow('This school URL is already in use');
 
-    expect(prisma.pendingSchoolRegistration.findUnique).not.toHaveBeenCalled();
+    expect(prisma.pendingSchoolRegistration.findUnique).toHaveBeenCalledWith({
+      where: { schoolSlug: 'green-valley' },
+      select: { id: true },
+    });
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
