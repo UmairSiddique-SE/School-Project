@@ -2,10 +2,13 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 type Theme = 'light' | 'dark';
+type ThemeMode = 'light' | 'dark' | 'system';
 
 interface ThemeContextType {
   theme: Theme;
+  mode: ThemeMode;
   setTheme: (theme: Theme) => void;
+  setMode: (mode: ThemeMode) => void;
   toggleTheme: () => void;
 }
 
@@ -28,16 +31,36 @@ const isPublicRoute = (pathname: string) =>
   pathname.endsWith('/offline') ||
   /^\/[^/]+\/login$/.test(pathname);
 
+function getSystemTheme(): Theme {
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { pathname } = useLocation();
-  const [theme, setTheme] = useState<Theme>(() => {
+  const [mode, setModeState] = useState<ThemeMode>(() => {
     try {
-      return window.localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
-    } catch (error) {
-      console.warn('Could not read the saved SchoolOS theme preference.', error);
+      const saved = window.localStorage.getItem('theme');
+      if (saved === 'dark' || saved === 'light' || saved === 'system') return saved;
+      return 'light';
+    } catch {
       return 'light';
     }
   });
+
+  const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => setSystemTheme(e.matches ? 'dark' : 'light');
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  const theme: Theme = mode === 'system' ? systemTheme : mode;
 
   useEffect(() => {
     if (pathname === '/') return;
@@ -49,15 +72,19 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     if (!isPublicRoute(pathname)) {
       try {
-        window.localStorage.setItem('theme', theme);
-      } catch (error) {
-        console.warn('Could not save the SchoolOS theme preference.', error);
+        window.localStorage.setItem('theme', mode);
+      } catch {
+        // ignore storage errors
       }
     }
-  }, [pathname, theme]);
+  }, [pathname, theme, mode]);
+
+  const setTheme = (next: Theme) => setModeState(next);
+  const setMode = (next: ThemeMode) => setModeState(next);
+  const toggleTheme = () => setModeState(theme === 'light' ? 'dark' : 'light');
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme: () => setTheme((current) => current === 'light' ? 'dark' : 'light') }}>
+    <ThemeContext.Provider value={{ theme, mode, setTheme, setMode, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
