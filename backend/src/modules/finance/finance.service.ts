@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 
 const FEE_FREQUENCIES = new Set(['ONE_TIME', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY']);
@@ -12,7 +12,7 @@ export class FinanceService {
 
   async getFeeStructures(schoolId: string, user?: any) {
     const where: any = { schoolId };
-    if (user?.role !== 'SCHOOL_ADMIN') {
+    if (!['SCHOOL_ADMIN', 'ACCOUNTANT'].includes(user?.role)) {
       where.isActive = true;
       const studentIds = await this.getStudentIdsForUser(user);
       if (!studentIds.length) return [];
@@ -54,7 +54,7 @@ export class FinanceService {
   }
 
   async getPaymentsForUser(user: any) {
-    if (user?.role === 'SCHOOL_ADMIN') return this.getPayments(user.schoolId);
+    if (['SCHOOL_ADMIN', 'ACCOUNTANT'].includes(user?.role)) return this.getPayments(user.schoolId);
     const studentIds = await this.getStudentIdsForUser(user);
     if (!studentIds.length) return [];
     return this.prisma.feePayment.findMany({
@@ -81,26 +81,22 @@ export class FinanceService {
     });
   }
 
-  async collectFee(schoolId: string, data: any) {
-    const studentId = String(data?.studentId || '').trim();
-    const student = await this.prisma.student.findFirst({ where: { id: studentId, schoolId, deletedAt: null }, select: { id: true, sectionId: true } });
-    if (!student) throw new NotFoundException('Student not found in this school');
-    let structure: any = null;
-    if (data?.feeStructureId) {
-      structure = await this.prisma.feeStructure.findFirst({ where: { id: data.feeStructureId, schoolId, isActive: true } });
-      if (!structure) throw new NotFoundException('Fee structure not found or inactive');
-      if (structure.classId) {
-        const section = student.sectionId
-          ? await this.prisma.section.findFirst({ where: { id: student.sectionId, class: { schoolId }, deletedAt: null }, select: { classId: true } })
-          : null;
-        if (!section || structure.classId !== section.classId) throw new BadRequestException("Selected fee structure is not assigned to this student's class");
-      }
+  async collectFee(schoolId: string, data: any, idempotencyKey?: string) {
+    const key = String(idempotencyKey || '').trim() || null;
+    if (key && (!/^[A-Za-z0-9._:-]{8,128}$/.test(key))) {
+      throw new BadRequestException('Invalid payment idempotency key');
     }
+
+    const studentId = String(data?.studentId || '').trim();
     const amount = Number(data?.amountDue ?? data?.amount);
     const totalPaid = Number(data?.amountPaid);
     const discount = data?.discount === undefined || data?.discount === '' ? 0 : Number(data.discount);
     const fine = data?.fine === undefined || data?.fine === '' ? 0 : Number(data.fine);
     const method = String(data?.method || 'CASH').trim().toUpperCase();
+    const dueDate = data?.dueDate ? new Date(data.dueDate) : null;
+    const remarks = data?.remarks?.trim() || null;
+    const feeStructureId = data?.feeStructureId || null;
+
     if (![amount, totalPaid, discount, fine].every(Number.isFinite)) throw new BadRequestException('Fee amounts must be valid numbers');
     if (amount <= 0) throw new BadRequestException('Amount due must be greater than zero');
     if (totalPaid < 0 || discount < 0 || fine < 0) throw new BadRequestException('Discount, fine and payment cannot be negative');
@@ -108,28 +104,107 @@ export class FinanceService {
     if (!PAYMENT_METHODS.has(method)) throw new BadRequestException('Invalid payment method');
     const payable = amount - discount + fine;
     if (totalPaid > payable) throw new BadRequestException('Amount paid cannot exceed the final payable amount');
-    const status = totalPaid >= payable ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'PENDING';
-    let dueDate: Date | null = null;
-    if (data?.dueDate) {
-      dueDate = new Date(data.dueDate);
-      if (Number.isNaN(dueDate.getTime())) throw new BadRequestException('Invalid due date');
+    if (dueDate && Number.isNaN(dueDate.getTime())) throw new BadRequestException('Invalid due date');
+
+    const existingRequestMatches = (existing: any) => {
+      const sameDueDate = (!existing.dueDate && !dueDate) ||
+        (Boolean(existing.dueDate) && Boolean(dueDate) && new Date(existing.dueDate).getTime() === dueDate!.getTime());
+      const matches =
+        existing.schoolId === schoolId &&
+        existing.studentId === studentId &&
+        (existing.feeStructureId || null) === feeStructureId &&
+        Number(existing.amount) === amount &&
+        Number(existing.discount || 0) === discount &&
+        Number(existing.fine || 0) === fine &&
+        Number(existing.totalPaid) === totalPaid &&
+        String(existing.method || '').toUpperCase() === method &&
+        sameDueDate &&
+        (existing.remarks || null) === remarks;
+      if (!matches) {
+        throw new ConflictException('This payment request key was already used for different payment details.');
+      }
+      return existing;
+    };
+
+    // A replay of an already committed payment returns the original receipt.
+    if (key) {
+      const existing = await this.prisma.feePayment.findUnique({ where: { idempotencyKey: key } });
+      if (existing) return existingRequestMatches(existing);
     }
+
+    const student = await this.prisma.student.findFirst({
+      where: { id: studentId, schoolId, deletedAt: null },
+      select: { id: true, sectionId: true },
+    });
+    if (!student) throw new NotFoundException('Student not found in this school');
+
+    let structure: any = null;
+    if (feeStructureId) {
+      structure = await this.prisma.feeStructure.findFirst({
+        where: { id: feeStructureId, schoolId, isActive: true },
+      });
+      if (!structure) throw new NotFoundException('Fee structure not found or inactive');
+      if (structure.classId) {
+        const section = student.sectionId
+          ? await this.prisma.section.findFirst({
+              where: { id: student.sectionId, class: { schoolId }, deletedAt: null },
+              select: { classId: true },
+            })
+          : null;
+        if (!section || structure.classId !== section.classId) {
+          throw new BadRequestException("Selected fee structure is not assigned to this student's class");
+        }
+      }
+    }
+
+    const status = totalPaid >= payable ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'PENDING';
     const receiptNo = `FEE-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${randomUUID().slice(0, 8).toUpperCase()}`;
     const paidDate = totalPaid > 0 ? new Date() : null;
 
-    // Store the receipt and its accounting entry together. If either write fails,
-    // the transaction rolls back so finance summaries cannot drift from receipts.
-    return this.prisma.$transaction(async (tx) => {
-      const payment = await tx.feePayment.create({
-        data: { amount, discount, fine, totalPaid, method, status, dueDate, paidDate, receiptNo, remarks: data?.remarks?.trim() || null, schoolId, studentId: student.id, feeStructureId: structure?.id || null },
-      });
-      if (totalPaid > 0) {
-        await tx.accountEntry.create({
-          data: { type: 'INCOME', category: 'FEES', description: `Fee payment ${receiptNo}`, amount: totalPaid, date: paidDate!, reference: receiptNo, schoolId },
+    // The payment and ledger entry are committed together. A unique idempotency
+    // key also makes an offline replay or network retry return the same receipt.
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const payment = await tx.feePayment.create({
+          data: {
+            amount,
+            discount,
+            fine,
+            totalPaid,
+            method,
+            status,
+            dueDate,
+            paidDate,
+            receiptNo,
+            idempotencyKey: key,
+            remarks,
+            schoolId,
+            studentId: student.id,
+            feeStructureId: structure?.id || null,
+          },
         });
+        if (totalPaid > 0) {
+          await tx.accountEntry.create({
+            data: {
+              type: 'INCOME',
+              category: 'FEES',
+              description: `Fee payment ${receiptNo}`,
+              amount: totalPaid,
+              date: paidDate!,
+              reference: receiptNo,
+              schoolId,
+            },
+          });
+        }
+        return payment;
+      });
+    } catch (error: any) {
+      if (key && error?.code === 'P2002') {
+        const existing = await this.prisma.feePayment.findUnique({ where: { idempotencyKey: key } });
+        if (existing) return existingRequestMatches(existing);
       }
-      return payment;
-    });
+      throw error;
+    }
   }
 
   async getAccountEntries(schoolId: string, query: any = {}) {
