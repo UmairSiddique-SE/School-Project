@@ -105,17 +105,36 @@ export class AuthService {
     // necessarily on User.phone. Resolve them only inside an explicitly
     // selected school, and reject ambiguous matches instead of guessing.
     if (!user && requestedRole === 'PARENT' && rawIdentifier && targetSchoolId) {
+      const parentPhoneDigits = rawIdentifier.replace(/\D/g, '');
+      const parentPhoneCandidates = new Set<string>([rawIdentifier]);
+      if (!rawIdentifier.includes('@') && parentPhoneDigits.length >= 10) {
+        parentPhoneCandidates.add(parentPhoneDigits);
+        if (parentPhoneDigits.length === 11 && parentPhoneDigits.startsWith('0')) {
+          parentPhoneCandidates.add(`${parentPhoneDigits.slice(0, 4)}-${parentPhoneDigits.slice(4)}`);
+        }
+        if (parentPhoneDigits.length === 12 && parentPhoneDigits.startsWith('92')) {
+          const local = `0${parentPhoneDigits.slice(2)}`;
+          parentPhoneCandidates.add(local);
+          parentPhoneCandidates.add(`${local.slice(0, 4)}-${local.slice(4)}`);
+        }
+        if (parentPhoneDigits.length === 14 && parentPhoneDigits.startsWith('0092')) {
+          const local = `0${parentPhoneDigits.slice(4)}`;
+          parentPhoneCandidates.add(local);
+          parentPhoneCandidates.add(`${local.slice(0, 4)}-${local.slice(4)}`);
+        }
+      }
+      const parentPhoneValues = Array.from(parentPhoneCandidates);
       const parentMatches = await this.prisma.parent.findMany({
         where: {
           schoolId: targetSchoolId,
           deletedAt: null,
           userId: { not: null },
           OR: [
-            { phone: rawIdentifier },
-            { fatherMobile1: rawIdentifier },
-            { fatherMobile2: rawIdentifier },
-            { motherMobile: rawIdentifier },
-            { guardianMobile: rawIdentifier },
+            { phone: { in: parentPhoneValues } },
+            { fatherMobile1: { in: parentPhoneValues } },
+            { fatherMobile2: { in: parentPhoneValues } },
+            { motherMobile: { in: parentPhoneValues } },
+            { guardianMobile: { in: parentPhoneValues } },
           ],
         },
         select: { userId: true },
