@@ -874,7 +874,7 @@ export default function Staff() {
                   </button>
                 )}
                 <button
-                  onClick={() => printSalarySlip(selectedStaff)
+                  onClick={() => printSalarySlip(selectedStaff)}
                   className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 hover:brightness-110 transition"
                 >
                   <Printer size={14} /> Print Salary Estimate
