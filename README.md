@@ -109,12 +109,12 @@ Wildcard DNS and Vercel wildcard-domain configuration are required before tenant
 DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/schoolos?schema=public"
 JWT_SECRET="your-jwt-secret"
 JWT_EXPIRATION="15m"
-SMTP_HOST="smtp.gmail.com"
+SMTP_HOST="smtp-relay.brevo.com"
 SMTP_PORT="587"
 SMTP_SECURE="false"
-SMTP_USER="your-email@gmail.com"
-SMTP_PASS="your-app-password"
-SMTP_FROM="SchoolOS <your-email@gmail.com>"
+SMTP_USER="your-brevo-smtp-login"
+SMTP_PASS="your-brevo-smtp-key"
+SMTP_FROM="SchoolOS Support <support@schoolos.click>"
 CLOUDINARY_CLOUD_NAME="your-cloud"
 CLOUDINARY_API_KEY="your-key"
 CLOUDINARY_API_SECRET="your-secret"
@@ -162,7 +162,7 @@ npm run dev
 ## Production Deployment
 
 ### Backend
-Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `ROOT_DOMAIN=schoolos.click`, `FRONTEND_URL=https://schoolos.click`, `CORS_ORIGINS=https://schoolos.click,https://www.schoolos.click`, and SMTP/Cloudinary credentials on the host. Do not use the credentials from `docker-compose.yml` in production.
+Set `DATABASE_URL`, `JWT_SECRET` (16+ chars), `ROOT_DOMAIN=schoolos.click`, `FRONTEND_URL=https://schoolos.click`, `CORS_ORIGINS=https://schoolos.click,https://www.schoolos.click`, and the Brevo SMTP/Cloudinary credentials on the host. Configure `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM=SchoolOS Support <support@schoolos.click>` in Render; never commit real credentials. Verify the SMTP connection from Super Admin → Email Templates, then send a test email to confirm message submission. Do not use the credentials from `docker-compose.yml` in production.
 
 Deployed on Railway / Render / VPS with:
 ```bash
