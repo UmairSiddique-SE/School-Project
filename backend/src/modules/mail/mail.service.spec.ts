@@ -64,6 +64,44 @@ describe('MailService SMTP delivery diagnostics', () => {
     }));
   });
 
+  it('uses SMTP_FROM_NAME when the configured sender is a plain email address', async () => {
+    const config = {
+      get: jest.fn((key: string) => ({
+        ...settings,
+        SMTP_FROM: 'support@schoolos.click',
+        SMTP_FROM_NAME: 'SchoolOS Support',
+      } as Record<string, string>)[key]),
+    };
+    const namedSenderService = new MailService(config as unknown as ConfigService);
+
+    await expect(namedSenderService.sendLoginOtp('student@example.com', '123456')).resolves.toBe(true);
+
+    expect(transport.sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      from: 'SchoolOS Support <support@schoolos.click>',
+      to: 'student@example.com',
+    }));
+    await expect(namedSenderService.getConnectionStatus()).resolves.toMatchObject({
+      sender: 'SchoolOS Support <support@schoolos.click>',
+    });
+  });
+
+  it('lets SMTP_FROM_NAME override a display name already embedded in SMTP_FROM', async () => {
+    const config = {
+      get: jest.fn((key: string) => ({
+        ...settings,
+        SMTP_FROM: 'Old Sender <support@schoolos.click>',
+        SMTP_FROM_NAME: 'SchoolOS',
+      } as Record<string, string>)[key]),
+    };
+    const namedSenderService = new MailService(config as unknown as ConfigService);
+
+    await namedSenderService.sendLoginOtp('student@example.com', '123456');
+
+    expect(transport.sendMail).toHaveBeenCalledWith(expect.objectContaining({
+      from: 'SchoolOS <support@schoolos.click>',
+    }));
+  });
+
   it('returns a failed result when the SMTP provider rejects a login OTP', async () => {
     transport.sendMail.mockRejectedValue(new Error('SMTP authentication failed'));
 
