@@ -476,7 +476,7 @@ export class PeopleService {
         if (data.fatherName || data.motherName || data.guardianName) {
           const parentName = data.fatherName || data.guardianName || data.motherName || 'Parent of ' + data.name;
           const suppliedParentEmail = String(data.parentEmail || '').trim().toLowerCase();
-          if (suppliedParentEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(suppliedParentEmail)) {
+          if (suppliedParentEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(suppliedParentEmail)) {
             throw new BadRequestException('Enter a valid parent/guardian email address');
           }
           const parentEmail = suppliedParentEmail || null;
