@@ -121,6 +121,52 @@ describe('PendingSchoolRegistrationService', () => {
     );
   });
 
+  it('preserves the previously delivered OTP when a resend email fails', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{
+      id: 'registration-1',
+      adminEmail: 'owner@example.com',
+      otp: 'previous-hash',
+      otpExpiresAt: new Date(Date.now() + 60_000),
+      otpLastSentAt: new Date(Date.now() - 60_000),
+      verifiedAt: null,
+      otpAttempts: 2,
+      updatedAt: new Date(),
+    }]);
+    mailService.sendEmailVerification.mockResolvedValue(false);
+
+    await expect(service.resend('registration-1')).rejects.toThrow(
+      'We could not resend the verification email',
+    );
+
+    expect(mailService.sendEmailVerification).toHaveBeenCalledWith(
+      'owner@example.com',
+      expect.stringMatching(/^\d{6}$/),
+    );
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('stores the replacement OTP only after the email provider accepts the message', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{
+      id: 'registration-1',
+      adminEmail: 'owner@example.com',
+      otp: 'previous-hash',
+      otpExpiresAt: new Date(Date.now() + 60_000),
+      otpLastSentAt: new Date(Date.now() - 60_000),
+      verifiedAt: null,
+      otpAttempts: 2,
+      updatedAt: new Date(),
+    }]);
+
+    await service.resend('registration-1');
+
+    expect(mailService.sendEmailVerification.mock.invocationCallOrder[0])
+      .toBeLessThan(prisma.$executeRaw.mock.invocationCallOrder[0]);
+    const updateStatement = prisma.$executeRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('UPDATE "PendingSchoolRegistration"'));
+    expect(updateStatement).toContain('"verifiedAt" IS NULL');
+  });
+
   it('keeps the previous pending registration when the replacement OTP email cannot be sent', async () => {
     mailService.sendEmailVerification.mockResolvedValue(false);
 
@@ -146,4 +192,26 @@ describe('PendingSchoolRegistrationService', () => {
     expect(cleanupStatement).toBeDefined();
     expect(cleanupStatement).not.toContain('"adminEmail"');
   });
+
+  it('rejects platform-reserved subdomains before creating a pending registration', async () => {
+    await expect(service.register({
+      schoolName: 'API School',
+      schoolSlug: 'api',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'owner@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    } as any)).rejects.toThrow('reserved by SchoolOS');
+
+    expect(prisma.platformPlan.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
 });

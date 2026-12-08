@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Globe2, MapPin, Search, School, ShieldCheck, Users, GraduationCap } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, MapPin, Search, School, ShieldCheck, Users, GraduationCap } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
 interface SchoolItem {
@@ -18,9 +18,6 @@ interface SchoolItem {
 
 type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
 
-const getLoginPath = (slug: string, role?: string) =>
-  `/school-login/${encodeURIComponent(String(slug || "").trim().replace(/^\/+|\/+$/g, "").split("/")[0])}${role ? `?role=${encodeURIComponent(role)}` : ""}`;
-
 export default function SchoolLogin() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -33,6 +30,7 @@ export default function SchoolLogin() {
 
   const [schools, setSchools] = useState<SchoolItem[]>([]);
   const [query, setQuery] = useState("");
+  const [selectedSchool, setSelectedSchool] = useState<SchoolItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -206,18 +204,17 @@ export default function SchoolLogin() {
             {filteredSchools.map((school) => (
               <article
                 key={school.id || school.slug}
-                role={school.slug ? "link" : undefined}
-                tabIndex={school.slug ? 0 : -1}
-                onClick={() => {
-                  if (school.slug) navigate(`/school/${school.slug}`);
-                }}
+                role="button"
+                tabIndex={0}
+                aria-pressed={selectedSchool?.id === school.id}
+                onClick={() => setSelectedSchool(school)}
                 onKeyDown={(event) => {
-                  if (school.slug && (event.key === "Enter" || event.key === " ")) {
+                  if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    navigate(`/school/${school.slug}`);
+                    setSelectedSchool(school);
                   }
                 }}
-                className={`group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl ${roleMeta.cardBorder}`}
+                className={`group relative cursor-pointer overflow-hidden rounded-3xl border bg-white p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl ${selectedSchool?.id === school.id ? "border-cyan-500 ring-2 ring-cyan-500/20 shadow-lg" : "border-slate-200"} ${roleMeta.cardBorder}`}
               >
                 <div className="relative flex items-center gap-4">
                   {school.logoUrl ? (
@@ -239,21 +236,12 @@ export default function SchoolLogin() {
                 </div>
 
                 <div className="relative mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-                  <Link
-                    to={school.slug ? getLoginPath(school.slug, portalRole.toLowerCase()) : "#"}
-                    onClick={(event) => event.stopPropagation()}
-                    className={`inline-flex items-center gap-2 text-xs font-black ${roleMeta.btnText}`}
-                  >
-                    {roleMeta.cta}
-                  </Link>
-                  <Link
-                    to={`/school/${school.slug}`}
-                    onClick={(event) => event.stopPropagation()}
-                    aria-label={`View ${school.name} landing page`}
-                    className={`flex h-8 w-8 items-center justify-center rounded-xl ${roleMeta.btnBg} ${roleMeta.btnText} transition group-hover:translate-x-1`}
-                  >
-                    <ArrowRight size={16} />
-                  </Link>
+                  <span className={`inline-flex items-center gap-2 text-xs font-black ${roleMeta.btnText}`}>
+                    {selectedSchool?.id === school.id ? "Selected school" : "Select this school"}
+                  </span>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${roleMeta.btnBg} ${roleMeta.btnText} transition`}>
+                    <CheckCircle2 size={16} />
+                  </span>
                 </div>
                 {(!school.isActive || school.status === "PENDING_APPROVAL") && (
                   <p className="mt-2 text-[11px] leading-4 text-amber-600 font-medium">
@@ -262,6 +250,23 @@ export default function SchoolLogin() {
                 )}
               </article>
             ))}
+          </div>
+
+          <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-200/40 sm:flex-row">
+            <div className="min-w-0 text-center sm:text-left">
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Selected campus</p>
+              <p className="mt-1 truncate text-sm font-black text-slate-900">
+                {selectedSchool?.name || "Choose a school to continue"}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={!selectedSchool?.slug}
+              onClick={() => selectedSchool?.slug && navigate(`/school/${selectedSchool.slug}`)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+            >
+              Start <ArrowRight size={16} />
+            </button>
           </div>
         </div>
       </main>

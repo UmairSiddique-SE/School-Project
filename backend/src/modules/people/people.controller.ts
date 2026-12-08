@@ -187,7 +187,7 @@ export class PeopleController {
   }
 
   @Post('teachers/:id/pay-salary')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'ACCOUNTANT')
   payTeacherSalary(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
     return this.peopleService.payTeacherSalary(id, user.schoolId, dto);
   }
@@ -427,6 +427,12 @@ export class PeopleController {
   @Roles('SCHOOL_ADMIN')
   deleteStaff(@CurrentUser() user: any, @Param('id') id: string) {
     return this.peopleService.deleteStaff(id, user.schoolId);
+  }
+
+  @Post('staff/:id/pay-salary')
+  @Roles('SCHOOL_ADMIN', 'ACCOUNTANT')
+  payStaffSalary(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.peopleService.payStaffSalary(id, user.schoolId, dto);
   }
 
   @Post('staff/:id/reset-password')

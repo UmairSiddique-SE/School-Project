@@ -810,6 +810,7 @@
 
 /* ---- DARK: complete semantic palette ---- */
 .dark {
+<<<<<<< HEAD
   --background: 222 47% 7%;
   --foreground: 210 40% 96%;
   --card: 222 47% 11%;
@@ -832,6 +833,31 @@
   --surface-1: 222 47% 11%;
   --surface-2: 217 33% 16%;
   --surface-3: 217 33% 22%;
+=======
+  color-scheme: dark;
+  --background: 222 47% 7%;
+  --foreground: 210 40% 96%;
+  --card: 222 40% 10%;
+  --card-foreground: 210 40% 96%;
+  --popover: 222 40% 10%;
+  --popover-foreground: 210 40% 96%;
+  --primary: 243 75% 67%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 217 33% 17%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 217 33% 15%;
+  --muted-foreground: 215 20% 68%;
+  --accent: 217 33% 19%;
+  --accent-foreground: 210 40% 96%;
+  --destructive: 0 63% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 217 25% 22%;
+  --input: 217 25% 22%;
+  --ring: 243 75% 67%;
+  --surface-1: 222 40% 10%;
+  --surface-2: 222 35% 13%;
+  --surface-3: 217 33% 17%;
+>>>>>>> 33698807c13bcb2ec9c313ab173adb51bc685b97
 }
 
 .dark .sidebar-nav-item { color: hsl(215, 20%, 72%); }
@@ -1157,3 +1183,50 @@
   from { transform: translateX(100%); }
   to { transform: translateX(-100%); }
 }
+
+
+/* Complete dark-mode component surfaces and controls */
+.dark body { background-color: hsl(var(--background)); color: hsl(var(--foreground)); }
+.dark .glass,
+.dark .glass-elevated,
+.dark .glass-card,
+.dark .stat-card,
+.dark .dashboard-kpi-card {
+  color: hsl(var(--card-foreground));
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+}
+.dark .glass-elevated,
+.dark .glass-card,
+.dark .stat-card,
+.dark .dashboard-kpi-card {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+}
+.dark .sidebar-nav-item { color: hsl(var(--muted-foreground)); }
+.dark .sidebar-nav-item:hover,
+.dark .sidebar-nav-item.active { color: hsl(var(--foreground)); background: hsl(var(--accent)); }
+.dark .btn-ghost { color: hsl(var(--foreground)); }
+.dark .btn-ghost:hover { background: hsl(var(--accent)); }
+.dark input:not([type="checkbox"]):not([type="radio"]),
+.dark select,
+.dark textarea {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--surface-2));
+  border-color: hsl(var(--input));
+}
+.dark input::placeholder,
+.dark textarea::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
+.dark table thead tr { background: hsl(var(--surface-2)); }
+.dark table thead th { color: hsl(var(--muted-foreground)); }
+.dark table tbody td { color: hsl(var(--foreground)); border-color: hsl(var(--border)); }
+.dark table tbody tr:hover { background: hsl(var(--accent) / 0.55); }
+.dark .dashboard-kpi-label,
+.dark .dashboard-kpi-subtitle { color: hsl(var(--muted-foreground)); }
+.dark .dashboard-kpi-value { color: hsl(var(--foreground)); }
+.dark .dashboard-kpi-trend { color: hsl(var(--foreground)); background: hsl(var(--surface-2)); border-color: hsl(var(--border)); }
+.dark .recharts-cartesian-grid-horizontal line,
+.dark .recharts-cartesian-grid-vertical line { stroke: hsl(var(--border)) !important; }
+.dark .recharts-text { fill: hsl(var(--muted-foreground)); }
+.dark ::-webkit-scrollbar-track { background: hsl(var(--background)); }
+.dark ::-webkit-scrollbar-thumb { background: hsl(var(--surface-3)); border-radius: 3px; }
+.dark ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }

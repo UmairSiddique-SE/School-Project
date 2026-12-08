@@ -72,6 +72,16 @@ apiClient.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
 
+  const requestMethod = String(config.method || 'get').toUpperCase();
+  if (requestMethod === 'POST' && /\/finance\/payments\/?$/.test(String(config.url || ''))) {
+    config.headers = config.headers ?? {};
+    if (!config.headers['X-Idempotency-Key']) {
+      config.headers['X-Idempotency-Key'] = typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `fee_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+    }
+  }
+
   if (typeof window !== "undefined" && String(config.url || "").replace(/^\//, "").startsWith("auth/register-school")) {
     const selectedPlan = window.sessionStorage.getItem("edusphere_registration_plan");
     if (selectedPlan && config.data && typeof config.data === "object") {
@@ -144,6 +154,7 @@ apiClient.interceptors.response.use(
           payload: typeof original.data === "string" ? JSON.parse(original.data) : original.data,
           label: `${method} ${requestUrl}`,
           category: queueCategoryFor(requestUrl),
+          idempotencyKey: (original.headers as any)?.get?.('X-Idempotency-Key') || (original.headers as any)?.['X-Idempotency-Key'],
         });
       } catch {
         // If IndexedDB is unavailable, keep the original network error.

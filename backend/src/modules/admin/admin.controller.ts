@@ -50,6 +50,7 @@ export class AdminController {
   @Get('settings') getSettings() { return this.adminService.getSettings(); }
   @Post('settings') updateSettings(@Body() dto: { updates: { key: string; value: string }[] }) { return this.adminService.updateSettings(dto.updates); }
   @Patch('settings/:key') updateSetting(@Param('key') key: string, @Body() dto: { value: string }) { return this.adminService.updateSetting(key, dto.value); }
+  @Get('email-status') getEmailConnectionStatus() { return this.adminService.getEmailConnectionStatus(); }
   @Get('email-templates') getEmailTemplates() { return this.adminService.getEmailTemplates(); }
   @Post('email-templates') createEmailTemplate(@Body() dto: any) { return this.adminService.createEmailTemplate(dto); }
   @Put('email-templates/:id') updateEmailTemplate(@Param('id') id: string, @Body() dto: any) { return this.adminService.updateEmailTemplate(id, dto); }

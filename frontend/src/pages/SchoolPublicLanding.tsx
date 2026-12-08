@@ -532,11 +532,11 @@ export default function SchoolPublicLanding() {
                       <GraduationCap size={14} style={{ color: royal }} /> Student Portal
                     </Link>
                     <Link
-                      to={`${loginBase}?portal=PARENT`}
+                      to={`${loginBase}?portal=TEACHER`}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >
-                      <Users size={14} style={{ color: gold }} /> Parent Portal
+                      <Users size={14} style={{ color: gold }} /> Teacher Portal
                     </Link>
                     <Link
                       to={`${loginBase}?portal=SCHOOL_ADMIN`}
@@ -1296,7 +1296,7 @@ export default function SchoolPublicLanding() {
             <ul className="space-y-2 text-xs">
               <li><a href="#admissions" className="hover:text-white transition">Admissions Information</a></li>
               <li><Link to={`${loginBase}?portal=STUDENT`} className="hover:text-white transition">Student Portal</Link></li>
-              <li><Link to={`${loginBase}?portal=PARENT`} className="hover:text-white transition">Parent Portal</Link></li>
+              <li><Link to={`${loginBase}?portal=TEACHER`} className="hover:text-white transition">Teacher Portal</Link></li>
               <li><Link to={`${loginBase}?portal=SCHOOL_ADMIN`} className="hover:text-white transition">Staff Login</Link></li>
             </ul>
           </div>

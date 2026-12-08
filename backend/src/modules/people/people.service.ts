@@ -277,49 +277,148 @@ export class PeopleService {
 
     // Keep the payroll record and ledger entry atomic so a failed ledger write
     // cannot leave a salary marked as paid without its accounting entry.
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.payroll.findFirst({
-        where: { teacherId: id, schoolId, month, year },
-      });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.payroll.findFirst({
+          where: { teacherId: id, schoolId, month, year },
+        });
 
-      if (existing?.isPaid) {
+        if (existing?.isPaid) {
+          throw new ConflictException('Salary has already been paid for this teacher and month');
+        }
+
+        const payroll = existing
+          ? await tx.payroll.update({
+              where: { id: existing.id },
+              data: { basicSalary, allowances, deductions, netSalary, isPaid: true, paidDate },
+            })
+          : await tx.payroll.create({
+              data: {
+                month,
+                year,
+                basicSalary,
+                allowances,
+                deductions,
+                netSalary,
+                isPaid: true,
+                paidDate,
+                schoolId,
+                teacherId: id,
+              },
+            });
+
+        await tx.accountEntry.create({
+          data: {
+            type: 'EXPENSE',
+            category: 'SALARY',
+            description: `Salary paid to ${teacher.name} (${teacher.employeeNo}) for ${month}/${year}`,
+            amount: netSalary,
+            date: paidDate,
+            reference: `PAY-${year}-${month}-${teacher.employeeNo}`,
+            schoolId,
+            payrollId: payroll.id,
+          },
+        });
+
+        return payroll;
+      });
+    } catch (error: any) {
+      // The database uniqueness constraints are the final guard against two
+      // simultaneous salary submissions creating duplicate payroll/ledger rows.
+      if (error?.code === 'P2002') {
         throw new ConflictException('Salary has already been paid for this teacher and month');
       }
+      throw error;
+    }
+  }
 
-      const payroll = existing
-        ? await tx.payroll.update({
-            where: { id: existing.id },
-            data: { basicSalary, allowances, deductions, netSalary, isPaid: true, paidDate },
-          })
-        : await tx.payroll.create({
-            data: {
-              month,
-              year,
-              basicSalary,
-              allowances,
-              deductions,
-              netSalary,
-              isPaid: true,
-              paidDate,
-              schoolId,
-              teacherId: id,
-            },
-          });
-
-      await tx.accountEntry.create({
-        data: {
-          type: 'EXPENSE',
-          category: 'SALARY',
-          description: `Salary paid to ${teacher.name} (${teacher.employeeNo}) for ${month}/${year}`,
-          amount: netSalary,
-          date: paidDate,
-          reference: `PAY-${year}-${month}-${teacher.employeeNo}`,
-          schoolId,
-        },
-      });
-
-      return payroll;
+  async payStaffSalary(id: string, schoolId: string, data: any) {
+    const staff = await this.prisma.staff.findFirst({
+      where: { id, schoolId, deletedAt: null },
     });
+    if (!staff) throw new NotFoundException('Staff member not found');
+
+    const month = data.month === undefined || data.month === null || data.month === ''
+      ? new Date().getMonth() + 1
+      : Number(data.month);
+    const year = data.year === undefined || data.year === null || data.year === ''
+      ? new Date().getFullYear()
+      : Number(data.year);
+    const basicSalary = Number(data.basicSalary ?? staff.salary ?? 0);
+    const allowances = Number(data.allowances ?? 0);
+    const deductions = Number(data.deductions ?? 0);
+
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      throw new BadRequestException('Month must be between 1 and 12');
+    }
+    if (!Number.isInteger(year) || year < 2000 || year > 2200) {
+      throw new BadRequestException('Enter a valid payroll year');
+    }
+    if (![basicSalary, allowances, deductions].every(Number.isFinite)) {
+      throw new BadRequestException('Salary amounts must be valid numbers');
+    }
+    if (basicSalary < 0 || allowances < 0 || deductions < 0) {
+      throw new BadRequestException('Salary amounts cannot be negative');
+    }
+    if (deductions > basicSalary + allowances) {
+      throw new BadRequestException('Deductions cannot exceed salary plus allowances');
+    }
+
+    const netSalary = basicSalary + allowances - deductions;
+    const paidDate = new Date();
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.payroll.findFirst({
+          where: { staffId: id, schoolId, month, year },
+        });
+
+        if (existing?.isPaid) {
+          throw new ConflictException('Salary has already been paid for this staff member and month');
+        }
+
+        const payroll = existing
+          ? await tx.payroll.update({
+              where: { id: existing.id },
+              data: { basicSalary, allowances, deductions, netSalary, isPaid: true, paidDate },
+            })
+          : await tx.payroll.create({
+              data: {
+                month,
+                year,
+                basicSalary,
+                allowances,
+                deductions,
+                netSalary,
+                isPaid: true,
+                paidDate,
+                schoolId,
+                staffId: id,
+                teacherId: null,
+              },
+            });
+
+        await tx.accountEntry.create({
+          data: {
+            type: 'EXPENSE',
+            category: 'SALARY',
+            description: `Salary paid to ${staff.name} (${staff.employeeNo}) for ${month}/${year}`,
+            amount: netSalary,
+            date: paidDate,
+            reference: `PAY-${year}-${month}-${staff.employeeNo}`,
+            schoolId,
+            payrollId: payroll.id,
+          },
+        });
+
+        return payroll;
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        throw new ConflictException('Salary has already been paid for this staff member and month');
+      }
+      throw error;
+    }
   }
 
   async assignTeacherSection(id: string, schoolId: string, sectionId: string) {
@@ -470,7 +569,7 @@ export class PeopleService {
     let generatedParentPassword: string | null = null;
     try {
       const student = await this.prisma.$transaction(async (tx) => {
-        await tx.user.create({ data: { name: data.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true } });
+        await tx.user.create({ data: { name: data.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true, mustChangePassword: true } });
         const createdStudent = await tx.student.create({ data: { admissionNo, name: data.name, avatarUrl: data.avatarUrl || null, rollNo, email, phone: data.phone || data.studentMobile || null, address: data.address || data.currentAddress || null, gender: data.gender || 'MALE', dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null, bloodGroup: data.bloodGroup || null, religion: data.religion || null, sectionId: data.sectionId || null, status: data.status || 'ACTIVE', session: data.session || null, bFormNumber: data.bFormNumber || null, currentAddress: data.currentAddress || null, permanentAddress: data.permanentAddress || null, emergencyContact: data.emergencyContact || null, previousSchool: data.previousSchool || null, previousClass: data.previousClass || null, leavingCertificateUrl: data.leavingCertificateUrl || null, admissionType: data.admissionType || 'NEW', previousAcademicRecord: data.previousAcademicRecord || null, medicalNotes: data.medicalNotes || null, specialRequirements: data.specialRequirements || null, transportRequired: data.transportRequired === true || data.transportRequired === 'true', hostelRequired: data.hostelRequired === true || data.hostelRequired === 'true', remarks: data.remarks || null, electiveSubjectIds: Array.isArray(data.electiveSubjectIds) ? data.electiveSubjectIds : [], schoolId } });
         if (data.fatherName || data.motherName || data.guardianName) {
           const parentName = data.fatherName || data.guardianName || data.motherName || 'Parent of ' + data.name;
@@ -523,7 +622,7 @@ export class PeopleService {
       if (student.email) {
         await this.prisma.user.updateMany({
           where: { email: student.email, schoolId },
-          data: { passwordHash },
+          data: { passwordHash, mustChangePassword: true },
         });
       }
     }
@@ -545,7 +644,7 @@ export class PeopleService {
     const email = student.email || `${student.admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '')}@school.edu.pk`;
     const user = await this.prisma.user.findFirst({ where: { email, schoolId } });
     if (user) {
-      await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash, emailVerified: true } });
+      await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash, emailVerified: true, mustChangePassword: true } });
     } else {
       const school = await this.prisma.school.findUnique({ where: { id: schoolId }, select: { name: true, code: true } });
       const schoolCode = school?.code || generateSchoolCode(school?.name || 'School');
@@ -553,7 +652,7 @@ export class PeopleService {
       const seq = student.admissionNo.replace(/\D/g, '').slice(-4) || '001';
       const loginId = roleLoginId(`${firstName}${seq}`, 'student', schoolCode);
       await this.prisma.user.create({
-        data: { name: student.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true },
+        data: { name: student.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true, mustChangePassword: true },
       });
     }
     return { success: true, message: 'Student password updated successfully', loginId: user?.loginId || email, password: password.trim() };
