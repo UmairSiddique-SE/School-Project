@@ -8,13 +8,12 @@ import {
 import { toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import ThemeToggle from '@/components/ThemeToggle';
 import apiClient from '@/api/apiClient';
 import WebsiteManagementPanel from '@/components/settings/WebsiteManagementPanel';
 
 export default function Settings() {
   const { user, login, token } = useAuth();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [name, setName] = useState(user?.name || '');
   const [phone, setPhone] = useState(user?.phone || '');
   const [currentPassword, setCurrentPassword] = useState('');
@@ -201,17 +200,25 @@ export default function Settings() {
 
           {/* Theme Preferences */}
           <section className="rounded-3xl border border-border/80 bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="font-bold text-sm text-slate-900">Display Theme</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Your theme preference applies across the SchoolOS pages.
+                <h3 className="font-bold text-sm text-foreground">Display Theme</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Choose Light, Dark, or follow your device appearance.
                 </p>
               </div>
-
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-semibold text-muted-foreground">{theme === 'dark' ? 'Dark' : 'Light'} theme active</span>
-                <ThemeToggle />
+              <div className="inline-flex w-full sm:w-auto rounded-xl border border-border bg-muted/50 p-1" role="group" aria-label="Display theme">
+                {(['light', 'dark', 'system'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => setTheme(option)}
+                    aria-pressed={theme === option}
+                    className={"flex-1 sm:flex-none rounded-lg px-4 py-2 text-xs font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring " + (theme === option ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+                  >
+                    {option}
+                  </button>
+                ))}
               </div>
             </div>
           </section>

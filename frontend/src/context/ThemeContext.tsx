@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
 
-type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark' | 'system';
 
 interface ThemeContextType {
   theme: Theme;
@@ -11,53 +10,48 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const isPublicRoute = (pathname: string) =>
-  pathname === '/' ||
-  pathname === '/portal' ||
-  pathname === '/school-login' ||
-  pathname.startsWith('/school-login/') ||
-  pathname.startsWith('/register-school') ||
-  pathname === '/admin' ||
-  pathname === '/admin-login' ||
-  pathname === '/admin/login' ||
-  pathname === '/forgot-password' ||
-  pathname === '/reset-password' ||
-  pathname === '/login' ||
-  pathname.startsWith('/school/') ||
-  pathname.startsWith('/school-offline/') ||
-  pathname.endsWith('/offline') ||
-  /^\/[^/]+\/login$/.test(pathname);
+const getInitialTheme = (): Theme => {
+  try {
+    const saved = window.localStorage.getItem('theme');
+    return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'light';
+  } catch {
+    return 'light';
+  }
+};
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { pathname } = useLocation();
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      return window.localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';
-    } catch (error) {
-      console.warn('Could not read the saved SchoolOS theme preference.', error);
-      return 'light';
-    }
-  });
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
 
   useEffect(() => {
-    if (pathname === '/') return;
-    const activeTheme = isPublicRoute(pathname) ? 'light' : theme;
-    const root = window.document.documentElement;
-    root.classList.toggle('dark', activeTheme === 'dark');
-    root.classList.toggle('light', activeTheme === 'light');
-    root.style.colorScheme = activeTheme;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => {
+      const effectiveTheme = theme === 'system'
+        ? (media.matches ? 'dark' : 'light')
+        : theme;
+      const root = window.document.documentElement;
+      root.classList.toggle('dark', effectiveTheme === 'dark');
+      root.classList.toggle('light', effectiveTheme === 'light');
+      root.style.colorScheme = effectiveTheme;
+    };
 
-    if (!isPublicRoute(pathname)) {
-      try {
-        window.localStorage.setItem('theme', theme);
-      } catch (error) {
-        console.warn('Could not save the SchoolOS theme preference.', error);
-      }
+    applyTheme();
+    try {
+      window.localStorage.setItem('theme', theme);
+    } catch (error) {
+      console.warn('Could not save the SchoolOS theme preference.', error);
     }
-  }, [pathname, theme]);
+
+    if (theme === 'system') {
+      media.addEventListener('change', applyTheme);
+      return () => media.removeEventListener('change', applyTheme);
+    }
+    return undefined;
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark');
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme: () => setTheme((current) => current === 'light' ? 'dark' : 'light') }}>
+    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
