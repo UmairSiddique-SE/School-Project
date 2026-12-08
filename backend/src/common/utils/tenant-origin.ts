@@ -11,6 +11,10 @@ const RESERVED_SUBDOMAINS = new Set([
   'super-admin',
 ]);
 
+export function isReservedSchoolSubdomain(slug: string): boolean {
+  return RESERVED_SUBDOMAINS.has(String(slug || '').trim().toLowerCase());
+}
+
 /**
  * Shared origin policy for credentialed CORS and refresh-cookie CSRF checks.
  * Tenant subdomains are accepted only over HTTPS and only as one DNS label.
