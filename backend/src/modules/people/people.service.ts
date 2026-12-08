@@ -468,27 +468,72 @@ export class PeopleService {
     const existingUser = await this.prisma.user.findUnique({ where: { email } });
     if (existingUser) throw new ConflictException(`A user account with email "${email}" already exists. Please use a different email.`);
     let generatedParentPassword: string | null = null;
+    let parentEmailForCredentials: string | null = null;
     try {
       const student = await this.prisma.$transaction(async (tx) => {
         await tx.user.create({ data: { name: data.name, email, loginId, passwordHash, role: 'STUDENT', schoolId, emailVerified: true } });
         const createdStudent = await tx.student.create({ data: { admissionNo, name: data.name, avatarUrl: data.avatarUrl || null, rollNo, email, phone: data.phone || data.studentMobile || null, address: data.address || data.currentAddress || null, gender: data.gender || 'MALE', dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null, bloodGroup: data.bloodGroup || null, religion: data.religion || null, sectionId: data.sectionId || null, status: data.status || 'ACTIVE', session: data.session || null, bFormNumber: data.bFormNumber || null, currentAddress: data.currentAddress || null, permanentAddress: data.permanentAddress || null, emergencyContact: data.emergencyContact || null, previousSchool: data.previousSchool || null, previousClass: data.previousClass || null, leavingCertificateUrl: data.leavingCertificateUrl || null, admissionType: data.admissionType || 'NEW', previousAcademicRecord: data.previousAcademicRecord || null, medicalNotes: data.medicalNotes || null, specialRequirements: data.specialRequirements || null, transportRequired: data.transportRequired === true || data.transportRequired === 'true', hostelRequired: data.hostelRequired === true || data.hostelRequired === 'true', remarks: data.remarks || null, electiveSubjectIds: Array.isArray(data.electiveSubjectIds) ? data.electiveSubjectIds : [], schoolId } });
         if (data.fatherName || data.motherName || data.guardianName) {
           const parentName = data.fatherName || data.guardianName || data.motherName || 'Parent of ' + data.name;
-          const parentEmail = data.parentEmail || `${admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '')}_parent@school.edu.pk`;
-          let parentUser = await tx.user.findUnique({ where: { email: parentEmail } });
-          if (!parentUser) {
-            const suppliedParentPassword = data.parentPassword ? String(data.parentPassword).trim() : '';
-            if (suppliedParentPassword && suppliedParentPassword.length < 8) {
-              throw new BadRequestException('Parent password must be at least 8 characters');
-            }
-            const rawParentPass = suppliedParentPassword || randomBytes(12).toString('base64url');
-            if (!suppliedParentPassword) generatedParentPassword = rawParentPass;
-            const parentPasswordHash = await bcrypt.hash(rawParentPass, 12);
-            parentUser = await tx.user.create({ data: { name: parentName, email: parentEmail, passwordHash: parentPasswordHash, role: 'PARENT', schoolId } });
-          } else if (parentUser.schoolId !== schoolId) {
-            throw new ConflictException('Parent account belongs to another school');
+          const suppliedParentEmail = String(data.parentEmail || '').trim().toLowerCase();
+          if (suppliedParentEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(suppliedParentEmail)) {
+            throw new BadRequestException('Enter a valid parent/guardian email address');
           }
-          const parent = await tx.parent.create({ data: { name: parentName, email: parentEmail, phone: data.fatherMobile1 || data.guardianMobile || data.motherMobile || '0000000000', relation: data.fatherName ? 'FATHER' : data.guardianName ? 'GUARDIAN' : 'MOTHER', fatherName: data.fatherName || null, fatherMobile1: data.fatherMobile1 || null, fatherMobile2: data.fatherMobile2 || null, fatherWhatsapp: data.fatherWhatsapp || null, fatherCnic: data.fatherCnic || null, fatherOccupation: data.fatherOccupation || null, fatherStatus: data.fatherStatus || 'ALIVE', motherName: data.motherName || null, motherMobile: data.motherMobile || null, motherCnic: data.motherCnic || null, motherOccupation: data.motherOccupation || null, guardianName: data.guardianName || null, guardianRelation: data.guardianRelation || null, guardianMobile: data.guardianMobile || null, addressCountry: data.addressCountry || data.country || null, addressProvince: data.addressProvince || data.province || null, addressCity: data.addressCity || data.district || null, addressLine: data.addressLine || data.currentAddress || data.address || null, schoolId, userId: parentUser.id } });
+          const parentEmail = suppliedParentEmail || null;
+          parentEmailForCredentials = parentEmail;
+
+          let parentUser: any = null;
+          if (parentEmail) {
+            parentUser = await tx.user.findUnique({ where: { email: parentEmail } });
+            if (!parentUser) {
+              const suppliedParentPassword = data.parentPassword ? String(data.parentPassword).trim() : '';
+              if (suppliedParentPassword && suppliedParentPassword.length < 8) {
+                throw new BadRequestException('Parent password must be at least 8 characters');
+              }
+              const rawParentPass = suppliedParentPassword || randomBytes(12).toString('base64url');
+              if (!suppliedParentPassword) generatedParentPassword = rawParentPass;
+              const parentPasswordHash = await bcrypt.hash(rawParentPass, 12);
+              parentUser = await tx.user.create({
+                data: { name: parentName, email: parentEmail, passwordHash: parentPasswordHash, role: 'PARENT', schoolId },
+              });
+            } else if (
+              parentUser.schoolId !== schoolId ||
+              parentUser.role !== 'PARENT' ||
+              !parentUser.isActive ||
+              parentUser.deletedAt
+            ) {
+              throw new ConflictException('This email is already linked to another or inactive account');
+            }
+          }
+
+          const parent = await tx.parent.create({
+            data: {
+              name: parentName,
+              email: parentEmail,
+              phone: data.fatherMobile1 || data.guardianMobile || data.motherMobile || '0000000000',
+              relation: data.fatherName ? 'FATHER' : data.guardianName ? 'GUARDIAN' : 'MOTHER',
+              fatherName: data.fatherName || null,
+              fatherMobile1: data.fatherMobile1 || null,
+              fatherMobile2: data.fatherMobile2 || null,
+              fatherWhatsapp: data.fatherWhatsapp || null,
+              fatherCnic: data.fatherCnic || null,
+              fatherOccupation: data.fatherOccupation || null,
+              fatherStatus: data.fatherStatus || 'ALIVE',
+              motherName: data.motherName || null,
+              motherMobile: data.motherMobile || null,
+              motherCnic: data.motherCnic || null,
+              motherOccupation: data.motherOccupation || null,
+              guardianName: data.guardianName || null,
+              guardianRelation: data.guardianRelation || null,
+              guardianMobile: data.guardianMobile || null,
+              addressCountry: data.addressCountry || data.country || null,
+              addressProvince: data.addressProvince || data.province || null,
+              addressCity: data.addressCity || data.district || null,
+              addressLine: data.addressLine || data.currentAddress || data.address || null,
+              schoolId,
+              userId: parentUser?.id || null,
+            },
+          });
           await tx.studentParent.create({ data: { studentId: createdStudent.id, parentId: parent.id, isPrimary: true } });
         }
         return createdStudent;
@@ -500,7 +545,7 @@ export class PeopleService {
           admissionNo,
           fullEmail: email,
           password: generatedPassword,
-          parentPassword: generatedParentPassword,
+          parentEmail: parentEmailForCredentials,\n          parentPassword: generatedParentPassword,
         },
       };
     } catch (error: any) {
