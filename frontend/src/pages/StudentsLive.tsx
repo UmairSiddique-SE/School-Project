@@ -87,8 +87,24 @@ export default function StudentsLive() {
       const payload = rows.map(r => ({ name: r.name || r.studentname, sectionId: r.sectionid || r.section, fatherName: r.fathername, fatherMobile1: r.fathermobile1 || r.fathermobile || r.fatherphone, address: r.address, email: r.email, studentMobile: r.phone || r.studentmobile, dateOfBirth: r.dateofbirth || r.dob, gender: (r.gender || 'MALE').toUpperCase(), bFormNumber: r.bformnumber || r.cnic, session: r.session || '2026-2027' }));
       if (!payload.length || payload.some(r => !r.name || !r.sectionId || !r.fatherName || !r.fatherMobile1 || !r.address)) throw new Error('CSV must contain name, sectionId, fatherName, fatherMobile1 and address for every row');
       const res = await apiClient.post('/people/students/import', { students: payload });
-      toast.success(`${res.data?.created ?? payload.length} student(s) imported`); await load();
-    } catch (e: any) { toast.error(e?.response?.data?.message || e?.message || 'Import failed'); }
+      const created = Number(res.data?.created ?? res.data?.imported ?? payload.length);
+      const failed = Number(res.data?.failed ?? 0);
+      const notProcessed = Number(res.data?.notProcessed ?? 0);
+      if (failed > 0 || notProcessed > 0) {
+        const firstError = res.data?.errors?.[0];
+        toast.warning(`${created} imported; ${failed} failed; ${notProcessed} not processed.${firstError?.row ? ` Row ${firstError.row}: ${firstError.message}` : ''}`);
+      } else {
+        toast.success(`${created} student(s) imported`);
+      }
+      await load();
+    } catch (e: any) {
+      const data = e?.response?.data;
+      const message = typeof data?.message === 'string' ? data.message : e?.message || 'Import failed';
+      const rowErrors = Array.isArray(data?.errors)
+        ? data.errors.slice(0, 3).map((item: any) => item.row ? `Row ${item.row}: ${item.message}` : item.message).join(' · ')
+        : '';
+      toast.error(rowErrors ? `${message} ${rowErrors}` : message);
+    }
     finally { setImporting(false); }
   };
 
