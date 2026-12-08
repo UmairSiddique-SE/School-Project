@@ -20,7 +20,7 @@ function normalizeLoginIdentifier(value: string) {
 export default function LoginPage() {
   const { schoolSlug: urlSchoolSlug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialRoleParam = searchParams.get("role")?.toUpperCase();
+  const initialRoleParam = (searchParams.get("role") ?? searchParams.get("portal"))?.toUpperCase();
 
   const [activeRole, setActiveRole] = useState<PortalRole>(() => {
     if (initialRoleParam === "TEACHER") return "TEACHER";
@@ -41,7 +41,7 @@ export default function LoginPage() {
   const schoolName = schoolStatus?.name || (urlSchoolSlug ? urlSchoolSlug.replace(/-/g, " ") : "your school");
 
   useEffect(() => {
-    const roleParam = searchParams.get("role")?.toUpperCase();
+    const roleParam = (searchParams.get("role") ?? searchParams.get("portal"))?.toUpperCase();
     if (roleParam === "TEACHER") setActiveRole("TEACHER");
     else if (roleParam === "STUDENT") setActiveRole("STUDENT");
     else if (roleParam === "SCHOOL_ADMIN" || roleParam === "ADMIN") setActiveRole("SCHOOL_ADMIN");
