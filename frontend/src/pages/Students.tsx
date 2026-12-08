@@ -50,6 +50,7 @@ type FormState = {
 
   // Father Details
   fatherName: string;
+  parentEmail: string;
   fatherMobile1: string;
   fatherMobile2: string;
   fatherWhatsapp: string;
@@ -180,6 +181,7 @@ const emptyForm = (): FormState => ({
   avatarUrl: '',
 
   fatherName: '',
+  parentEmail: '',
   fatherMobile1: '',
   fatherMobile2: '',
   fatherWhatsapp: '',
@@ -286,8 +288,8 @@ export default function Students() {
   });
 
   // Success Banner after admission & Modal Dialog
-  const [lastAdmitted, setLastAdmitted] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string } } | null>(null);
-  const [admittedModal, setAdmittedModal] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string } } | null>(null);
+  const [lastAdmitted, setLastAdmitted] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string; parentEmail?: string; parentPassword?: string } } | null>(null);
+  const [admittedModal, setAdmittedModal] = useState<{ student: Student; creds: { loginId: string; password: string; fullEmail?: string; parentEmail?: string; parentPassword?: string } } | null>(null);
 
   // Move / Transfer state
   const [moveMode, setMoveMode] = useState<'promote' | 'transfer' | null>(null);
@@ -527,6 +529,7 @@ export default function Students() {
       dateOfBirth: student.dateOfBirth ? String(student.dateOfBirth).slice(0, 10) : '',
 
       fatherName: primaryParent?.fatherName || '',
+      parentEmail: primaryParent?.email || '',
       fatherMobile1: formatPhone(primaryParent?.fatherMobile1 || ''),
       fatherMobile2: formatPhone(primaryParent?.fatherMobile2 || ''),
       fatherWhatsapp: formatPhone(primaryParent?.fatherWhatsapp || ''),
@@ -796,6 +799,7 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
 
         // Father Information
         fatherName: form.fatherName.trim() || undefined,
+        parentEmail: form.parentEmail.trim().toLowerCase() || undefined,
         fatherMobile1: form.fatherMobile1 || undefined,
         fatherMobile2: form.fatherMobile2 || undefined,
         fatherCnic: form.fatherCnic || undefined,
@@ -2034,6 +2038,17 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                       value={form.fatherName}
                       onChange={(e) => update('fatherName', e.target.value)}
                     />
+                  </Field>
+
+                  <Field label="Parent/Guardian Email (for Parent Portal — optional)">
+                    <input
+                      type="email"
+                      className={inputClass}
+                      placeholder="parent@example.com"
+                      value={form.parentEmail}
+                      onChange={(e) => update('parentEmail', e.target.value)}
+                    />
+                    <p className="mt-1 text-[10px] text-muted-foreground">A real inbox is needed for first-login OTP. Without it, the parent account cannot sign in yet.</p>
                   </Field>
 
                   <Field
@@ -3672,9 +3687,27 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                 </div>
 
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Student or parent can log in at <span className="font-mono font-bold text-cyan-700">{window.location.origin}/{user?.schoolSlug || ''}/login</span> using their Friendly Login ID, Admission Number, or Email with this password.
+                  The student should use these credentials. A parent uses a separate email and password shown below when a real parent email was provided. Login: <span className="font-mono font-bold text-cyan-700">{window.location.origin}/{user?.schoolSlug || ''}/login</span>.
                 </p>
               </div>
+
+              {admittedModal.creds.parentPassword && (
+                <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 space-y-3">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-violet-950">Parent Portal Credentials</h3>
+                  {admittedModal.creds.parentEmail && !admittedModal.creds.parentEmail.toLowerCase().endsWith('@parent.edu') && !/_parent@school\.edu\.pk$/i.test(admittedModal.creds.parentEmail) ? (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="rounded-xl border border-violet-200 bg-white p-3"><span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Parent email</span><span className="font-mono text-sm font-bold text-violet-950 break-all">{admittedModal.creds.parentEmail}</span></div>
+                        <div className="rounded-xl border border-violet-200 bg-white p-3"><span className="text-[10px] font-bold uppercase text-slate-500 block mb-1">Parent password</span><span className="font-mono text-sm font-bold text-violet-950 break-all">{admittedModal.creds.parentPassword}</span></div>
+                      </div>
+                      <button type="button" onClick={() => { void navigator.clipboard.writeText(`Parent email: ${admittedModal.creds.parentEmail}\nParent password: ${admittedModal.creds.parentPassword}`); toast.success('Parent credentials copied'); }} className="inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-xs font-bold text-white"><Copy size={14} /> Copy parent credentials</button>
+                      <p className="text-[10px] text-violet-900">Parent must complete email OTP verification on first login.</p>
+                    </>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-amber-900">No deliverable parent email was supplied. A placeholder account was created, but Parent Portal login will remain unavailable until the school adds a real parent email address.</p>
+                  )}
+                </div>
+              )}
 
               {/* WhatsApp Direct Send & Another Number */}
               <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/20 p-3.5 space-y-2.5">
