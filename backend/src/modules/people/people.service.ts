@@ -506,7 +506,13 @@ export class PeopleService {
             }
           }
 
-          const parent = await tx.parent.create({
+          const existingParent = parentUser
+            ? await tx.parent.findFirst({
+                where: { userId: parentUser.id, schoolId, deletedAt: null },
+                select: { id: true },
+              })
+            : null;
+          const parent = existingParent || await tx.parent.create({
             data: {
               name: parentName,
               email: parentEmail,
@@ -533,6 +539,7 @@ export class PeopleService {
               schoolId,
               userId: parentUser?.id || null,
             },
+            select: { id: true },
           });
           await tx.studentParent.create({ data: { studentId: createdStudent.id, parentId: parent.id, isPrimary: true } });
         }
