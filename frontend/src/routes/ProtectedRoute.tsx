@@ -22,6 +22,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     );
   }
 
+  if (user?.role === "STUDENT" && user.mustChangePassword) {
+    return (
+      <Navigate
+        to={user.schoolSlug ? `/${user.schoolSlug}/login?role=student` : "/school-login?role=student"}
+        replace
+      />
+    );
+  }
+
   if (allowedRoles && (!user || !allowedRoles.includes(user.role))) {
     if (user?.role === "SUPER_ADMIN") return <Navigate to="/super-admin" replace />;
     if (user?.schoolSlug) {
