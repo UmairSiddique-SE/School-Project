@@ -140,7 +140,7 @@ describe('PendingSchoolRegistrationService', () => {
 
     expect(mailService.sendEmailVerification).toHaveBeenCalledWith(
       'owner@example.com',
-      expect.stringMatching(/^\\d{6}$/),
+      expect.stringMatching(/^\d{6}$/),
     );
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
