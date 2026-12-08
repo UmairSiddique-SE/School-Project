@@ -756,7 +756,7 @@ export class PeopleService {
     }
 
     const emailOwner = await this.prisma.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+      where: { email: { equals: email, mode: 'insensitive' } },
       select: { id: true, schoolId: true, role: true },
     });
     if (emailOwner && emailOwner.id !== parent.userId) {
