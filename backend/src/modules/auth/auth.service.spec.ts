@@ -364,3 +364,59 @@ describe('AuthService forced first-login password change', () => {
     expect(prisma.trustedDevice.deleteMany).toHaveBeenCalledWith({ where: { userId: 'student-1' } });
   });
 });
+
+
+describe('AuthService parent first-login email verification', () => {
+  it('verifies an unverified parent email after a correct login OTP', async () => {
+    const prisma = {
+      loginOtpChallenge: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'parent-challenge',
+          userId: 'parent-user',
+          otpHash: await bcrypt.hash('123456', 4),
+          attempts: 0,
+          expiresAt: new Date(Date.now() + 60_000),
+          usedAt: null,
+          user: {
+            id: 'parent-user',
+            name: 'Parent Account',
+            email: 'parent@example.com',
+            role: 'PARENT',
+            schoolId: 'school-1',
+            loginId: null,
+            phone: '03001234567',
+            isActive: true,
+            emailVerified: false,
+            school: {
+              id: 'school-1',
+              name: 'Test School',
+              slug: 'test-school',
+              code: 'TEST',
+              isActive: true,
+              subscription: { plan: 'PROFESSIONAL', status: 'ACTIVE', endDate: new Date(Date.now() + 86400000) },
+            },
+          },
+        }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      trustedDevice: { create: jest.fn().mockResolvedValue({}) },
+      user: { update: jest.fn().mockResolvedValue({}) },
+      refreshToken: { create: jest.fn().mockResolvedValue({}) },
+    };
+    const service = new AuthService(
+      prisma as any,
+      { sign: jest.fn().mockReturnValue('access-token') } as any,
+      { get: jest.fn((key: string) => key === 'JWT_REFRESH_EXPIRATION' ? '7d' : '15m') } as any,
+      {} as any,
+    );
+
+    const result = await service.verifyLoginOtp('parent-challenge', '123456');
+
+    expect(result.user.role).toBe('PARENT');
+    expect(result.accessToken).toBe('access-token');
+    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'parent-user' },
+      data: expect.objectContaining({ emailVerified: true }),
+    }));
+  });
+});
