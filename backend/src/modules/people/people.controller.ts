@@ -401,6 +401,12 @@ export class PeopleController {
   @Roles('SCHOOL_ADMIN')
   createParent(@CurrentUser() user: any, @Body() dto: any) { return this.peopleService.createParent(user.schoolId, dto); }
 
+  @Patch('parents/:id/credentials')
+  @Roles('SCHOOL_ADMIN')
+  updateParentCredentials(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.peopleService.updateParentCredentials(id, user.schoolId, dto);
+  }
+
   @Delete('parents/:id')
   @Roles('SCHOOL_ADMIN')
   deleteParent(@CurrentUser() user: any, @Param('id') id: string) {
