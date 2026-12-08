@@ -6,23 +6,32 @@ import * as nodemailer from 'nodemailer';
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private readonly transporter: nodemailer.Transporter;
+  private readonly smtpConfigured: boolean;
+  private readonly senderConfigured: boolean;
+  private readonly smtpHost: string;
+  private readonly smtpPort: number;
 
   constructor(private readonly configService: ConfigService) {
     const smtpUser = this.configService.get<string>('SMTP_USER') || undefined;
     const smtpPass = this.configService.get<string>('SMTP_PASS') || undefined;
-    const smtpHost = this.configService.get<string>('SMTP_HOST') || 'smtp-relay.brevo.com';
-    const smtpPort = Number(this.configService.get<string>('SMTP_PORT') || '587');
+    this.smtpHost = this.configService.get<string>('SMTP_HOST') || 'smtp-relay.brevo.com';
+    this.smtpPort = Number(this.configService.get<string>('SMTP_PORT') || '587');
     const smtpSecure = (this.configService.get<string>('SMTP_SECURE') || 'false').toLowerCase() === 'true';
+    this.smtpConfigured = Boolean(smtpUser && smtpPass);
+    this.senderConfigured = Boolean(
+      this.configService.get<string>('SMTP_FROM') ||
+      this.configService.get<string>('SMTP_FROM_EMAIL'),
+    );
 
     this.logger.log(
-      `SMTP configured: host=${smtpHost}, port=${smtpPort}, secure=${smtpSecure}, user_set=${!!smtpUser}, pass_set=${!!smtpPass}`,
+      `SMTP configured: host=${this.smtpHost}, port=${this.smtpPort}, secure=${smtpSecure}, user_set=${!!smtpUser}, pass_set=${!!smtpPass}, sender_set=${this.senderConfigured}`,
     );
 
     this.transporter = nodemailer.createTransport({
-      host: smtpHost,
-      port: smtpPort,
+      host: this.smtpHost,
+      port: this.smtpPort,
       secure: smtpSecure,
-      auth: { user: smtpUser, pass: smtpPass },
+      ...(smtpUser && smtpPass ? { auth: { user: smtpUser, pass: smtpPass } } : {}),
     });
   }
 
@@ -42,8 +51,25 @@ export class MailService {
   }
 
   async sendMail(to: string, subject: string, html: string, text?: string): Promise<void> {
+    if (!this.smtpConfigured) {
+      throw new Error('SMTP credentials are not configured. Set SMTP_USER and SMTP_PASS on the backend host.');
+    }
     await this.transporter.sendMail({ from: this.getSender(), to, subject, html, text });
     this.logger.log('Email accepted by SMTP transport');
+  }
+
+  async getConnectionStatus() {
+    const connected = this.smtpConfigured ? await this.verifyConnection() : false;
+    return {
+      provider: 'SMTP',
+      configured: this.smtpConfigured,
+      senderConfigured: this.senderConfigured,
+      connected,
+      sender: this.senderConfigured ? this.getSender() : null,
+      host: this.smtpHost,
+      port: this.smtpPort,
+      checkedAt: new Date().toISOString(),
+    };
   }
 
   async sendTemplateTest(to: string, subject: string, body: string): Promise<void> {
@@ -178,6 +204,10 @@ export class MailService {
   }
 
   async verifyConnection(): Promise<boolean> {
+    if (!this.smtpConfigured) {
+      this.logger.warn('SMTP connection check skipped because SMTP_USER or SMTP_PASS is missing');
+      return false;
+    }
     try {
       await this.transporter.verify();
       this.logger.log('SMTP connection verified successfully');
