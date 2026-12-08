@@ -27,11 +27,9 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
     }
   }, [type, navigate, onClose]);
 
-  if (type === "login") return null;
-
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    if (type) window.addEventListener("keydown", onKey);
+    if (type && type !== "login") window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [type, onClose]);
 
@@ -39,6 +37,8 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
     e.preventDefault();
     setSubmitted(true);
   };
+
+  if (type === "login") return null;
 
   const inputStyle = {
     borderColor: "var(--so-line)",
