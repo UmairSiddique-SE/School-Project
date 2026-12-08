@@ -420,3 +420,48 @@ describe('AuthService parent first-login email verification', () => {
     }));
   });
 });
+
+
+describe('AuthService synthetic parent email guard', () => {
+  it.each([
+    '03001234567@parent.edu',
+    'STU123_parent@school.edu.pk',
+  ])('rejects a generated non-deliverable parent email: %s', async (email) => {
+    const prisma = {
+      school: { findUnique: jest.fn().mockResolvedValue({ id: 'school-1' }) },
+      user: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'parent-user',
+          name: 'Parent Account',
+          email,
+          passwordHash: await bcrypt.hash('ParentPassword123!', 4),
+          role: 'PARENT',
+          schoolId: 'school-1',
+          isActive: true,
+          emailVerified: false,
+          deletedAt: null,
+          school: {
+            id: 'school-1',
+            name: 'Test School',
+            slug: 'test-school',
+            isActive: true,
+            subscription: { status: 'ACTIVE', endDate: new Date(Date.now() + 86400000) },
+          },
+        }),
+      },
+    };
+    const service = new AuthService(
+      prisma as any,
+      {} as any,
+      { get: jest.fn().mockReturnValue('15m') } as any,
+      {} as any,
+    );
+
+    await expect(service.login({
+      email: '03001234567',
+      password: 'ParentPassword123!',
+      schoolSlug: 'test-school',
+      portalRole: 'PARENT',
+    } as any)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
