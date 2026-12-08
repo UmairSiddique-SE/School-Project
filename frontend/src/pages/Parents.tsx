@@ -98,7 +98,7 @@ export default function Parents() {
   const createParent = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = form.email.trim().toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       toast.error('Enter a valid parent/guardian email address');
       setStep(2);
       return;
@@ -181,7 +181,7 @@ export default function Parents() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground break-all">Login: {createdCredentials.loginUrl}</p>
-            <button type="button" onClick={() => { void navigator.clipboard.writeText(`Parent Email: ${createdCredentials.email}\\nPassword: ${createdCredentials.password || 'Use existing password'}\\nLogin: ${createdCredentials.loginUrl}`).then(() => toast.success('Parent login details copied')); }} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Copy size={14} /> Copy details</button>
+            <button type="button" onClick={() => { void navigator.clipboard.writeText(\`Parent Email: \${createdCredentials.email}\nPassword: \${createdCredentials.password || 'Use existing password'}\nLogin: \${createdCredentials.loginUrl}\`).then(() => toast.success('Parent login details copied')); }} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Copy size={14} /> Copy details</button>
           </div>
           <p className="text-[11px] text-muted-foreground">First sign-in requires a 6-digit email verification code. The parent should change the temporary password after signing in.</p>
         </div>
@@ -662,7 +662,7 @@ export default function Parents() {
                   {step < 3 ? (
                     <button type="button"
                       onClick={() => setStep(step + 1)}
-                      disabled={(step === 1 && !form.name.trim()) || (step === 2 && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(form.email.trim()))}
+                      disabled={(step === 1 && !form.name.trim()) || (step === 2 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))}
                       className="px-10 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-white font-black text-[9px] uppercase tracking-widest hover:bg-primary hover:border-primary transition-all duration-300 disabled:opacity-30 flex items-center gap-2">
                       Proceed Next <ArrowUpRight size={14} />
                     </button>
