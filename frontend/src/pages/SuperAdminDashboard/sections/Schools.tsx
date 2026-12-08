@@ -90,6 +90,8 @@ const emptyForm = {
   district: "Lahore",
   tehsil: "City",
   address: "",
+  schoolEmail: "",
+  schoolPhone: "",
   adminName: "",
   adminPhone: "",
   adminEmail: "",
@@ -351,6 +353,8 @@ export default function Schools() {
         district: school.city || "Lahore",
         tehsil: school.tehsil || "",
         address: school.address || "",
+        schoolEmail: school.email || "",
+        schoolPhone: school.phone || "",
         adminName: school.adminName || "",
         adminPhone: school.phone || "",
         adminEmail: school.email || "",
@@ -372,14 +376,21 @@ export default function Schools() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.slug || !form.adminEmail) {
-      toast.error("Please fill required fields (Name, Slug, Admin Email)");
+    if (!form.name || !form.slug || !form.adminEmail || !form.adminPassword.trim()) {
+      toast.error("Please fill required fields (Name, Slug, Admin Email, Initial Password)");
+      return;
+    }
+    if (form.adminPassword.trim().length < 12) {
+      toast.error("Initial administrator password must be at least 12 characters.");
       return;
     }
     setSaving(true);
     try {
+      const { schoolEmail, schoolPhone, ...schoolForm } = form;
       await apiClient.post("/schools", {
-        ...form,
+        ...schoolForm,
+        email: schoolEmail.trim().toLowerCase() || null,
+        phone: schoolPhone.trim() || null,
         amount: parseFloat(form.amount) || 0,
         city: form.district || form.province,
       });
@@ -400,8 +411,8 @@ export default function Schools() {
     try {
       await apiClient.put(`/schools/${selected.id}`, {
         name: form.name,
-        email: form.adminEmail,
-        phone: form.adminPhone,
+        email: form.schoolEmail.trim().toLowerCase() || null,
+        phone: form.schoolPhone.trim() || null,
         address: form.address,
         city: form.district || form.province,
       });
@@ -1181,6 +1192,34 @@ export default function Schools() {
 
                 <div className="p-3.5 rounded-2xl bg-muted/30 border border-border space-y-3">
                   <p className="text-xs font-bold text-violet-400">
+                    Official School Contact
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-muted-foreground">School Official Email</label>
+                      <input
+                        type="email"
+                        placeholder="info@school.edu.pk"
+                        value={form.schoolEmail}
+                        onChange={(e) => setForm((p) => ({ ...p, schoolEmail: e.target.value }))}
+                        className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-xs focus:outline-none focus:border-primary/50"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-muted-foreground">School Phone</label>
+                      <input
+                        type="text"
+                        placeholder="042-1234567"
+                        value={form.schoolPhone}
+                        onChange={(e) => setForm((p) => ({ ...p, schoolPhone: e.target.value }))}
+                        className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-xs focus:outline-none focus:border-primary/50"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-muted/30 border border-border space-y-3">
+                  <p className="text-xs font-bold text-violet-400">
                     Initial Campus Administrator
                   </p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1231,11 +1270,13 @@ export default function Schools() {
                     </div>
                     <div>
                       <label className="text-[10px] font-bold uppercase text-muted-foreground">
-                        Initial Password
+                        Initial Password *
                       </label>
                       <input
                         type="password"
-                        placeholder="Leave blank for auto-generate"
+                        required
+                        minLength={12}
+                        placeholder="Set a temporary password (12+ characters)"
                         value={form.adminPassword}
                         onChange={(e) =>
                           setForm((p) => ({
@@ -1245,6 +1286,7 @@ export default function Schools() {
                         }
                         className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-xs focus:outline-none focus:border-primary/50"
                       />
+                      <p className="mt-1 text-[10px] text-muted-foreground">This password creates the initial admin login. Share it securely and ask the administrator to change it after signing in.</p>
                     </div>
                   </div>
                 </div>
@@ -1347,26 +1389,26 @@ export default function Schools() {
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-muted-foreground">
-                    Official Email
+                    School Official Email
                   </label>
                   <input
                     type="email"
-                    value={form.adminEmail}
+                    value={form.schoolEmail}
                     onChange={(e) =>
-                      setForm((p) => ({ ...p, adminEmail: e.target.value }))
+                      setForm((p) => ({ ...p, schoolEmail: e.target.value }))
                     }
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-xs focus:outline-none focus:border-primary/50"
                   />
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-muted-foreground">
-                    Phone
+                    School Phone
                   </label>
                   <input
                     type="text"
-                    value={form.adminPhone}
+                    value={form.schoolPhone}
                     onChange={(e) =>
-                      setForm((p) => ({ ...p, adminPhone: e.target.value }))
+                      setForm((p) => ({ ...p, schoolPhone: e.target.value }))
                     }
                     className="mt-1 w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground text-xs focus:outline-none focus:border-primary/50"
                   />
