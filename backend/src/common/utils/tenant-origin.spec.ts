@@ -1,4 +1,13 @@
-import { isAllowedSchoolOrigin } from './tenant-origin';
+import { isAllowedSchoolOrigin, isReservedSchoolSubdomain } from './tenant-origin';
+
+describe('isReservedSchoolSubdomain', () => {
+  it('reserves platform-owned DNS labels case-insensitively', () => {
+    for (const slug of ['api', 'www', 'admin', 'app', 'mail', 'support', 'help', 'portal', 'login', 'super-admin', 'API']) {
+      expect(isReservedSchoolSubdomain(slug)).toBe(true);
+    }
+    expect(isReservedSchoolSubdomain('green-valley')).toBe(false);
+  });
+});
 
 describe('isAllowedSchoolOrigin', () => {
   const configured = ['https://schoolos.click', 'http://localhost:5173'];
