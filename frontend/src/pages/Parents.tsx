@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Eye, Loader2, Mail, Phone, Plus, RefreshCw, Search,
   UserRound, UsersRound, X, User, Heart, Link, Users,
-  Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2
+  Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2, Copy
 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
@@ -37,6 +37,7 @@ export default function Parents() {
   const [saving, setSaving] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [selected, setSelected] = useState<Parent | null>(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{ email: string; password: string } | null>(null);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     name: '', email: '', phone: '', relation: 'FATHER', fatherStatus: 'ALIVE',
@@ -93,15 +94,21 @@ export default function Parents() {
       const accountPhone = form.fatherStatus === 'DECEASED' && form.guardianPhone ? form.guardianPhone : form.phone;
       const accountRelation = form.fatherStatus === 'DECEASED' ? `GUARDIAN (${form.guardianRelation})` : 'FATHER';
 
-      await apiClient.post('/people/parents', {
+      const generatedPassword = form.password || `${accountName.replace(/\s+/g, '').slice(0, 5)}${Math.random().toString(36).slice(2, 8)}!9a`;
+      const loginEmail = form.email.trim().toLowerCase();
+      const response = await apiClient.post('/people/parents', {
         name: accountName,
         phone: accountPhone || undefined,
-        email: form.email.trim().toLowerCase() || undefined,
+        email: loginEmail,
         relation: accountRelation,
         studentId: form.studentId || undefined,
-        password: form.password || `${accountName.replace(/\s+/g, '').slice(0, 5)}${Math.random().toString(36).slice(2, 8)}!9a`,
+        password: generatedPassword,
       });
-      toast.success('Parent/Guardian account created and synced to the database!');
+      setCreatedCredentials({
+        email: response.data?.email || loginEmail,
+        password: generatedPassword,
+      });
+      toast.success('Parent/Guardian account created. Save the login credentials shown next.');
       setForm({
         name: '', email: '', phone: '', relation: 'FATHER', fatherStatus: 'ALIVE',
         guardianName: '', guardianRelation: 'UNCLE', guardianPhone: '',
@@ -504,9 +511,10 @@ export default function Parents() {
                                 placeholder="0300-1234567" maxLength={12} className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/[0.08] text-white focus:border-primary outline-none transition-all font-mono font-bold" />
                             </div>
                             <div className="space-y-1">
-                              <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Email (Optional)</label>
-                              <input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                              <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Parent Email (Required for OTP login) *</label>
+                              <input type="email" required value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
                                 placeholder="parent@example.com" className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/[0.08] text-white focus:border-primary outline-none transition-all font-bold" />
+                              <p className="text-[9px] text-slate-500 mt-1">Use a real inbox the parent can access. Generated placeholder emails cannot receive login OTPs.</p>
                             </div>
                           </>
                         ) : (
@@ -635,6 +643,32 @@ export default function Parents() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {createdCredentials && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+          <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="w-full max-w-md rounded-3xl border border-emerald-500/20 bg-slate-900 p-6 shadow-2xl">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-400"><CheckCircle size={22} /></div>
+              <div><h2 className="text-lg font-black text-white">Parent account created</h2><p className="text-xs text-slate-400">Share these credentials with the parent securely.</p></div>
+            </div>
+            <div className="space-y-3">
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <p className="mb-1 text-[9px] font-black uppercase tracking-widest text-slate-500">Login email</p>
+                <p className="break-all text-sm font-bold text-white">{createdCredentials.email}</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                <p className="mb-1 text-[9px] font-black uppercase tracking-widest text-slate-500">Temporary password</p>
+                <p className="break-all font-mono text-sm font-bold text-white">{createdCredentials.password}</p>
+              </div>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => { void navigator.clipboard.writeText(`Email: ${createdCredentials.email}\nPassword: ${createdCredentials.password}`); toast.success('Credentials copied'); }} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-violet-500"><Copy size={14} /> Copy credentials</button>
+              <button type="button" onClick={() => setCreatedCredentials(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-xs font-bold text-slate-300 hover:bg-white/5">Close</button>
+            </div>
+            <p className="mt-4 text-[10px] leading-relaxed text-amber-300/80">The parent must use this password with their registered email and complete the email OTP verification on first login.</p>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }
