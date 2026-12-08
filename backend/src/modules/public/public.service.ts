@@ -137,7 +137,7 @@ export class PublicService {
       where: {
         OR: [
           { slug },
-          { domain: `${slug}.${(process.env.ROOT_DOMAIN || 'schoolos.click').trim().toLowerCase().replace(/^\\.+|\\.+$/g, '')}` },
+          { domain: `${slug}.${(process.env.ROOT_DOMAIN || 'schoolos.click').trim().toLowerCase().replace(/^\.+|\.+$/g, '')}` },
         ],
         deletedAt: null,
         isActive: true,
