@@ -3,9 +3,10 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Eye, Loader2, Mail, Phone, Plus, RefreshCw, Search,
   UserRound, UsersRound, X, User, Heart, Link, Users,
-  Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2
+  Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2, Copy
 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
+import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 
 type Parent = {
@@ -24,6 +25,13 @@ type Parent = {
   }>;
 };
 
+const createSecurePassword = () => {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+  const bytes = new Uint8Array(24);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (value) => alphabet[value % alphabet.length]).join('');
+};
+
 const phoneFormat = (value: string) => {
   const digits = value.replace(/\D/g, '').slice(0, 11);
   return digits.length <= 4 ? digits : `${digits.slice(0, 4)}-${digits.slice(4)}`;
@@ -37,6 +45,8 @@ export default function Parents() {
   const [saving, setSaving] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [selected, setSelected] = useState<Parent | null>(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{ email: string; password: string | null; loginUrl: string } | null>(null);
+  const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     name: '', email: '', phone: '', relation: 'FATHER', fatherStatus: 'ALIVE',
@@ -87,21 +97,36 @@ export default function Parents() {
 
   const createParent = async (e: React.FormEvent) => {
     e.preventDefault();
+    const email = form.email.trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      toast.error('Enter a valid parent/guardian email address');
+      setStep(2);
+      return;
+    }
     setSaving(true);
     try {
       const accountName = form.fatherStatus === 'DECEASED' && form.guardianName ? form.guardianName : form.name;
       const accountPhone = form.fatherStatus === 'DECEASED' && form.guardianPhone ? form.guardianPhone : form.phone;
       const accountRelation = form.fatherStatus === 'DECEASED' ? `GUARDIAN (${form.guardianRelation})` : 'FATHER';
+      const password = form.password.trim() || createSecurePassword();
 
-      await apiClient.post('/people/parents', {
+      const response = await apiClient.post('/people/parents', {
         name: accountName,
         phone: accountPhone || undefined,
-        email: form.email.trim().toLowerCase() || undefined,
+        email,
         relation: accountRelation,
         studentId: form.studentId || undefined,
-        password: form.password || `${accountName.replace(/\s+/g, '').slice(0, 5)}${Math.random().toString(36).slice(2, 8)}!9a`,
+        password,
       });
-      toast.success('Parent/Guardian account created and synced to the database!');
+      const credentials = response.data?.credentials;
+      setCreatedCredentials({
+        email,
+        password: credentials?.reusedAccount ? null : (credentials?.password || password),
+        loginUrl: `${window.location.origin}/${user?.schoolSlug || ''}/login?role=PARENT`,
+      });
+      toast.success(credentials?.reusedAccount
+        ? 'Existing parent account linked to the selected student. Password unchanged.'
+        : 'Parent Portal account created successfully.');
       setForm({
         name: '', email: '', phone: '', relation: 'FATHER', fatherStatus: 'ALIVE',
         guardianName: '', guardianRelation: 'UNCLE', guardianPhone: '',
@@ -143,6 +168,24 @@ export default function Parents() {
           </button>
         </div>
       </div>
+
+      {createdCredentials && (
+        <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/[0.06] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div><h2 className="font-black text-emerald-700 dark:text-emerald-300">Parent Portal account ready</h2><p className="text-xs text-muted-foreground">Share these details securely with the parent/guardian</p></div>
+            <button type="button" onClick={() => setCreatedCredentials(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-background"><X size={16} /></button>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3 text-sm">
+            <div className="rounded-xl bg-background/80 border border-border p-3"><p className="text-[10px] uppercase font-bold text-muted-foreground">Parent email</p><p className="font-mono font-bold break-all">{createdCredentials.email}</p></div>
+            <div className="rounded-xl bg-background/80 border border-border p-3"><p className="text-[10px] uppercase font-bold text-muted-foreground">Temporary password</p><p className="font-mono font-bold break-all">{createdCredentials.password || 'Existing password remains unchanged'}</p></div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground break-all">Login: {createdCredentials.loginUrl}</p>
+            <button type="button" onClick={() => { void navigator.clipboard.writeText(`Parent Email: ${createdCredentials.email}\\nPassword: ${createdCredentials.password || 'Use existing password'}\\nLogin: ${createdCredentials.loginUrl}`).then(() => toast.success('Parent login details copied')); }} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white"><Copy size={14} /> Copy details</button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">First sign-in requires a 6-digit email verification code. The parent should change the temporary password after signing in.</p>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -503,11 +546,6 @@ export default function Parents() {
                               <input required value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: phoneFormat(e.target.value) }))}
                                 placeholder="0300-1234567" maxLength={12} className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/[0.08] text-white focus:border-primary outline-none transition-all font-mono font-bold" />
                             </div>
-                            <div className="space-y-1">
-                              <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Email (Optional)</label>
-                              <input type="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
-                                placeholder="parent@example.com" className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/[0.08] text-white focus:border-primary outline-none transition-all font-bold" />
-                            </div>
                           </>
                         ) : (
                           <div className="md:col-span-2 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-3">
@@ -552,6 +590,11 @@ export default function Parents() {
                       </div>
                       <div className="space-y-4">
                         <div className="space-y-1">
+                          <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Parent / Guardian Email (Required for OTP login) *</label>
+                          <input required type="email" autoComplete="email" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
+                            placeholder="parent@example.com" className="w-full px-4 py-3 rounded-xl bg-slate-900/50 border border-white/[0.08] text-white focus:border-primary outline-none transition-all font-bold" />
+                        </div>
+                        <div className="space-y-1">
                           <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Link Student (Optional)</label>
                           <select value={form.studentId} onChange={(e) => setForm((p) => ({ ...p, studentId: e.target.value }))}
                             className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-white/[0.08] text-white focus:border-primary outline-none transition-all font-bold">
@@ -589,6 +632,7 @@ export default function Parents() {
                           { label: 'Father Status', value: form.fatherStatus === 'DECEASED' ? 'Deceased (مرحوم)' : 'Alive (حیات)' },
                           { label: 'Primary Contact', value: form.fatherStatus === 'DECEASED' ? `${form.guardianName} (${form.guardianPhone || '—'})` : (form.phone || '—') },
                           { label: 'Role / Relation', value: form.fatherStatus === 'DECEASED' ? `Guardian (${form.guardianRelation})` : 'Father' },
+                          { label: 'Parent Email', value: form.email || '—' },
                           { label: 'Linked Student', value: form.studentId ? (students.find((s) => s.id === form.studentId)?.name || '—') : 'None' },
                           { label: 'Password', value: form.password ? '••••••••••••' : 'Auto-generated' },
                         ].map(({ label, value }) => (
@@ -618,7 +662,7 @@ export default function Parents() {
                   {step < 3 ? (
                     <button type="button"
                       onClick={() => setStep(step + 1)}
-                      disabled={step === 1 && !form.name}
+                      disabled={(step === 1 && !form.name.trim()) || (step === 2 && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(form.email.trim()))}
                       className="px-10 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.1] text-white font-black text-[9px] uppercase tracking-widest hover:bg-primary hover:border-primary transition-all duration-300 disabled:opacity-30 flex items-center gap-2">
                       Proceed Next <ArrowUpRight size={14} />
                     </button>
