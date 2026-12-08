@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Globe2, MapPin, Search, School, ShieldCheck, Users, GraduationCap } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, MapPin, Search, School, ShieldCheck, Users, GraduationCap } from "lucide-react";
 import apiClient from "@/api/apiClient";
 
 interface SchoolItem {
