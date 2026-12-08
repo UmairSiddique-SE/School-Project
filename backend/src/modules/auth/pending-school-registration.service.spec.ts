@@ -60,12 +60,10 @@ describe('PendingSchoolRegistrationService', () => {
     });
   });
 
-  it('generates the next available portal slug when a school already uses the requested slug', async () => {
-    prisma.school.findUnique.mockImplementation(async ({ where }) =>
-      where.slug === 'green-valley' ? { id: 'existing-school' } : null,
-    );
+  it('rejects a requested portal slug that is already used by a school', async () => {
+    prisma.school.findUnique.mockResolvedValue({ id: 'existing-school' });
 
-    const result = await service.register({
+    await expect(service.register({
       schoolName: 'Green Valley School',
       schoolSlug: 'green-valley',
       schoolType: 'SCHOOL',
@@ -79,13 +77,36 @@ describe('PendingSchoolRegistrationService', () => {
       adminPhone: '03001234567',
       adminPassword: 'a-secure-password',
       requestedPlan: 'PROFESSIONAL',
-    });
+    })).rejects.toThrow('This school URL is already in use');
 
-    expect(prisma.pendingSchoolRegistration.findUnique).toHaveBeenCalledWith({
-      where: { schoolSlug: 'green-valley' },
+    expect(prisma.pendingSchoolRegistration.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('rejects a requested portal slug that is already reserved by another pending registration', async () => {
+    prisma.pendingSchoolRegistration.findUnique.mockResolvedValue({ id: 'pending-school' });
+
+    await expect(service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'owner@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    })).rejects.toThrow('This school URL is already in use');
+
+    expect(prisma.school.findUnique).toHaveBeenCalledWith({
+      where: { slug: 'green-valley' },
       select: { id: true },
     });
-    expect(result.schoolSlug).toBe('green-valley-2');
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
   it('replaces an older pending session for the same email when registration is retried', async () => {
