@@ -146,4 +146,26 @@ describe('PendingSchoolRegistrationService', () => {
     expect(cleanupStatement).toBeDefined();
     expect(cleanupStatement).not.toContain('"adminEmail"');
   });
+
+  it('rejects platform-reserved subdomains before creating a pending registration', async () => {
+    await expect(service.register({
+      schoolName: 'API School',
+      schoolSlug: 'api',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'Main Road',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'owner@example.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    } as any)).rejects.toThrow('reserved by SchoolOS');
+
+    expect(prisma.platformPlan.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
 });
