@@ -8,6 +8,7 @@ import {
 
 import { PrismaService } from '../database/prisma.service';
 import { MailService } from '../mail/mail.service';
+import { buildSchoolPortalUrls } from './school-portal-url.util';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -34,6 +35,23 @@ export class SchoolApprovalService {
     const existingSchool = request.subdomain
       ? await this.prisma.school.findUnique({ where: { slug: request.subdomain } })
       : await this.prisma.school.findFirst({ where: { email: request.email } });
+
+    // A slug match alone must never let one pending request approve, reject,
+    // or activate another school's tenant.
+    if (request.subdomain && existingSchool) {
+      const matchingAdmin = await this.prisma.user.findFirst({
+        where: {
+          schoolId: existingSchool.id,
+          email: String(request.email || '').trim().toLowerCase(),
+          role: 'SCHOOL_ADMIN',
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      if (!matchingAdmin) {
+        throw new ConflictException('This school subdomain is not owned by the registration account.');
+      }
+    }
 
     if (action === 'REJECTED') {
       return this.prisma.$transaction(async (tx) => {
@@ -133,12 +151,12 @@ export class SchoolApprovalService {
       .toLowerCase()
       .replace(/^\.+|\.+$/g, '');
 
-    const appUrl = (process.env.FRONTEND_URL || `https://${rootDomain}`)
-      .trim()
-      .replace(/\/+$/g, '');
-    const schoolUrl = `${appUrl}/school/${encodeURIComponent(existingSchool.slug)}`;
-    const loginPath = `/school-login/${encodeURIComponent(existingSchool.slug)}`;
-    const loginUrl = `${appUrl}${loginPath}`;
+    const appUrl = (process.env.FRONTEND_URL || `https://${rootDomain}`).trim();
+    const { schoolUrl, loginPath, loginUrl } = buildSchoolPortalUrls(
+      existingSchool.slug,
+      appUrl,
+      rootDomain,
+    );
     let approvalEmailSent = false;
     try {
       await this.mailService.sendSchoolApprovalEmail(
