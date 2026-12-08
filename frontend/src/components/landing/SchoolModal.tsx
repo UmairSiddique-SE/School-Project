@@ -10,14 +10,24 @@ interface SchoolModalProps {
   onClose: () => void;
 }
 
-export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {\n  const navigate = useNavigate();
+export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
+  const navigate = useNavigate();
   const [submitted, setSubmitted] = React.useState(false);
   const [schoolName, setSchoolName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [city, setCity] = React.useState("");
   const [role, setRole] = React.useState("School Admin");
 
-  React.useEffect(() => setSubmitted(false), [type]);\n\n  React.useEffect(() => {\n    if (type === "login") {\n      onClose();\n      navigate("/school-login");\n    }\n  }, [type, navigate, onClose]);\n\n  if (type === "login") return null;
+  React.useEffect(() => setSubmitted(false), [type]);
+
+  React.useEffect(() => {
+    if (type === "login") {
+      onClose();
+      navigate("/school-login");
+    }
+  }, [type, navigate, onClose]);
+
+  if (type === "login") return null;
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
