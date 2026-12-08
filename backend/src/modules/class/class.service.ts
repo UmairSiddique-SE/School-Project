@@ -93,9 +93,44 @@ export class ClassService {
     return this.prisma.class.create({ data: { name, numeric, schoolId, academicYearId } });
   }
 
+  async updateClass(id: string, schoolId: string, data: any) {
+    const schoolClass = await this.prisma.class.findFirst({ where: { id, schoolId, deletedAt: null } });
+    if (!schoolClass) throw new NotFoundException('Class not found');
+
+    const name = data.name !== undefined ? String(data.name).trim() : schoolClass.name;
+    if (!name) throw new BadRequestException('Class name is required');
+    if (name !== schoolClass.name) {
+      const duplicate = await this.prisma.class.findFirst({
+        where: { id: { not: id }, schoolId, name, deletedAt: null },
+        select: { id: true },
+      });
+      if (duplicate) throw new ConflictException('A class with this name already exists');
+    }
+
+    let numeric = schoolClass.numeric;
+    if (data.numeric !== undefined) {
+      numeric = data.numeric === null || data.numeric === '' ? null : Number(data.numeric);
+      if (numeric !== null && (!Number.isInteger(numeric) || numeric < 0 || numeric > 100)) {
+        throw new BadRequestException('Class numeric value must be a whole number between 0 and 100');
+      }
+    }
+
+    let academicYearId = schoolClass.academicYearId;
+    if (data.academicYearId !== undefined) {
+      academicYearId = data.academicYearId || null;
+      if (academicYearId) {
+        const year = await this.prisma.academicYear.findFirst({ where: { id: academicYearId, schoolId } });
+        if (!year) throw new NotFoundException('Academic year not found');
+      }
+    }
+
+    return this.prisma.class.update({ where: { id }, data: { name, numeric, academicYearId } });
+  }
+
   async deleteClass(id: string, schoolId: string) {
     const schoolClass = await this.prisma.class.findFirst({ where: { id, schoolId, deletedAt: null } });
     if (!schoolClass) throw new NotFoundException('Class not found');
+    // Archive only: related sections, students, attendance, fees and results are never deleted.
     return this.prisma.class.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
@@ -125,9 +160,54 @@ export class ClassService {
     return this.prisma.section.create({ data: { name, classId: data.classId, capacity, teacherId: data.teacherId || null } });
   }
 
-  async deleteSection(id: string, schoolId: string) {
-    const section = await this.prisma.section.findFirst({ where: { id, class: { schoolId }, deletedAt: null } });
+  async updateSection(id: string, schoolId: string, data: any) {
+    const section = await this.prisma.section.findFirst({
+      where: { id, class: { schoolId, deletedAt: null }, deletedAt: null },
+      include: { _count: { select: { students: { where: { deletedAt: null } } } } },
+    });
     if (!section) throw new NotFoundException('Section not found');
+
+    const name = data.name !== undefined ? String(data.name).trim() : section.name;
+    if (!name) throw new BadRequestException('Section name is required');
+    if (name !== section.name) {
+      const duplicate = await this.prisma.section.findFirst({
+        where: { id: { not: id }, classId: section.classId, name, deletedAt: null },
+        select: { id: true },
+      });
+      if (duplicate) throw new ConflictException('A section with this name already exists in this class');
+    }
+
+    const capacity = data.capacity === undefined ? section.capacity : Number(data.capacity);
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > 5000) {
+      throw new BadRequestException('Section capacity must be between 1 and 5000');
+    }
+    if (capacity < (section._count?.students || 0)) {
+      throw new BadRequestException('Capacity cannot be lower than the current enrolled student count');
+    }
+    if (data.teacherId) {
+      const teacher = await this.prisma.teacher.findFirst({ where: { id: data.teacherId, schoolId, deletedAt: null } });
+      if (!teacher) throw new NotFoundException('Teacher not found');
+    }
+
+    return this.prisma.section.update({
+      where: { id },
+      data: {
+        name,
+        capacity,
+        ...(data.teacherId !== undefined ? { teacherId: data.teacherId || null } : {}),
+      },
+    });
+  }
+
+  async deleteSection(id: string, schoolId: string) {
+    const section = await this.prisma.section.findFirst({
+      where: { id, class: { schoolId }, deletedAt: null },
+      include: { _count: { select: { students: { where: { deletedAt: null } } } } },
+    });
+    if (!section) throw new NotFoundException('Section not found');
+    if ((section._count?.students || 0) > 0) {
+      throw new BadRequestException('This section has enrolled students. Transfer students to another section before archiving it. Student records were not changed.');
+    }
     return this.prisma.section.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
@@ -211,14 +291,7 @@ export class ClassService {
     const code = data.code ? String(data.code).trim() : null;
 
     const duplicate = await this.prisma.subject.findFirst({
-      where: {
-        schoolId,
-        deletedAt: null,
-        OR: [
-          { name: { equals: name, mode: 'insensitive' } },
-          ...(code ? [{ code: { equals: code, mode: 'insensitive' as const } }] : []),
-        ],
-      },
+      where: { schoolId, deletedAt: null, OR: [{ name }, ...(code ? [{ code }] : [])] },
       select: { id: true },
     });
     if (duplicate) throw new ConflictException('A subject with this name or code already exists');
@@ -259,16 +332,13 @@ export class ClassService {
     if (!name) throw new BadRequestException('Subject name cannot be empty');
     const code = data.code !== undefined ? (data.code ? String(data.code).trim() : null) : subject.code;
 
-    if (name.toLowerCase() !== subject.name.toLowerCase() || (code || '').toLowerCase() !== (subject.code || '').toLowerCase()) {
+    if (name !== subject.name || code !== subject.code) {
       const duplicate = await this.prisma.subject.findFirst({
         where: {
           id: { not: id },
           schoolId,
           deletedAt: null,
-          OR: [
-            { name: { equals: name, mode: 'insensitive' } },
-            ...(code ? [{ code: { equals: code, mode: 'insensitive' as const } }] : []),
-          ],
+          OR: [{ name }, ...(code ? [{ code }] : [])],
         },
         select: { id: true },
       });
@@ -334,69 +404,6 @@ export class ClassService {
     });
     if (!assignment) throw new NotFoundException('Subject assignment not found');
     return this.prisma.classSubject.delete({ where: { id } });
-  }
-
-  async allocateClassSubjects(
-    schoolId: string,
-    data: { classId: string; allocations: Array<{ subjectId: string; teacherId?: string | null }> },
-  ) {
-    if (!data.classId) throw new BadRequestException('Class ID is required');
-    const schoolClass = await this.prisma.class.findFirst({
-      where: { id: data.classId, schoolId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!schoolClass) throw new NotFoundException('Class not found');
-
-    const rawAllocations = Array.isArray(data.allocations) ? data.allocations : [];
-    const uniqueMap = new Map<string, string | null>();
-    for (const item of rawAllocations) {
-      if (item?.subjectId) {
-        uniqueMap.set(item.subjectId, item.teacherId || null);
-      }
-    }
-
-    const subjectIds = Array.from(uniqueMap.keys());
-    if (subjectIds.length > 0) {
-      const validSubjects = await this.prisma.subject.findMany({
-        where: { id: { in: subjectIds }, schoolId, deletedAt: null },
-        select: { id: true },
-      });
-      if (validSubjects.length !== subjectIds.length) {
-        throw new BadRequestException('One or more subjects do not belong to this school');
-      }
-    }
-
-    const teacherIds = Array.from(
-      new Set(Array.from(uniqueMap.values()).filter((id): id is string => Boolean(id))),
-    );
-    if (teacherIds.length > 0) {
-      const validTeachers = await this.prisma.teacher.findMany({
-        where: { id: { in: teacherIds }, schoolId, deletedAt: null, isActive: true },
-        select: { id: true },
-      });
-      if (validTeachers.length !== teacherIds.length) {
-        throw new BadRequestException('One or more selected teachers are invalid or inactive');
-      }
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.classSubject.deleteMany({
-        where: {
-          classId: data.classId,
-          ...(subjectIds.length > 0 ? { subjectId: { notIn: subjectIds } } : {}),
-        },
-      });
-
-      for (const [subjectId, teacherId] of uniqueMap.entries()) {
-        await tx.classSubject.upsert({
-          where: { classId_subjectId: { classId: data.classId, subjectId } },
-          create: { classId: data.classId, subjectId, teacherId },
-          update: { teacherId },
-        });
-      }
-    });
-
-    return { classId: data.classId, allocatedCount: subjectIds.length };
   }
 
   // ─── Teacher ↔ Section ↔ Subject Mapping Matrix ───

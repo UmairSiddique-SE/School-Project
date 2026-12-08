@@ -46,7 +46,7 @@ type TeacherMapping = {
   totalWeeklyPeriods: number;
 };
 
-type ModalType = 'grade' | 'section' | 'subject' | 'edit_subject' | 'assign' | 'academic_year' | null;
+type ModalType = 'grade' | 'edit_grade' | 'section' | 'edit_section' | 'subject' | 'edit_subject' | 'assign' | 'academic_year' | null;
 
 /* ─── Shared input style ────────────────────────────────────── */
 const inp = `w-full rounded-xl border border-border/80 bg-slate-100 dark:bg-slate-800/70 dark:bg-muted/40 px-3.5 py-2.5 text-sm
@@ -56,6 +56,8 @@ const inp = `w-full rounded-xl border border-border/80 bg-slate-100 dark:bg-slat
 /* ─── Gradient palette per modal ─────────────────────────────── */
 const PALETTE = {
   grade:   { bg: 'bg-violet-500/10',  text: 'text-violet-500',  border: 'border-violet-500/20' },
+  edit_grade: { bg: 'bg-violet-500/10', text: 'text-violet-500', border: 'border-violet-500/20' },
+  edit_section: { bg: 'bg-cyan-500/10', text: 'text-cyan-500', border: 'border-cyan-500/20' },
   section: { bg: 'bg-cyan-500/10',    text: 'text-cyan-500',    border: 'border-cyan-500/20'   },
   subject: { bg: 'bg-emerald-500/10', text: 'text-emerald-500', border: 'border-emerald-500/20'},
   edit_subject: { bg: 'bg-teal-500/10', text: 'text-teal-500', border: 'border-teal-500/20'},
@@ -122,6 +124,8 @@ export default function ClassesLive() {
   const [sectionName,       setSectionName]       = useState('');
   const [capacity,          setCapacity]          = useState('35');
   const [sectionTeacherId,  setSectionTeacherId]  = useState('');
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
 
   // Subject form states
   const [editingSubjectId,  setEditingSubjectId]  = useState<string | null>(null);
@@ -133,10 +137,10 @@ export default function ClassesLive() {
   const [selectedClassIds,  setSelectedClassIds]  = useState<string[]>([]);
   const [subjectTeacherId,  setSubjectTeacherId]  = useState('');
 
-  // Assign Subject form (Smart Checkbox Allocation)
-  const [assignClassId,              setAssignClassId]              = useState('');
-  const [editingAllocationSubjectId, setEditingAllocationSubjectId] = useState<string | null>(null);
-  const [allocationsMap,             setAllocationsMap]             = useState<Record<string, { checked: boolean; teacherId: string }>>({});
+  // Assign Subject form
+  const [assignClassId,     setAssignClassId]     = useState('');
+  const [assignSubjectId,   setAssignSubjectId]   = useState('');
+  const [assignTeacherId,   setAssignTeacherId]   = useState('');
 
   // Academic Year form
   const [sessionName,       setSessionName]       = useState('');
@@ -172,6 +176,9 @@ export default function ClassesLive() {
         setSelectedClassId(prev => (prev && cls.some(c => c.id === prev)) ? prev : cls[0].id);
         setSectionClassId(p => p || cls[0].id);
         setAssignClassId(p => p || cls[0].id);
+      }
+      if (sub.length > 0) {
+        setAssignSubjectId(p => p || sub[0].id);
       }
     } catch (e: any) {
       toast.error(e?.response?.data?.message || 'Failed to load academic data');
@@ -214,26 +221,6 @@ export default function ClassesLive() {
     );
   }, [teacherMappings, search]);
 
-  useEffect(() => {
-    if (modal !== 'assign' || !assignClassId) return;
-    const targetClass = classes.find(c => c.id === assignClassId);
-    const existingMap = new Map<string, string>();
-    (targetClass?.subjects || []).forEach(a => {
-      existingMap.set(a.subject.id, a.teacher?.id || '');
-    });
-    const next: Record<string, { checked: boolean; teacherId: string }> = {};
-    subjects.forEach(s => {
-      if (existingMap.has(s.id)) {
-        next[s.id] = { checked: true, teacherId: existingMap.get(s.id) || '' };
-      } else {
-        next[s.id] = { checked: false, teacherId: '' };
-      }
-    });
-    setAllocationsMap(next);
-  }, [modal, assignClassId, classes, subjects]);
-
-  const activeTeachers = useMemo(() => teachers.filter((t: any) => t.isActive !== false), [teachers]);
-
   const selectedClass = useMemo(() => {
     return classes.find(c => c.id === selectedClassId) || classes[0] || null;
   }, [classes, selectedClassId]);
@@ -259,6 +246,58 @@ export default function ClassesLive() {
     } finally { setBusy(false); }
   };
 
+
+  const openEditClass = (item: ClassItem) => {
+    setEditingClassId(item.id);
+    setClassName(item.name);
+    setClassNumeric(item.numeric == null ? '' : String(item.numeric));
+    setModal('edit_grade');
+  };
+
+  const saveClass = async () => {
+    if (!editingClassId || !className.trim()) return toast.error('Class name is required');
+    setBusy(true);
+    try {
+      await apiClient.patch(`/classes/${editingClassId}`, {
+        name: className.trim(),
+        numeric: classNumeric === '' ? null : Number(classNumeric),
+      });
+      setModal(null);
+      setEditingClassId(null);
+      toast.success('Class updated successfully');
+      await load();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Error updating class');
+    } finally { setBusy(false); }
+  };
+
+  const openEditSection = (section: Section) => {
+    setEditingSectionId(section.id);
+    setSectionClassId(selectedClass?.id || '');
+    setSectionName(section.name);
+    setCapacity(String(section.capacity));
+    setSectionTeacherId(section.teacherId || '');
+    setModal('edit_section');
+  };
+
+  const saveSection = async () => {
+    if (!editingSectionId || !sectionName.trim()) return toast.error('Section name is required');
+    setBusy(true);
+    try {
+      await apiClient.patch(`/classes/sections/${editingSectionId}`, {
+        name: sectionName.trim(),
+        capacity: Number(capacity),
+        teacherId: sectionTeacherId || null,
+      });
+      setModal(null);
+      setEditingSectionId(null);
+      toast.success('Section updated successfully');
+      await load();
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || 'Error updating section');
+    } finally { setBusy(false); }
+  };
+
   const createSection = async () => {
     const targetId = sectionClassId || selectedClass?.id;
     if (!targetId || !sectionName.trim()) return toast.error('Select a class and enter section name');
@@ -279,7 +318,7 @@ export default function ClassesLive() {
   };
 
   const archiveClass = async (id: string, name: string) => {
-    if (!confirm(`Archive class "${name}" and all its sections?`)) return;
+    if (!confirm(`Archive class "${name}"? Its students and all academic records will be retained and will not be deleted.`)) return;
     try {
       await apiClient.delete(`/classes/${id}`);
       toast.success('Class archived');
@@ -308,7 +347,7 @@ export default function ClassesLive() {
     setSubjectType('COMPULSORY');
     setCreditHours('1');
     setSubjectDesc('');
-    setSelectedClassIds([]);
+    setSelectedClassIds(classes.map(c => c.id));
     setSubjectTeacherId('');
     setModal('subject');
   };
@@ -326,12 +365,7 @@ export default function ClassesLive() {
   };
 
   const saveSubject = async () => {
-    const trimmedName = subjectName.trim();
-    if (!trimmedName) return toast.error('Subject name is required');
-    const isDuplicate = subjects.some(
-      s => s.id !== editingSubjectId && s.name.trim().toLowerCase() === trimmedName.toLowerCase(),
-    );
-    if (isDuplicate) return toast.error('A subject with this name already exists');
+    if (!subjectName.trim()) return toast.error('Subject name is required');
     setBusy(true);
     try {
       const payload = {
@@ -370,36 +404,21 @@ export default function ClassesLive() {
     }
   };
 
-  /* ── Teacher-Subject Assign (Smart Checkbox Allocation) ── */
+  /* ── Teacher-Subject Assign ── */
   const assignSubject = async () => {
-    if (!assignClassId) return toast.error('Select a class');
+    if (!assignClassId || !assignSubjectId) return toast.error('Select class and subject');
     setBusy(true);
     try {
-      if (editingAllocationSubjectId) {
-        await apiClient.post('/classes/subjects/assign', {
-          classId: assignClassId,
-          subjectId: editingAllocationSubjectId,
-          teacherId: allocationsMap[editingAllocationSubjectId]?.teacherId || null,
-        });
-        toast.success('Subject teacher updated ✓');
-      } else {
-        const allocations = Object.entries(allocationsMap)
-          .filter(([, val]) => val.checked)
-          .map(([subjectId, val]) => ({
-            subjectId,
-            teacherId: val.teacherId || null,
-          }));
-        await apiClient.post('/classes/subjects/allocate', {
-          classId: assignClassId,
-          allocations,
-        });
-        toast.success('Class subject allocations saved ✓');
-      }
-      setEditingAllocationSubjectId(null);
+      await apiClient.post('/classes/subjects/assign', {
+        classId: assignClassId,
+        subjectId: assignSubjectId,
+        teacherId: assignTeacherId || undefined
+      });
       setModal(null);
+      toast.success('Teacher assigned to subject ✓');
       await load();
     } catch (e: any) {
-      toast.error(e?.response?.data?.message || 'Error saving subject allocations');
+      toast.error(e?.response?.data?.message || 'Error assigning subject');
     } finally { setBusy(false); }
   };
 
@@ -735,13 +754,23 @@ export default function ClassesLive() {
                         </div>
 
                         <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setSelectedClassId(item.id); }}
+                            className="rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-violet-600 hover:bg-violet-500/10 transition"
+                            title="Open class details"
+                          >Open</button>
+                          {canManage && <button
+                            onClick={(e) => { e.stopPropagation(); openEditClass(item); }}
+                            className="rounded-lg p-2 text-slate-500 dark:text-muted-foreground hover:bg-violet-500/10 hover:text-violet-500 transition"
+                            title="Edit Class"
+                          ><Edit3 size={15}/></button>}
                           {canManage && <button
                             onClick={(e) => {
                               e.stopPropagation();
                               void archiveClass(item.id, item.name);
                             }}
                             className="rounded-lg p-2 text-slate-500 dark:text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 transition opacity-0 group-hover:opacity-100"
-                            title="Delete Class"
+                            title="Archive Class"
                           >
                             <Trash2 size={15}/>
                           </button>}
@@ -817,9 +846,14 @@ export default function ClassesLive() {
                             <div className="flex items-center justify-between">
                               <span className="font-black text-sm text-slate-900 dark:text-foreground">Section {sec.name}</span>
                               {canManage && <button
+                                onClick={() => openEditSection(sec)}
+                                className="rounded-lg p-1.5 text-slate-500 dark:text-muted-foreground hover:bg-cyan-500/10 hover:text-cyan-500 transition"
+                                title="Edit section, capacity and class teacher"
+                              ><Edit3 size={14}/></button>}
+                              {canManage && <button
                                 onClick={() => void archiveSection(sec.id, sec.name)}
                                 className="rounded-lg p-1.5 text-slate-500 dark:text-muted-foreground hover:bg-rose-500/10 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition"
-                                title="Delete Section"
+                                title="Archive Section"
                               >
                                 <Trash2 size={14} />
                               </button>}
@@ -877,6 +911,7 @@ export default function ClassesLive() {
                         <thead className="bg-slate-100 dark:bg-slate-800/70 dark:bg-muted/40 text-slate-500 dark:text-muted-foreground uppercase text-[10px] font-black border-b border-border/60">
                           <tr>
                             <th className="p-3">Subject</th>
+                            <th className="p-3">Code</th>
                             <th className="p-3">Assigned Faculty</th>
                             {canManage && <th className="p-3 text-right">Action</th>}
                           </tr>
@@ -885,6 +920,7 @@ export default function ClassesLive() {
                           {(selectedClass.subjects || []).map((as) => (
                             <tr key={as.id} className="hover:bg-slate-50 dark:bg-muted/20">
                               <td className="p-3 font-bold text-slate-900 dark:text-foreground">{as.subject.name}</td>
+                              <td className="p-3 text-slate-500 dark:text-muted-foreground">{as.subject.code || '—'}</td>
                               <td className="p-3">
                                 {as.teacher ? (
                                   <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500">
@@ -895,26 +931,13 @@ export default function ClassesLive() {
                                 )}
                               </td>
                               {canManage && <td className="p-3 text-right">
-                                <div className="inline-flex items-center justify-end gap-1">
-                                  <button
-                                    onClick={() => {
-                                      setAssignClassId(selectedClass.id);
-                                      setEditingAllocationSubjectId(as.subject.id);
-                                      setModal('assign');
-                                    }}
-                                    className="text-amber-500 hover:bg-amber-500/10 p-1.5 rounded-lg transition"
-                                    title="Edit Teacher / Allocation"
-                                  >
-                                    <Edit3 size={13}/>
-                                  </button>
-                                  <button
-                                    onClick={() => void removeSubjectAssignment(as.id)}
-                                    className="text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg transition"
-                                    title="Unassign"
-                                  >
-                                    <Trash2 size={13}/>
-                                  </button>
-                                </div>
+                                <button
+                                  onClick={() => void removeSubjectAssignment(as.id)}
+                                  className="text-rose-500 hover:bg-rose-500/10 p-1.5 rounded-lg transition"
+                                  title="Unassign"
+                                >
+                                  <Trash2 size={13}/>
+                                </button>
                               </td>}
                             </tr>
                           ))}
@@ -975,6 +998,9 @@ export default function ClassesLive() {
                         <div>
                           <h3 className="font-black text-base text-foreground leading-snug">{sub.name}</h3>
                           <div className="flex items-center gap-2 mt-1">
+                            <span className="text-xs font-mono font-bold bg-muted px-2 py-0.5 rounded-md text-slate-900 dark:text-foreground">
+                              {sub.code || 'NO-CODE'}
+                            </span>
                             <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${
                               isOpt
                                 ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
@@ -1209,9 +1235,9 @@ export default function ClassesLive() {
 
       {/* 1. Add Class Modal */}
       <ModalShell
-        open={modal === 'grade'}
+        open={modal === 'grade' || modal === 'edit_grade'}
         onClose={() => setModal(null)}
-        title="Create New Class Level"
+        title={modal === 'edit_grade' ? 'Edit Class' : 'Create New Class Level'}
         icon={<GraduationCap size={18} />}
         palette={PALETTE.grade}
       >
@@ -1236,20 +1262,20 @@ export default function ClassesLive() {
             />
           </div>
           <button
-            onClick={createClass}
+            onClick={modal === 'edit_grade' ? saveClass : createClass}
             disabled={busy}
             className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 py-3 text-xs font-black text-white shadow-lg shadow-violet-500/25 hover:brightness-110 transition disabled:opacity-50"
           >
-            {busy ? 'Creating...' : 'Save Class'}
+            {busy ? 'Saving...' : (modal === 'edit_grade' ? 'Update Class' : 'Save Class')}
           </button>
         </div>
       </ModalShell>
 
       {/* 2. Add Section Modal */}
       <ModalShell
-        open={modal === 'section'}
+        open={modal === 'section' || modal === 'edit_section'}
         onClose={() => setModal(null)}
-        title="Add Section to Class"
+        title={modal === 'edit_section' ? 'Edit Section' : 'Add Section to Class'}
         icon={<Layers3 size={18} />}
         palette={PALETTE.section}
       >
@@ -1258,6 +1284,7 @@ export default function ClassesLive() {
             <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Parent Class *</label>
             <select
               value={sectionClassId}
+              disabled={modal === 'edit_section'}
               onChange={e => setSectionClassId(e.target.value)}
               className={inp}
             >
@@ -1297,11 +1324,11 @@ export default function ClassesLive() {
             </div>
           </div>
           <button
-            onClick={createSection}
+            onClick={modal === 'edit_section' ? saveSection : createSection}
             disabled={busy}
             className="w-full rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 py-3 text-xs font-black text-white shadow-lg shadow-cyan-500/25 hover:brightness-110 transition disabled:opacity-50"
           >
-            {busy ? 'Adding...' : 'Add Section'}
+            {busy ? 'Saving...' : (modal === 'edit_section' ? 'Update Section' : 'Add Section')}
           </button>
         </div>
       </ModalShell>
@@ -1326,6 +1353,18 @@ export default function ClassesLive() {
               />
             </div>
             <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Subject Code</label>
+              <input
+                value={subjectCode}
+                onChange={e => setSubjectCode(e.target.value)}
+                placeholder="e.g. MTH-101"
+                className={inp}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
               <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Subject Category</label>
               <select
                 value={subjectType}
@@ -1336,6 +1375,26 @@ export default function ClassesLive() {
                 <option value="OPTIONAL">Optional (Elective)</option>
               </select>
             </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Credit Hours / Weight</label>
+              <input
+                type="number"
+                value={creditHours}
+                onChange={e => setCreditHours(e.target.value)}
+                placeholder="1"
+                className={inp}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Description / Notes</label>
+            <input
+              value={subjectDesc}
+              onChange={e => setSubjectDesc(e.target.value)}
+              placeholder="Brief course objectives or syllabus outline"
+              className={inp}
+            />
           </div>
 
           <div>
@@ -1371,11 +1430,11 @@ export default function ClassesLive() {
         </div>
       </ModalShell>
 
-      {/* 4. Smart Checkbox Subject Allocation Modal */}
+      {/* 4. Assign Teacher Modal */}
       <ModalShell
         open={modal === 'assign'}
-        onClose={() => { setEditingAllocationSubjectId(null); setModal(null); }}
-        title={editingAllocationSubjectId ? 'Edit Subject Teacher' : 'Allocate Subjects to Class'}
+        onClose={() => setModal(null)}
+        title="Assign Teacher to Subject"
         icon={<UserCheck size={18} />}
         palette={PALETTE.assign}
       >
@@ -1392,86 +1451,34 @@ export default function ClassesLive() {
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase">
-                School Subjects ({Object.values(allocationsMap).filter(v => v.checked).length} / {subjects.length} Selected)
-              </label>
-            </div>
-            {subjects.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-slate-500 dark:text-muted-foreground">
-                No subjects created yet. Create subjects first.
-              </div>
-            ) : (
-              <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-                {subjects
-                  .filter(s => !editingAllocationSubjectId || s.id === editingAllocationSubjectId)
-                  .map(s => {
-                  const entry = allocationsMap[s.id] || { checked: false, teacherId: '' };
-                  const isOpt = s.isOptional || s.subjectType === 'OPTIONAL';
-                  return (
-                    <div
-                      key={s.id}
-                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
-                        entry.checked
-                          ? 'border-amber-500/40 bg-amber-500/5'
-                          : 'border-border/70 bg-slate-50/50 dark:bg-muted/20 opacity-80'
-                      }`}
-                    >
-                      <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={entry.checked}
-                          onChange={e => {
-                            const checked = e.target.checked;
-                            setAllocationsMap(prev => ({
-                              ...prev,
-                              [s.id]: { checked, teacherId: checked ? (prev[s.id]?.teacherId || '') : '' },
-                            }));
-                          }}
-                          className="rounded border-border text-amber-600 focus:ring-amber-500 shrink-0"
-                        />
-                        <span className="text-xs font-bold text-foreground truncate">{s.name}</span>
-                        <span className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded border shrink-0 ${
-                          isOpt
-                            ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
-                            : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
-                        }`}>
-                          {isOpt ? 'Optional' : 'Core'}
-                        </span>
-                      </label>
+            <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Subject *</label>
+            <select
+              value={assignSubjectId}
+              onChange={e => setAssignSubjectId(e.target.value)}
+              className={inp}
+            >
+              {subjects.map(s => <option key={s.id} value={s.id}>{s.name} ({s.code || 'NO-CODE'})</option>)}
+            </select>
+          </div>
 
-                      <select
-                        value={entry.teacherId}
-                        disabled={!entry.checked}
-                        onChange={e => {
-                          const teacherId = e.target.value;
-                          setAllocationsMap(prev => ({
-                            ...prev,
-                            [s.id]: { checked: true, teacherId },
-                          }));
-                        }}
-                        className="text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 font-medium text-foreground disabled:opacity-40 disabled:cursor-not-allowed sm:w-48 shrink-0"
-                      >
-                        <option value="">-- Unassigned --</option>
-                        {activeTeachers.map(t => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+          <div>
+            <label className="text-xs font-bold text-slate-500 dark:text-muted-foreground uppercase mb-1.5 block">Faculty Teacher</label>
+            <select
+              value={assignTeacherId}
+              onChange={e => setAssignTeacherId(e.target.value)}
+              className={inp}
+            >
+              <option value="">-- Unassigned --</option>
+              {teachers.map(t => <option key={t.id} value={t.id}>{t.name} ({t.employeeNo || t.email})</option>)}
+            </select>
           </div>
 
           <button
             onClick={assignSubject}
-            disabled={busy || !assignClassId}
+            disabled={busy}
             className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 py-3 text-xs font-black text-white shadow-lg shadow-amber-500/25 hover:brightness-110 transition disabled:opacity-50"
           >
-            {busy ? 'Saving Allocations...' : 'Save Subject Allocations'}
+            {busy ? 'Saving...' : 'Confirm Allocation'}
           </button>
         </div>
       </ModalShell>
