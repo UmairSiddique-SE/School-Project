@@ -38,6 +38,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         role: true,
         isActive: true,
         deletedAt: true,
+        mustChangePassword: true,
         schoolId: true,
         school: {
           select: {
