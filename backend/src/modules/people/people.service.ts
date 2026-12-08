@@ -619,9 +619,13 @@ export class PeopleService {
   }
 
   async createParent(schoolId: string, data: any) {
-    const email = data.email || `${data.phone}@parent.edu`;
-    if (!data.password || data.password.length < 12) throw new BadRequestException('A password of at least 12 characters is required');
-    const passwordHash = await bcrypt.hash(data.password, 12);
+    const email = String(data.email || '').trim().toLowerCase();
+    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      throw new BadRequestException('A valid parent email is required for OTP-verified Parent Portal access');
+    }
+    const password = String(data.password || '').trim();
+    if (password.length < 12) throw new BadRequestException('A password of at least 12 characters is required');
+    const passwordHash = await bcrypt.hash(password, 12);
     return this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { name: data.name, email, passwordHash, role: 'PARENT', schoolId } });
       const parent = await tx.parent.create({ data: { name: data.name, email, phone: data.phone, relation: data.relation || 'Parent', schoolId, userId: user.id } });
