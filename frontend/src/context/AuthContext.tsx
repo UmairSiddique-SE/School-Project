@@ -28,6 +28,7 @@ export interface User {
   activationStatus?: ActivationStatus;
   plan?: string;
   lastLoginAt?: string;
+  mustChangePassword?: boolean;
 }
 
 interface AuthContextType {

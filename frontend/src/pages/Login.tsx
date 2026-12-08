@@ -5,8 +5,8 @@ import {
   ArrowLeft, ArrowRight, GraduationCap, LockKeyhole, Loader2,
   Mail, ShieldCheck, AlertTriangle, Users, School, Eye, EyeOff
 } from "lucide-react";
+import apiClient, { setAccessToken } from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
-import apiClient from "@/api/apiClient";
 import { toast } from "sonner";
 
 type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
@@ -36,8 +36,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [schoolStatus, setSchoolStatus] = useState<any>(null);
-  const { login } = useAuth();
+  const [firstLoginUser, setFirstLoginUser] = useState<any>(null);
+  const [firstLoginCurrentPassword, setFirstLoginCurrentPassword] = useState("");
+  const [firstLoginNewPassword, setFirstLoginNewPassword] = useState("");
+  const [firstLoginConfirmPassword, setFirstLoginConfirmPassword] = useState("");
   const navigate = useNavigate();
+  const { login } = useAuth();
   const schoolName = schoolStatus?.name || (urlSchoolSlug ? urlSchoolSlug.replace(/-/g, " ") : "your school");
 
   useEffect(() => {
@@ -75,6 +79,12 @@ export default function LoginPage() {
   };
 
   const completeLogin = (user: any, accessToken: string) => {
+    if (user?.role === "STUDENT" && user?.mustChangePassword) {
+      setAccessToken(accessToken);
+      setFirstLoginUser(user);
+      setFirstLoginCurrentPassword(password);
+      return;
+    }
     if (activeRole === "TEACHER" && user.role !== "TEACHER") { toast.error("Access Denied: This portal is strictly for Teachers. Please select School Admin or Student LMS tab above."); return; }
     if (activeRole === "STUDENT" && user.role !== "STUDENT") { toast.error("Access Denied: This portal is strictly for Students. Please select the correct tab above."); return; }
     if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) { toast.error("Access Denied: This portal is strictly for School Staff and Administrators."); return; }
@@ -88,6 +98,22 @@ export default function LoginPage() {
     else if (user.role === "RECEPTIONIST") navigate(`/${slug}/students`, { replace: true });
     else if (user.activationStatus === "ACTIVE") navigate(`/${slug}/dashboard`, { replace: true });
     else { toast.info("Your school portal is locked until approval. You can continue from onboarding."); navigate("/onboarding", { replace: true }); }
+  };
+
+  const handleFirstLoginPasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (firstLoginNewPassword.length < 8) { toast.error("Your new password must be at least 8 characters."); return; }
+    if (firstLoginNewPassword !== firstLoginConfirmPassword) { toast.error("The new passwords do not match."); return; }
+    setLoading(true);
+    try {
+      await apiClient.patch("/auth/change-password", { currentPassword: firstLoginCurrentPassword, newPassword: firstLoginNewPassword });
+      setAccessToken(null);
+      toast.success("Password updated. Sign in again with your new password.");
+      const slug = firstLoginUser.schoolSlug || urlSchoolSlug || "school";
+      navigate(`/${slug}/login?role=student`, { replace: true });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || "Unable to update your password. Check your current password and try again.");
+    } finally { setLoading(false); }
   };
 
   const handleVerifyOtp = async (e: React.FormEvent) => {
@@ -342,6 +368,30 @@ export default function LoginPage() {
             </div>
 
             {/* Form */}
+            {firstLoginUser ? (
+              <form onSubmit={handleFirstLoginPasswordChange} className="space-y-5 p-6 sm:p-8">
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-950">
+                  <p className="font-black">Secure your student account</p>
+                  <p className="mt-1 text-xs leading-5 text-indigo-800">For your protection, change the temporary password before entering the Student Portal.</p>
+                </div>
+                <label className="block space-y-2 text-xs font-bold text-slate-700">
+                  <span>Temporary password</span>
+                  <input type="password" value={firstLoginCurrentPassword} onChange={(e) => setFirstLoginCurrentPassword(e.target.value)} required autoComplete="current-password" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+                </label>
+                <label className="block space-y-2 text-xs font-bold text-slate-700">
+                  <span>New password (minimum 8 characters)</span>
+                  <input type="password" value={firstLoginNewPassword} onChange={(e) => setFirstLoginNewPassword(e.target.value)} required minLength={8} autoComplete="new-password" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+                </label>
+                <label className="block space-y-2 text-xs font-bold text-slate-700">
+                  <span>Confirm new password</span>
+                  <input type="password" value={firstLoginConfirmPassword} onChange={(e) => setFirstLoginConfirmPassword(e.target.value)} required minLength={8} autoComplete="new-password" className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm" />
+                </label>
+                <button type="submit" disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 py-3.5 text-sm font-black text-white shadow-lg disabled:opacity-60">
+                  {loading ? <Loader2 size={18} className="animate-spin" /> : <LockKeyhole size={18} />}
+                  {loading ? "Updating Password..." : "Change Password & Sign In Again"}
+                </button>
+              </form>
+            ) : (
             <form onSubmit={otpStep ? handleVerifyOtp : handleSubmit} className="space-y-5 p-6 sm:p-8">
               {otpStep ? (
                 <div className="space-y-3">
@@ -421,6 +471,7 @@ export default function LoginPage() {
                 {loading ? (otpStep ? "Verifying Code..." : "Checking Credentials...") : (otpStep ? "Verify & Sign In" : currentConfig.btnText)}
               </button>
             </form>
+            )}
           </div>
 
           <p className="mt-6 text-center text-[11px] text-slate-400">

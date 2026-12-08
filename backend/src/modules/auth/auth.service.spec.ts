@@ -329,3 +329,38 @@ describe('AuthService onboarding renewal payment', () => {
     expect(tx.refreshToken.updateMany).not.toHaveBeenCalled();
   });
 });
+
+
+describe('AuthService forced first-login password change', () => {
+  it('clears mustChangePassword and revokes existing trusted sessions after a successful change', async () => {
+    const passwordHash = await bcrypt.hash('TemporaryPassword123', 4);
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'student-1', passwordHash, mustChangePassword: true }),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      trustedDevice: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      loginOtpChallenge: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+    const service = new AuthService(
+      prisma as any,
+      { sign: jest.fn() } as any,
+      { get: jest.fn().mockReturnValue('15m') } as any,
+      {} as any,
+    );
+
+    const result = await service.changePassword('student-1', {
+      currentPassword: 'TemporaryPassword123',
+      newPassword: 'NewSecurePassword123',
+    } as any);
+
+    expect(result.message).toContain('Password changed successfully');
+    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'student-1' },
+      data: expect.objectContaining({ mustChangePassword: false }),
+    }));
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalled();
+    expect(prisma.trustedDevice.deleteMany).toHaveBeenCalledWith({ where: { userId: 'student-1' } });
+  });
+});

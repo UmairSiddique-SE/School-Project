@@ -11,8 +11,10 @@ import { PrismaService } from '../../modules/database/prisma.service';
 import { assertTenantAccess } from './tenant-access';
 
 type AuthenticatedUser = {
+  id: string;
   schoolId?: string;
   role: string;
+  mustChangePassword?: boolean;
   school?: { slug?: string } | null;
 };
 
@@ -124,6 +126,22 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
 
       throw new ForbiddenException(
         'School subscription has expired and the account is now suspended',
+      );
+    }
+
+    const firstLoginAllowedPaths = new Set([
+      '/auth/change-password',
+      '/auth/me',
+      '/auth/refresh',
+      '/auth/logout',
+    ]);
+    if (
+      user.role === 'STUDENT' &&
+      user.mustChangePassword &&
+      !firstLoginAllowedPaths.has(path)
+    ) {
+      throw new ForbiddenException(
+        'You must change your temporary password before accessing the student portal',
       );
     }
 

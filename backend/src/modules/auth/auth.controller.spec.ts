@@ -3,6 +3,7 @@ import { AuthController } from './auth.controller';
 describe('AuthController refresh cookie security', () => {
   const authService = {
     login: jest.fn(),
+    changePassword: jest.fn(),
     refreshToken: jest.fn(),
     logout: jest.fn(),
   };
@@ -150,4 +151,17 @@ describe('AuthController refresh cookie security', () => {
     );
     expect(response.cookie.mock.calls[0][2]).not.toHaveProperty('domain');
   });
+  it('allows a student to complete the authenticated first-login password change', async () => {
+    authService.changePassword.mockResolvedValue({ message: 'Password changed successfully. Please sign in again.' });
+    const result = await controller.changePassword(
+      { id: 'student-1', role: 'STUDENT' },
+      { currentPassword: 'temporary-password', newPassword: 'NewSecurePassword123' } as any,
+    );
+    expect(authService.changePassword).toHaveBeenCalledWith('student-1', expect.objectContaining({
+      currentPassword: 'temporary-password',
+      newPassword: 'NewSecurePassword123',
+    }));
+    expect(result.message).toContain('Password changed successfully');
+  });
+
 });
