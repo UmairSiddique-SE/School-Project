@@ -18,9 +18,6 @@ interface SchoolItem {
 
 type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT";
 
-const getLoginPath = (slug: string, role?: string) =>
-  `/school-login/${encodeURIComponent(String(slug || "").trim().replace(/^\/+|\/+$/g, "").split("/")[0])}${role ? `?role=${encodeURIComponent(role)}` : ""}`;
-
 export default function SchoolLogin() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
