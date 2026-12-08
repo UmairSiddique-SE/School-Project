@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { RegisterSchoolDto } from './dto/auth.dto';
 import { parseDurationMs } from '../../config/env.config';
+import { isReservedSchoolSubdomain } from '../../common/utils/tenant-origin';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OTP_TTL_MS = 30 * 60 * 1000;
@@ -85,6 +86,9 @@ export class PendingSchoolRegistrationService {
 
   async register(dto: RegisterSchoolDto) {
     const requestedSchoolSlug = dto.schoolSlug.trim().toLowerCase();
+    if (isReservedSchoolSubdomain(requestedSchoolSlug)) {
+      throw new BadRequestException('This school URL is reserved by SchoolOS. Please choose a different subdomain.');
+    }
     const adminEmail = dto.adminEmail.trim().toLowerCase();
     // Never trust the client-selected plan for public registration.
     // SchoolOS currently exposes Professional as the single public subscription.
