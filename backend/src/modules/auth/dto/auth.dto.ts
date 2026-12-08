@@ -172,7 +172,7 @@ export class UpdateProfileDto {
 
 export class ChangePasswordDto {
   @IsString()
-  @MinLength(8)
+  @MinLength(1)
   currentPassword: string;
 
   @IsString()
