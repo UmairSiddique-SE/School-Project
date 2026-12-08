@@ -63,7 +63,7 @@ SchoolOS/
 - **RBAC**: Roles: `SUPER_ADMIN`, `SCHOOL_ADMIN`, `TEACHER`, `STUDENT`, `PARENT`. All enforced by guards.
 - **OTP Email Verification**: Cryptographically secure 6-digit OTP using Node.js `crypto.randomInt`. Expires in 30 minutes. Max 5 attempts before invalidation.
 - **JWT Auth**: Short-lived access tokens (15m) + rotating refresh tokens (7 days). Logout revokes immediately.
-- **Offline Sync**: IndexedDB queue for network-failed mutations; on reconnect, queued requests replay with an `X-Idempotency-Key` header.
+- **Offline Sync**: IndexedDB queue for network-failed mutations; on reconnect, queued requests replay with a stable `X-Idempotency-Key`. Fee collection uses a database-backed unique key so retried requests return the original receipt instead of recording duplicate payments.
 
 ---
 

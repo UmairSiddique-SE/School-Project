@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertCircle, CheckCircle2, Clock, CreditCard, DollarSign, Download, Eye,
@@ -128,6 +128,7 @@ export default function Finance() {
   const [showStructure, setShowStructure] = useState(false);
   const [details, setDetails] = useState<FeePayment | null>(null);
   const [saving, setSaving] = useState(false);
+  const paymentIdempotencyKey = useRef<string | null>(null);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -249,6 +250,7 @@ export default function Finance() {
   }, [paymentForm.amount, paymentForm.discount, paymentForm.fine]);
 
   const openCollectModal = (presetStudentId?: string) => {
+    paymentIdempotencyKey.current = null;
     setPaymentForm({
       ...emptyPayment,
       studentId: presetStudentId || '',
@@ -278,6 +280,10 @@ export default function Finance() {
       return;
     }
     setSaving(true);
+    const idempotencyKey = paymentIdempotencyKey.current || (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `fee_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`);
+    paymentIdempotencyKey.current = idempotencyKey;
     try {
       await apiClient.post('/finance/payments', {
         studentId: paymentForm.studentId,
@@ -290,13 +296,15 @@ export default function Finance() {
         method: paymentForm.method,
         dueDate: paymentForm.dueDate || undefined,
         remarks: paymentForm.remarks.trim() || undefined,
-      });
+      }, { headers: { 'X-Idempotency-Key': idempotencyKey } });
+      paymentIdempotencyKey.current = null;
       toast.success('Fee payment recorded successfully!');
       setShowCollect(false);
       setPaymentForm(emptyPayment);
       await fetchData();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Failed to record fee payment');
+      if (err?.response?.status && err.response.status < 500) paymentIdempotencyKey.current = null;
+      toast.error(err?.response?.data?.message || 'Failed to record fee payment. Retry the same payment if the connection was interrupted.');
     } finally {
       setSaving(false);
     }
@@ -1059,6 +1067,7 @@ export default function Finance() {
                     {isAdmin && (
                       <button
                         onClick={() => {
+                          paymentIdempotencyKey.current = null;
                           setPaymentForm({ ...emptyPayment, feeStructureId: s.id, amount: String(s.amount) });
                           setCollectStep(1);
                           setShowCollect(true);
