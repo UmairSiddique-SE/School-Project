@@ -3,13 +3,17 @@ import { X, CheckCircle2, ArrowRight, ShieldCheck, Users } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { ModalType } from "./Navbar";
 import { LogoMark } from "./Logo";
+import { useNavigate } from "react-router-dom";
 
 interface SchoolModalProps {
   type: ModalType;
   onClose: () => void;
 }
 
+const isLoginModal = (value: ModalType): boolean => value === "login";
+
 export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
+  const navigate = useNavigate();
   const [submitted, setSubmitted] = React.useState(false);
   const [schoolName, setSchoolName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -19,8 +23,15 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
   React.useEffect(() => setSubmitted(false), [type]);
 
   React.useEffect(() => {
+    if (isLoginModal(type)) {
+      onClose();
+      navigate("/school-login");
+    }
+  }, [type, navigate, onClose]);
+
+  React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    if (type) window.addEventListener("keydown", onKey);
+    if (type && type !== "login") window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [type, onClose]);
 
@@ -28,6 +39,8 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
     e.preventDefault();
     setSubmitted(true);
   };
+
+  if (isLoginModal(type)) return null;
 
   const inputStyle = {
     borderColor: "var(--so-line)",
@@ -72,7 +85,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                   <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--so-accent)" }}>
                     {type === "register"
                       ? "School onboarding"
-                      : type === "login"
+                      : isLoginModal(type)
                         ? "Portal access"
                         : "Guided product tour"}
                   </p>
@@ -81,7 +94,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                 <h3 className="mt-3 text-2xl font-extrabold tracking-tight">
                   {type === "register"
                     ? "Let's set up your school"
-                    : type === "login"
+                    : isLoginModal(type)
                       ? "Sign in to your portal"
                       : "See SchoolOS with your own data"}
                 </h3>
@@ -89,13 +102,13 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                 <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
                   {type === "register"
                     ? "Share a few details and our onboarding team will prepare your workspace, portals and school website."
-                    : type === "login"
+                    : isLoginModal(type)
                       ? "Choose your role — each one opens a different, permission-locked view of the school."
                       : "A 30-minute walkthrough of admissions, attendance, fees and results — tailored to your school's structure."}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                  {type === "login" ? (
+                  {isLoginModal(type) ? (
                     <>
                       <div>
                         <label className="block text-xs font-bold uppercase tracking-wider opacity-75">
@@ -191,7 +204,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                   >
                     {type === "register"
                       ? "Request my workspace"
-                      : type === "login"
+                      : isLoginModal(type)
                         ? `Continue as ${role}`
                         : "Book my walkthrough"}
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -212,10 +225,10 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
                 <h3 className="text-2xl font-extrabold">
-                  {type === "login" ? `${role} portal ready` : "You're all set!"}
+                  {isLoginModal(type) ? `${role} portal ready` : "You're all set!"}
                 </h3>
                 <p className="mx-auto mt-2.5 max-w-sm text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
-                  {type === "login"
+                  {isLoginModal(type)
                     ? `We sent a secure sign-in link to ${email}. You'll land straight in the ${role} view.`
                     : `Thanks! We'll email ${email} within one working day to schedule setup for ${schoolName || "your school"}${city ? ` in ${city}` : ""}.`}
                 </p>
