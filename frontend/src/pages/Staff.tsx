@@ -30,6 +30,18 @@ interface StaffMember {
   lastLoginAt?: string | null;
 }
 
+interface PayrollRecord {
+  id: string;
+  month: number;
+  year: number;
+  basicSalary: number;
+  allowances: number;
+  deductions: number;
+  netSalary: number;
+  paidDate?: string | null;
+  isPaid: boolean;
+}
+
 // Teacher is managed exclusively under the Teachers module
 const DESIGNATIONS = [
   'Principal',
@@ -155,6 +167,16 @@ export default function Staff() {
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
+  const [payrollModalStaff, setPayrollModalStaff] = useState<StaffMember | null>(null);
+  const [payrollSaving, setPayrollSaving] = useState(false);
+  const [payrollForm, setPayrollForm] = useState({
+    month: new Date().getMonth() + 1,
+    year: new Date().getFullYear(),
+    basicSalary: '',
+    allowances: '0',
+    deductions: '0',
+  });
+  const [lastPaidPayroll, setLastPaidPayroll] = useState<{ staff: StaffMember; payroll: PayrollRecord } | null>(null);
   const [step, setStep] = useState(1);
 
   // Password reset state
@@ -279,20 +301,69 @@ export default function Staff() {
     }
   };
 
-  const printSalarySlip = (s: StaffMember) => {
+  const openPayrollModal = (s: StaffMember) => {
+    setPayrollModalStaff(s);
+    setPayrollForm({
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
+      basicSalary: String(s.salary ?? 0),
+      allowances: '0',
+      deductions: '0',
+    });
+  };
+
+  const handlePaySalary = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payrollModalStaff) return;
+    const payload = {
+      month: Number(payrollForm.month),
+      year: Number(payrollForm.year),
+      basicSalary: Number(payrollForm.basicSalary),
+      allowances: Number(payrollForm.allowances),
+      deductions: Number(payrollForm.deductions),
+    };
+    if (![payload.basicSalary, payload.allowances, payload.deductions].every(Number.isFinite) ||
+        payload.basicSalary < 0 || payload.allowances < 0 || payload.deductions < 0 ||
+        payload.deductions > payload.basicSalary + payload.allowances) {
+      toast.error('Check salary, allowances and deductions before confirming');
+      return;
+    }
+
+    setPayrollSaving(true);
+    try {
+      const response = await apiClient.post(
+        `/people/staff/${payrollModalStaff.id}/pay-salary`,
+        payload,
+      );
+      const payroll = response.data as PayrollRecord;
+      setLastPaidPayroll({ staff: payrollModalStaff, payroll });
+      toast.success(`PKR ${payroll.netSalary.toLocaleString('en-PK')} salary payment recorded`);
+      setPayrollModalStaff(null);
+      fetchStaff();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Unable to record salary payment');
+    } finally {
+      setPayrollSaving(false);
+    }
+  };
+
+  const printSalarySlip = (s: StaffMember, payroll?: PayrollRecord) => {
     const popup = window.open('', '_blank', 'width=800,height=750');
     if (!popup) return toast.error('Please allow popups to print salary slip');
 
     const schoolName = user?.schoolName || 'SchoolOS Campus';
     const now = new Date();
-    const monthYear = now.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' });
-    const issueDate = now.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' });
-    const basicSalary = Number(s.salary || 0);
-    const allowance = Math.round(basicSalary * 0.1);
-    const medicalAllowance = Math.round(basicSalary * 0.05);
-    const grossSalary = basicSalary + allowance + medicalAllowance;
-    const taxDeduction = basicSalary > 50000 ? Math.round(basicSalary * 0.02) : 0;
-    const netSalary = grossSalary - taxDeduction;
+    const salaryDate = payroll ? new Date(payroll.year, payroll.month - 1, 1) : now;
+    const monthYear = salaryDate.toLocaleDateString('en-PK', { month: 'long', year: 'numeric' });
+    const issueDate = payroll?.paidDate
+      ? new Date(payroll.paidDate).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })
+      : now.toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' });
+    const basicSalary = Number(payroll?.basicSalary ?? s.salary ?? 0);
+    const allowance = Number(payroll?.allowances ?? 0);
+    const grossSalary = basicSalary + allowance;
+    const taxDeduction = Number(payroll?.deductions ?? 0);
+    const netSalary = Number(payroll?.netSalary ?? (grossSalary - taxDeduction));
+    const statementTitle = payroll ? 'Paid Salary Receipt' : 'Salary Estimate';
 
     const html = `<!doctype html>
 <html>
@@ -318,7 +389,7 @@ export default function Staff() {
   <div class="slip">
     <div class="header">
       <h1>${schoolName}</h1>
-      <p>Staff Salary Statement — ${monthYear}</p>
+      <p>${statementTitle} — ${monthYear}</p>
     </div>
     <div class="details">
       <div>
@@ -338,10 +409,10 @@ export default function Staff() {
       </thead>
       <tbody>
         <tr><td>Basic Salary</td><td style="text-align: right;">${basicSalary.toLocaleString()}</td></tr>
-        <tr><td>House Rent & Utility Allowance (10%)</td><td style="text-align: right;">${allowance.toLocaleString()}</td></tr>
-        <tr><td>Medical Allowance (5%)</td><td style="text-align: right;">${medicalAllowance.toLocaleString()}</td></tr>
+        <tr><td>Allowances</td><td style="text-align: right;">${allowance.toLocaleString()}</td></tr>
         <tr><td>Gross Salary</td><td style="text-align: right; font-weight: 700;">${grossSalary.toLocaleString()}</td></tr>
-        <tr><td>Tax / Standard Deduction</td><td style="text-align: right; color: #dc2626;">-${taxDeduction.toLocaleString()}</td></tr>
+        <tr><td>Deductions</td><td style="text-align: right; color: #dc2626;">-${taxDeduction.toLocaleString()}</td></tr>
+        <tr><td>Payroll Status</td><td style="text-align: right; font-weight: 700;">${payroll ? 'PAID' : 'ESTIMATE ONLY'}</td></tr>
         <tr class="total-row"><td>Net Payable Amount</td><td style="text-align: right; color: #16a34a;">PKR ${netSalary.toLocaleString()}</td></tr>
       </tbody>
     </table>
@@ -659,6 +730,15 @@ export default function Staff() {
                       </td>
                       <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
+                          {(user?.role === 'SCHOOL_ADMIN' || user?.role === 'ACCOUNTANT') && (
+                            <button
+                              onClick={() => openPayrollModal(s)}
+                              className="h-9 w-9 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary transition-all flex items-center justify-center border border-primary/20"
+                              title="Pay Monthly Salary"
+                            >
+                              <DollarSign size={14} />
+                            </button>
+                          )}
                           <button
                             onClick={() => {
                               setResetModalStaff(s);
@@ -680,7 +760,7 @@ export default function Staff() {
                           <button
                             onClick={() => printSalarySlip(s)}
                             className="h-9 w-9 rounded-xl bg-muted hover:bg-emerald-500/20 text-muted-foreground hover:text-emerald-500 transition-all flex items-center justify-center border border-border"
-                            title="Print Salary Slip"
+                            title="Print Salary Estimate"
                           >
                             <Printer size={14} />
                           </button>
@@ -785,14 +865,75 @@ export default function Staff() {
                     <Power size={14} /> {selectedStaff.isActive !== false ? 'Deactivate Account' : 'Activate Account'}
                   </button>
                 </div>
+                {(user?.role === 'SCHOOL_ADMIN' || user?.role === 'ACCOUNTANT') && (
+                  <button
+                    onClick={() => openPayrollModal(selectedStaff)}
+                    className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold flex items-center gap-1.5 hover:brightness-110 transition"
+                  >
+                    <DollarSign size={14} /> Pay Salary
+                  </button>
+                )}
                 <button
                   onClick={() => printSalarySlip(selectedStaff)}
                   className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20 hover:brightness-110 transition"
                 >
-                  <Printer size={14} /> Print Salary Slip
+                  <Printer size={14} /> Print Salary Estimate
                 </button>
               </div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {lastPaidPayroll && (
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-black text-emerald-700 dark:text-emerald-300">Salary payment recorded</p>
+            <p className="text-xs text-muted-foreground">{lastPaidPayroll.staff.name} · {lastPaidPayroll.payroll.month}/{lastPaidPayroll.payroll.year} · PKR {lastPaidPayroll.payroll.netSalary.toLocaleString('en-PK')}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => printSalarySlip(lastPaidPayroll.staff, lastPaidPayroll.payroll)} className="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5"><Printer size={14} /> Print paid receipt</button>
+            <button type="button" onClick={() => setLastPaidPayroll(null)} className="p-2 rounded-lg hover:bg-background text-muted-foreground"><X size={15} /></button>
+          </div>
+        </div>
+      )}
+
+      {/* Staff Payroll Modal */}
+      <AnimatePresence>
+        {payrollModalStaff && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md" onClick={() => !payrollSaving && setPayrollModalStaff(null)}>
+            <motion.form initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }} onSubmit={handlePaySalary} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg rounded-3xl border border-border bg-card shadow-2xl p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <div><h2 className="text-lg font-black text-foreground">Pay Staff Salary</h2><p className="text-xs text-muted-foreground">{payrollModalStaff.name} · {payrollModalStaff.employeeNo}</p></div>
+                <button type="button" disabled={payrollSaving} onClick={() => setPayrollModalStaff(null)} className="p-2 rounded-xl bg-muted text-muted-foreground"><X size={16} /></button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="space-y-1 text-xs font-bold text-muted-foreground">Month
+                  <input type="number" min="1" max="12" required value={payrollForm.month} onChange={(e) => setPayrollForm(p => ({ ...p, month: Number(e.target.value) }))} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-foreground" />
+                </label>
+                <label className="space-y-1 text-xs font-bold text-muted-foreground">Year
+                  <input type="number" min="2000" max="2200" required value={payrollForm.year} onChange={(e) => setPayrollForm(p => ({ ...p, year: Number(e.target.value) }))} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-foreground" />
+                </label>
+                <label className="space-y-1 text-xs font-bold text-muted-foreground">Basic salary (PKR)
+                  <input type="number" min="0" step="0.01" required value={payrollForm.basicSalary} onChange={(e) => setPayrollForm(p => ({ ...p, basicSalary: e.target.value }))} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-foreground" />
+                </label>
+                <label className="space-y-1 text-xs font-bold text-muted-foreground">Allowances (PKR)
+                  <input type="number" min="0" step="0.01" required value={payrollForm.allowances} onChange={(e) => setPayrollForm(p => ({ ...p, allowances: e.target.value }))} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-foreground" />
+                </label>
+                <label className="space-y-1 text-xs font-bold text-muted-foreground col-span-2">Deductions (PKR)
+                  <input type="number" min="0" step="0.01" required value={payrollForm.deductions} onChange={(e) => setPayrollForm(p => ({ ...p, deductions: e.target.value }))} className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-foreground" />
+                </label>
+              </div>
+              <div className="rounded-2xl bg-primary/10 border border-primary/20 p-4 flex items-center justify-between">
+                <span className="text-xs font-bold text-muted-foreground">Net salary to record</span>
+                <strong className="text-lg font-black text-primary tabular-nums">PKR {Math.max(0, Number(payrollForm.basicSalary || 0) + Number(payrollForm.allowances || 0) - Number(payrollForm.deductions || 0)).toLocaleString('en-PK')}</strong>
+              </div>
+              <p className="text-[11px] text-muted-foreground">This records one salary payment and its matching expense ledger entry. A second payment for the same staff member and month is blocked.</p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" disabled={payrollSaving} onClick={() => setPayrollModalStaff(null)} className="px-4 py-2.5 rounded-xl border border-border text-muted-foreground text-xs font-bold">Cancel</button>
+                <button type="submit" disabled={payrollSaving || !payrollForm.basicSalary || Number(payrollForm.deductions) > Number(payrollForm.basicSalary) + Number(payrollForm.allowances)} className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black flex items-center gap-2 disabled:opacity-50">{payrollSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Confirm salary payment</button>
+              </div>
+            </motion.form>
           </motion.div>
         )}
       </AnimatePresence>
