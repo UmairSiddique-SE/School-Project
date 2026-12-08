@@ -15,11 +15,11 @@ export function buildSchoolPortalUrls(
   rootDomain: string,
 ): SchoolPortalUrls {
   const slug = encodeURIComponent(String(schoolSlug || '').trim().toLowerCase());
-  const appUrl = String(frontendUrl || '').trim().replace(/\\/+$/g, '');
+  const appUrl = String(frontendUrl || '').trim().replace(/\/+$/g, '');
   const normalizedRoot = String(rootDomain || '')
     .trim()
     .toLowerCase()
-    .replace(/^\\.+|\\.+$/g, '');
+    .replace(/^\.+|\.+$/g, '');
 
   let appHostname = '';
   try {
