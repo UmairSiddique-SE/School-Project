@@ -141,6 +141,38 @@ describe('StudentBulkController CSV import validation', () => {
     });
   });
 
+  it('rejects B-Form, admission number and email values already used in the school database', async () => {
+    prisma.student.findMany
+      .mockResolvedValueOnce([{ bFormNumber: '35202-1234567-1' }])
+      .mockResolvedValueOnce([{ admissionNo: 'ADM-2026-0099' }]);
+    prisma.user.findMany.mockResolvedValue([{ email: 'same@example.test' }]);
+
+    await expect(controller.importStudents(
+      { schoolId: 'school-1' },
+      { students: [validRow({
+        bFormNumber: '3520212345671',
+        admissionNo: 'ADM-2026-0099',
+        email: 'SAME@example.test',
+      })] },
+    )).rejects.toThrow('CSV validation failed. No students were imported.');
+
+    expect(peopleService.createStudent).not.toHaveBeenCalled();
+  });
+
+  it('does not start importing when the plan cannot fit the complete batch', async () => {
+    planLimitService.assertStudentCapacity.mockRejectedValue(
+      new BadRequestException('Plan student limit exceeded'),
+    );
+
+    await expect(controller.importStudents(
+      { schoolId: 'school-1' },
+      { students: [validRow(), validRow({ name: 'Sara Khan' })] },
+    )).rejects.toThrow('Plan student limit exceeded');
+
+    expect(planLimitService.assertStudentCapacity).toHaveBeenCalledWith('school-1', 2);
+    expect(peopleService.createStudent).not.toHaveBeenCalled();
+  });
+
   it('reports partial database failures without hiding already-created records', async () => {
     peopleService.createStudent
       .mockResolvedValueOnce({ student: { name: 'Ali Khan' } })
