@@ -580,14 +580,66 @@ export class PeopleService {
           if (suppliedParentPassword && suppliedParentPassword.length < 8) {
             throw new BadRequestException('Parent password must be at least 8 characters');
           }
-          const rawParentPass = suppliedParentPassword || randomBytes(12).toString('base64url');
-          if (!suppliedParentPassword) generatedParentPassword = rawParentPass;
-          const parentPasswordHash = await bcrypt.hash(rawParentPass, 12);
           let parentUser = await tx.user.findUnique({ where: { email: parentEmail } });
-          if (!parentUser) parentUser = await tx.user.create({ data: { name: parentName, email: parentEmail, passwordHash: parentPasswordHash, role: 'PARENT', schoolId } });
-          else if (parentUser.schoolId !== schoolId) throw new ConflictException('Parent account belongs to another school');
-          const parent = await tx.parent.create({ data: { name: parentName, email: parentEmail, phone: data.fatherMobile1 || data.guardianMobile || data.motherMobile || '0000000000', relation: data.fatherName ? 'FATHER' : data.guardianName ? 'GUARDIAN' : 'MOTHER', fatherName: data.fatherName || null, fatherMobile1: data.fatherMobile1 || null, fatherMobile2: data.fatherMobile2 || null, fatherWhatsapp: data.fatherWhatsapp || null, fatherCnic: data.fatherCnic || null, fatherOccupation: data.fatherOccupation || null, fatherStatus: data.fatherStatus || 'ALIVE', motherName: data.motherName || null, motherMobile: data.motherMobile || null, motherCnic: data.motherCnic || null, motherOccupation: data.motherOccupation || null, guardianName: data.guardianName || null, guardianRelation: data.guardianRelation || null, guardianMobile: data.guardianMobile || null, addressCountry: data.addressCountry || data.country || null, addressProvince: data.addressProvince || data.province || null, addressCity: data.addressCity || data.district || null, addressLine: data.addressLine || data.currentAddress || data.address || null, schoolId, userId: parentUser.id } });
-          await tx.studentParent.create({ data: { studentId: createdStudent.id, parentId: parent.id, isPrimary: true } });
+          if (!parentUser) {
+            const rawParentPass = suppliedParentPassword || randomBytes(12).toString('base64url');
+            if (!suppliedParentPassword) generatedParentPassword = rawParentPass;
+            const parentPasswordHash = await bcrypt.hash(rawParentPass, 12);
+            parentUser = await tx.user.create({
+              data: { name: parentName, email: parentEmail, passwordHash: parentPasswordHash, role: 'PARENT', schoolId },
+            });
+          } else if (
+            parentUser.schoolId !== schoolId ||
+            parentUser.role !== 'PARENT' ||
+            parentUser.deletedAt ||
+            !parentUser.isActive
+          ) {
+            throw new ConflictException('This parent email is already linked to another or inactive account. Please verify the email or contact support.');
+          }
+
+          let parent = await tx.parent.findFirst({
+            where: { userId: parentUser.id, schoolId, deletedAt: null },
+          });
+          if (!parent) {
+            const archivedParent = await tx.parent.findFirst({
+              where: { userId: parentUser.id, schoolId, deletedAt: { not: null } },
+              select: { id: true },
+            });
+            if (archivedParent) {
+              throw new ConflictException('This parent profile is archived. Reactivate it before linking another student.');
+            }
+            parent = await tx.parent.create({
+              data: {
+                name: parentName,
+                email: parentEmail,
+                phone: data.fatherMobile1 || data.guardianMobile || data.motherMobile || '0000000000',
+                relation: data.fatherName ? 'FATHER' : data.guardianName ? 'GUARDIAN' : 'MOTHER',
+                fatherName: data.fatherName || null,
+                fatherMobile1: data.fatherMobile1 || null,
+                fatherMobile2: data.fatherMobile2 || null,
+                fatherWhatsapp: data.fatherWhatsapp || null,
+                fatherCnic: data.fatherCnic || null,
+                fatherOccupation: data.fatherOccupation || null,
+                fatherStatus: data.fatherStatus || 'ALIVE',
+                motherName: data.motherName || null,
+                motherMobile: data.motherMobile || null,
+                motherCnic: data.motherCnic || null,
+                motherOccupation: data.motherOccupation || null,
+                guardianName: data.guardianName || null,
+                guardianRelation: data.guardianRelation || null,
+                guardianMobile: data.guardianMobile || null,
+                addressCountry: data.addressCountry || data.country || null,
+                addressProvince: data.addressProvince || data.province || null,
+                addressCity: data.addressCity || data.district || null,
+                addressLine: data.addressLine || data.currentAddress || data.address || null,
+                schoolId,
+                userId: parentUser.id,
+              },
+            });
+          }
+          await tx.studentParent.create({
+            data: { studentId: createdStudent.id, parentId: parent.id, isPrimary: true },
+          });
         }
         return createdStudent;
       });
