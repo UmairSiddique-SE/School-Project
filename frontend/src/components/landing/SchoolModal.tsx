@@ -3,20 +3,21 @@ import { X, CheckCircle2, ArrowRight, ShieldCheck, Users } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { ModalType } from "./Navbar";
 import { LogoMark } from "./Logo";
+import { useNavigate } from "react-router-dom";
 
 interface SchoolModalProps {
   type: ModalType;
   onClose: () => void;
 }
 
-export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
+export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {\n  const navigate = useNavigate();
   const [submitted, setSubmitted] = React.useState(false);
   const [schoolName, setSchoolName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [city, setCity] = React.useState("");
   const [role, setRole] = React.useState("School Admin");
 
-  React.useEffect(() => setSubmitted(false), [type]);
+  React.useEffect(() => setSubmitted(false), [type]);\n\n  React.useEffect(() => {\n    if (type === "login") {\n      onClose();\n      navigate("/school-login");\n    }\n  }, [type, navigate, onClose]);\n\n  if (type === "login") return null;
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
