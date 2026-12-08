@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Eye, Loader2, Mail, Phone, Plus, RefreshCw, Search,
   UserRound, UsersRound, X, User, Heart, Link, Users,
-  Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2, Copy
+  Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2, Copy, KeyRound
 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
@@ -37,7 +37,11 @@ export default function Parents() {
   const [saving, setSaving] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [selected, setSelected] = useState<Parent | null>(null);
-  const [createdCredentials, setCreatedCredentials] = useState<{ email: string; password: string } | null>(null);
+  const [createdCredentials, setCreatedCredentials] = useState<{ email: string; password: string; title?: string } | null>(null);
+  const [editingCredentials, setEditingCredentials] = useState<Parent | null>(null);
+  const [credentialEmail, setCredentialEmail] = useState('');
+  const [credentialPassword, setCredentialPassword] = useState('');
+  const [updatingCredentials, setUpdatingCredentials] = useState(false);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     name: '', email: '', phone: '', relation: 'FATHER', fatherStatus: 'ALIVE',
@@ -121,6 +125,33 @@ export default function Parents() {
       toast.error(err?.response?.data?.message || 'Unable to create parent');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveParentCredentials = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCredentials) return;
+    if (credentialPassword.trim().length < 12) {
+      toast.error('Password must be at least 12 characters');
+      return;
+    }
+    setUpdatingCredentials(true);
+    try {
+      const email = credentialEmail.trim().toLowerCase();
+      await apiClient.patch(`/people/parents/${editingCredentials.id}/credentials`, {
+        email,
+        password: credentialPassword,
+      });
+      setCreatedCredentials({ email, password: credentialPassword, title: 'Parent portal credentials updated' });
+      setEditingCredentials(null);
+      setSelected(null);
+      setCredentialPassword('');
+      await load();
+      toast.success('Parent login updated. The next sign-in will require email OTP verification.');
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || 'Unable to update parent login');
+    } finally {
+      setUpdatingCredentials(false);
     }
   };
 
@@ -380,6 +411,19 @@ export default function Parents() {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    title="Update parent portal email and password"
+                    onClick={() => {
+                      setCredentialEmail(selected.email || '');
+                      setCredentialPassword('');
+                      setEditingCredentials(selected);
+                    }}
+                    className="h-10 px-3.5 rounded-xl bg-violet-500/10 text-violet-300 border border-violet-500/20 flex items-center gap-1.5 hover:bg-violet-500 hover:text-white transition-all text-xs font-bold"
+                  >
+                    <KeyRound size={14} />
+                    <span>Reset Login</span>
+                  </button>
                   <button
                     type="button"
                     title="Delete parent account"
@@ -644,12 +688,36 @@ export default function Parents() {
         )}
       </AnimatePresence>
 
+      {editingCredentials && (
+        <div className="fixed inset-0 z-[125] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm">
+          <motion.form onSubmit={saveParentCredentials} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md space-y-4 rounded-3xl border border-violet-500/20 bg-slate-900 p-6 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <div className="grid h-11 w-11 place-items-center rounded-2xl bg-violet-500/10 text-violet-300"><KeyRound size={21} /></div>
+              <div><h2 className="text-lg font-black text-white">Update Parent Login</h2><p className="text-xs text-slate-400">{editingCredentials.name}</p></div>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Deliverable parent email</span>
+              <input type="email" required value={credentialEmail} onChange={(e) => setCredentialEmail(e.target.value)} placeholder="parent@example.com" className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white outline-none focus:border-violet-400" />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">New password (12+ characters)</span>
+              <input type="password" required minLength={12} value={credentialPassword} onChange={(e) => setCredentialPassword(e.target.value)} placeholder="Create a new parent password" className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white outline-none focus:border-violet-400" />
+            </label>
+            <p className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-[10px] leading-relaxed text-amber-200">This updates the parent login email and password, removes trusted devices, and requires email OTP verification at the next sign-in.</p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingCredentials(null)} className="rounded-xl border border-white/10 px-4 py-2.5 text-xs font-bold text-slate-300">Cancel</button>
+              <button type="submit" disabled={updatingCredentials} className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{updatingCredentials ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Update Login</button>
+            </div>
+          </motion.form>
+        </div>
+      )}
+
       {createdCredentials && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
           <motion.div initial={{ opacity: 0, y: 12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} className="w-full max-w-md rounded-3xl border border-emerald-500/20 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-5 flex items-center gap-3">
               <div className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-400"><CheckCircle size={22} /></div>
-              <div><h2 className="text-lg font-black text-white">Parent account created</h2><p className="text-xs text-slate-400">Share these credentials with the parent securely.</p></div>
+              <div><h2 className="text-lg font-black text-white">{createdCredentials.title || 'Parent account created'}</h2><p className="text-xs text-slate-400">Share these credentials with the parent securely.</p></div>
             </div>
             <div className="space-y-3">
               <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
