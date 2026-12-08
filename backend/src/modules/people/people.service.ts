@@ -739,6 +739,58 @@ export class PeopleService {
     });
   }
 
+  async updateParentCredentials(id: string, schoolId: string, data: any) {
+    const parent = await this.prisma.parent.findFirst({
+      where: { id, schoolId, deletedAt: null },
+      select: { id: true, name: true, email: true, userId: true },
+    });
+    if (!parent) throw new NotFoundException('Parent record not found');
+
+    const email = String(data?.email || '').trim().toLowerCase();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.endsWith('@parent.edu') || /_parent@school\\.edu\\.pk$/.test(email)) {
+      throw new BadRequestException('Enter a real, deliverable parent email address.');
+    }
+    const password = String(data?.password || '').trim();
+    if (password.length < 12) {
+      throw new BadRequestException('Parent password must be at least 12 characters.');
+    }
+
+    const emailOwner = await this.prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' }, deletedAt: null },
+      select: { id: true, schoolId: true, role: true },
+    });
+    if (emailOwner && emailOwner.id !== parent.userId) {
+      throw new ConflictException('This email is already assigned to another account.');
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    return this.prisma.$transaction(async (tx) => {
+      if (!parent.userId) {
+        throw new ConflictException('This parent record has no linked login account. Create a parent account first.');
+      }
+      const account = await tx.user.findFirst({
+        where: { id: parent.userId, schoolId, role: 'PARENT', deletedAt: null },
+        select: { id: true, isActive: true },
+      });
+      if (!account || !account.isActive) {
+        throw new ConflictException('The linked parent login account is inactive. Contact support before reactivating it.');
+      }
+
+      await tx.user.update({
+        where: { id: account.id },
+        data: { email, passwordHash, emailVerified: false },
+      });
+      await tx.parent.update({
+        where: { id: parent.id },
+        data: { email },
+      });
+      await tx.trustedDevice.deleteMany({ where: { userId: account.id } });
+      await tx.loginOtpChallenge.deleteMany({ where: { userId: account.id } });
+
+      return { id: parent.id, name: parent.name, email };
+    });
+  }
+
   async deleteParent(id: string, schoolId: string) {
     const parent = await this.prisma.parent.findFirst({
       where: { id, schoolId, deletedAt: null },
