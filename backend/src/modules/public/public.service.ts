@@ -38,14 +38,31 @@ export class PublicService {
       },
     });
 
-    return schools.map((school) => ({
-      ...school,
-      loginAvailable: Boolean(school.slug),
-      status:
-        school.isActive && school.subscription?.status !== 'PENDING'
+    const now = new Date();
+    return schools.map((school) => {
+      const subscription = school.subscription;
+      const subscriptionActive =
+        school.isActive &&
+        subscription?.status === 'ACTIVE' &&
+        Boolean(subscription.endDate) &&
+        subscription.endDate > now;
+
+      return {
+        id: school.id,
+        name: school.name,
+        slug: school.slug,
+        city: school.city,
+        country: school.country,
+        logoUrl: school.logoUrl,
+        isActive: school.isActive,
+        loginAvailable: Boolean(school.slug),
+        status: subscriptionActive
           ? 'ACTIVE'
-          : 'PENDING_APPROVAL',
-    }));
+          : subscription?.status === 'PENDING'
+            ? 'PENDING_APPROVAL'
+            : 'INACTIVE',
+      };
+    });
   }
 
   async checkSlugAvailability(slug: string) {
@@ -69,9 +86,55 @@ export class PublicService {
       : { available: true, valid: true, slug: normalized, message: 'This school portal address is available.' };
   }
 
+  private toPublicSchool(school: any) {
+    const subscription = school.subscription;
+    if (
+      !school.isActive ||
+      subscription?.status !== 'ACTIVE' ||
+      !subscription.endDate ||
+      new Date(subscription.endDate).getTime() <= Date.now()
+    ) {
+      throw new NotFoundException('School website is not publicly available');
+    }
+
+    // Explicit allow-list: never spread a Prisma School record into a public response.
+    return {
+      id: school.id,
+      name: school.name,
+      slug: school.slug,
+      logoUrl: school.logoUrl,
+      email: school.email,
+      phone: school.phone,
+      address: school.address,
+      city: school.city,
+      country: school.country,
+      website: school.website,
+      heroImageUrl: school.heroImageUrl,
+      headerImageUrl: school.headerImageUrl,
+      mission: school.mission,
+      vision: school.vision,
+      principalName: school.principalName,
+      principalMessage: school.principalMessage,
+      themeColor: school.themeColor,
+      accentColor: school.accentColor,
+      websiteTagline: school.websiteTagline,
+      newsText: school.newsText,
+      heroTitle: school.heroTitle,
+      heroSubtitle: school.heroSubtitle,
+      mapsUrl: school.mapsUrl,
+      galleryUrls: school.galleryUrls,
+      websiteConfig: school.websiteConfig,
+      isActive: school.isActive,
+      classes: school.classes,
+      buildings: school.buildings,
+      announcements: school.announcements,
+      events: school.events,
+    };
+  }
+
   async resolveBySlug(slug: string) {
     const school = await this.prisma.school.findFirst({
-      where: { slug, deletedAt: null },
+      where: { slug, deletedAt: null, isActive: true },
       select: {
         id: true,
         name: true,
@@ -99,28 +162,7 @@ export class PublicService {
         galleryUrls: true,
         websiteConfig: true,
         isActive: true,
-        subscription: { select: { plan: true, status: true, endDate: true } },
-        alerts: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            type: true,
-            title: true,
-            message: true,
-            actionType: true,
-            actionUrl: true,
-            priority: true,
-            expiresAt: true,
-            createdAt: true,
-          },
-        },
-        users: {
-          where: { role: 'SCHOOL_ADMIN', deletedAt: null },
-          select: { name: true, email: true, phone: true },
-          take: 1,
-        },
+        subscription: { select: { status: true, endDate: true } },
         classes: {
           where: { deletedAt: null },
           select: { id: true, name: true, numeric: true },
@@ -128,11 +170,16 @@ export class PublicService {
           take: 12,
         },
         buildings: {
+          where: { isActive: true },
           select: { id: true, name: true, buildingType: true, hasComputerLab: true, hasScienceLab: true, hasLibrary: true, hasPlayground: true },
           take: 8,
         },
         announcements: {
-          where: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+          where: {
+            targetRoles: 'ALL',
+            publishedAt: { lte: new Date() },
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
           orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
           take: 4,
           select: { id: true, title: true, content: true, publishedAt: true, isPinned: true },
@@ -146,25 +193,12 @@ export class PublicService {
       },
     });
     if (!school) throw new NotFoundException(`School with slug "${slug}" not found`);
-    const adminUser = school.users?.[0] || null;
-    const offlineNotice = school.alerts?.[0] || null;
-    return {
-      ...school,
-      adminContact: adminUser || school.email || school.phone || school.address
-        ? {
-            name: adminUser?.name || 'School Administration',
-            email: adminUser?.email || school.email || null,
-            phone: adminUser?.phone || school.phone || null,
-            address: school.address || null,
-          }
-        : null,
-      offlineNotice,
-    };
+    return this.toPublicSchool(school);
   }
 
   async resolveByDomain(domain: string) {
     const school = await this.prisma.school.findFirst({
-      where: { domain, deletedAt: null },
+      where: { domain, deletedAt: null, isActive: true },
       select: {
         id: true,
         name: true,
@@ -192,28 +226,7 @@ export class PublicService {
         galleryUrls: true,
         websiteConfig: true,
         isActive: true,
-        subscription: { select: { plan: true, status: true, endDate: true } },
-        alerts: {
-          where: { isActive: true },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-          select: {
-            id: true,
-            type: true,
-            title: true,
-            message: true,
-            actionType: true,
-            actionUrl: true,
-            priority: true,
-            expiresAt: true,
-            createdAt: true,
-          },
-        },
-        users: {
-          where: { role: 'SCHOOL_ADMIN', deletedAt: null },
-          select: { name: true, email: true, phone: true },
-          take: 1,
-        },
+        subscription: { select: { status: true, endDate: true } },
         classes: {
           where: { deletedAt: null },
           select: { id: true, name: true, numeric: true },
@@ -221,11 +234,16 @@ export class PublicService {
           take: 12,
         },
         buildings: {
+          where: { isActive: true },
           select: { id: true, name: true, buildingType: true, hasComputerLab: true, hasScienceLab: true, hasLibrary: true, hasPlayground: true },
           take: 8,
         },
         announcements: {
-          where: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+          where: {
+            targetRoles: 'ALL',
+            publishedAt: { lte: new Date() },
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+          },
           orderBy: [{ isPinned: 'desc' }, { publishedAt: 'desc' }],
           take: 4,
           select: { id: true, title: true, content: true, publishedAt: true, isPinned: true },
@@ -239,18 +257,7 @@ export class PublicService {
       },
     });
     if (!school) throw new NotFoundException(`No school found for domain "${domain}"`);
-    const adminUser = school.users?.[0] || null;
-    const offlineNotice = school.alerts?.[0] || null;
-    return {
-      ...school,
-      adminContact: {
-        name: adminUser?.name || 'School Administration',
-        email: adminUser?.email || school.email || 'admin@schoolos.click',
-        phone: adminUser?.phone || school.phone || '+92 300 0000000',
-        address: school.address || (school.city ? `${school.city}, ${school.country || 'Pakistan'}` : 'Campus Address'),
-      },
-      offlineNotice,
-    };
+    return this.toPublicSchool(school);
   }
 
   async submitContact(data: { name: string; email: string; message: string; schoolName?: string }) {
