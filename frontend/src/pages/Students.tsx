@@ -580,8 +580,14 @@ export default function Students() {
 • *Login ID:* ${creds.loginId}
 • *Password:* ${creds.password}
 • *Portal URL:* ${window.location.origin}/${user?.schoolSlug || ''}/login
+
+${creds.parentEmail ? `----------------------------------------
+*👨‍👩‍👧 Parent Portal Login Details:*
+• *Parent Email:* ${creds.parentEmail}
+• *Password:* ${creds.parentPassword || 'Use the existing parent account password'}
+• *Portal URL:* ${window.location.origin}/${user?.schoolSlug || ''}/login?role=parent` : `Parent Portal login was not created. Add a real parent/guardian email in the student record to enable email OTP sign-in.`}
 ----------------------------------------
-_Please keep these credentials safe for viewing attendance, exam report cards, homework, and fee receipts._`;
+_Please keep these credentials safe._`;
 
   const formatWhatsAppNumber = (raw?: string) => {
     const digits = String(raw || '').replace(/\D/g, '');
@@ -3690,8 +3696,26 @@ _Please keep these credentials safe for viewing attendance, exam report cards, h
                 </div>
 
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Student or parent can log in at <span className="font-mono font-bold text-cyan-700">{window.location.origin}/{user?.schoolSlug || ''}/login</span> using their Friendly Login ID, Admission Number, or Email with this password.
+                  Student portal access uses the student credentials above. Parent Portal uses a separate email and password when a real parent/guardian email is supplied.
                 </p>
+              </div>
+
+              {admittedModal.creds.parentEmail && (
+                <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-5 space-y-3">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-violet-900">Parent Portal Login Credentials</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-violet-200 bg-white p-3">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Parent Email</span>
+                      <span className="font-mono font-bold text-sm text-violet-950 break-all">{admittedModal.creds.parentEmail}</span>
+                    </div>
+                    <div className="rounded-xl border border-violet-200 bg-white p-3">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 block mb-0.5">Parent Password</span>
+                      <span className="font-mono font-bold text-sm text-violet-950 break-all">{admittedModal.creds.parentPassword || 'Use existing parent password'}</span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-violet-900">Parent sign-in: <span className="font-mono font-bold">{window.location.origin}/{user?.schoolSlug || ''}/login?role=parent</span>. A 6-digit email verification code is required.</p>
+                </div>
+              )}
               </div>
 
               {/* WhatsApp Direct Send & Another Number */}
