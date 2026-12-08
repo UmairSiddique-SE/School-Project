@@ -82,6 +82,9 @@ export class StudentBulkController {
     if (normalized.gender && !['MALE', 'FEMALE', 'OTHER'].includes(normalized.gender)) {
       errors.push({ row: rowNumber, field: 'gender', message: 'Gender must be MALE, FEMALE or OTHER.' });
     }
+    if (row?.bFormNumber && normalized.bFormNumber.replace(/\D/g, '').length !== 13) {
+      errors.push({ row: rowNumber, field: 'bFormNumber', message: 'B-Form/CNIC must contain exactly 13 digits.' });
+    }
     if (row?.dateOfBirth) {
       const date = new Date(row.dateOfBirth);
       if (Number.isNaN(date.getTime()) || date > new Date()) {
@@ -183,8 +186,9 @@ export class StudentBulkController {
 
     const bForms = [...new Set(normalizedRows.map((row) => row.bFormNumber).filter(Boolean))];
     if (bForms.length) {
+      const bFormVariants = [...new Set(bForms.flatMap((value) => [value, value.replace(/\D/g, '')]))];
       const existing = await this.prisma.student.findMany({
-        where: { schoolId: user.schoolId, deletedAt: null, bFormNumber: { in: bForms } },
+        where: { schoolId: user.schoolId, deletedAt: null, bFormNumber: { in: bFormVariants } },
         select: { bFormNumber: true },
       });
       const existingSet = new Set(existing.map((student) => this.normalizeBForm(student.bFormNumber)));
@@ -216,7 +220,7 @@ export class StudentBulkController {
     }).filter(Boolean))];
     if (emailsToCheck.length) {
       const existingUsers = await this.prisma.user.findMany({
-        where: { email: { in: emailsToCheck } },
+        where: { email: { in: emailsToCheck, mode: 'insensitive' } },
         select: { email: true },
       });
       const existingSet = new Set(existingUsers.map((account) => String(account.email || '').toLowerCase()));
