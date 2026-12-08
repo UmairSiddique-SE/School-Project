@@ -361,7 +361,11 @@ export class AuthService {
     // Parent accounts are created by the school. On their first sign-in,
     // the password plus the emailed login OTP verifies ownership of the
     // registered email. Synthetic phone-based addresses cannot receive OTPs.
-    if (user.role === 'PARENT' && user.email.toLowerCase().endsWith('@parent.edu')) {
+    const parentEmail = user.email.toLowerCase();
+    const isSyntheticParentEmail =
+      parentEmail.endsWith('@parent.edu') ||
+      /_parent@school\.edu\.pk$/.test(parentEmail);
+    if (user.role === 'PARENT' && isSyntheticParentEmail) {
       throw new BadRequestException('Your school has not added a deliverable parent email address. Please ask the school to update your contact email before signing in.');
     }
     if (!user.emailVerified && user.role !== 'PARENT') {
