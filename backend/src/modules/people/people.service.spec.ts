@@ -38,6 +38,9 @@ describe('PeopleService parent account credentials', () => {
     const existingParentUser = {
       id: 'parent-user-1',
       schoolId: 'school-1',
+      role: 'PARENT',
+      isActive: true,
+      deletedAt: null,
       passwordHash: 'existing-parent-password-hash',
     };
     const tx = {
