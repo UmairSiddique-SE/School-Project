@@ -78,4 +78,89 @@ describe('PeopleService parent account credentials', () => {
       data: expect.objectContaining({ userId: existingParentUser.id }),
     }));
   });
+
+  it('creates a parent portal account and links a student in one transaction', async () => {
+    const tx = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'parent-user-2' }),
+      },
+      parent: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'parent-2', name: 'Parent Two' }),
+      },
+      student: { findFirst: jest.fn().mockResolvedValue({ id: 'student-2' }) },
+      studentParent: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const prisma = { $transaction: jest.fn((callback: any) => callback(tx)) };
+    const service = new PeopleService(prisma as any);
+
+    const result = await service.createParent('school-1', {
+      name: 'Parent Two',
+      email: 'parent2@example.com',
+      password: 'SecureParentPassword2026!',
+      studentId: 'student-2',
+    });
+
+    expect(tx.user.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ email: 'parent2@example.com', role: 'PARENT', schoolId: 'school-1' }),
+    }));
+    expect(tx.studentParent.create).toHaveBeenCalledWith({
+      data: { parentId: 'parent-2', studentId: 'student-2', isPrimary: true },
+    });
+    expect(result.credentials).toEqual({
+      email: 'parent2@example.com',
+      password: 'SecureParentPassword2026!',
+      reusedAccount: false,
+    });
+  });
+
+  it('reuses an active parent account when linking another student without changing its password', async () => {
+    const existingUser = {
+      id: 'parent-user-3',
+      schoolId: 'school-1',
+      role: 'PARENT',
+      isActive: true,
+      deletedAt: null,
+    };
+    const existingParent = { id: 'parent-3', name: 'Parent Three' };
+    const tx = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue(existingUser),
+        create: jest.fn(),
+      },
+      parent: {
+        findFirst: jest.fn().mockResolvedValue(existingParent),
+        create: jest.fn(),
+      },
+      student: { findFirst: jest.fn().mockResolvedValue({ id: 'student-3' }) },
+      studentParent: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const prisma = { $transaction: jest.fn((callback: any) => callback(tx)) };
+    const service = new PeopleService(prisma as any);
+
+    const result = await service.createParent('school-1', {
+      name: 'Parent Three',
+      email: 'parent3@example.com',
+      studentId: 'student-3',
+    });
+
+    expect(tx.user.create).not.toHaveBeenCalled();
+    expect(tx.parent.create).not.toHaveBeenCalled();
+    expect(tx.studentParent.create).toHaveBeenCalledWith({
+      data: { parentId: 'parent-3', studentId: 'student-3', isPrimary: true },
+    });
+    expect(result.credentials).toEqual({
+      email: 'parent3@example.com',
+      password: null,
+      reusedAccount: true,
+    });
+  });
+
 });
