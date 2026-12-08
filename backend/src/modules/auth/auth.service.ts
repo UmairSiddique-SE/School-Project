@@ -101,6 +101,42 @@ export class AuthService {
       include: userInclude,
     });
 
+    // Parent contact numbers live on the Parent profile rather than
+    // necessarily on User.phone. Resolve them only inside an explicitly
+    // selected school, and reject ambiguous matches instead of guessing.
+    if (!user && requestedRole === 'PARENT' && rawIdentifier && targetSchoolId) {
+      const parentMatches = await this.prisma.parent.findMany({
+        where: {
+          schoolId: targetSchoolId,
+          deletedAt: null,
+          userId: { not: null },
+          OR: [
+            { phone: rawIdentifier },
+            { fatherMobile1: rawIdentifier },
+            { fatherMobile2: rawIdentifier },
+            { motherMobile: rawIdentifier },
+            { guardianMobile: rawIdentifier },
+          ],
+        },
+        select: { userId: true },
+        take: 2,
+      });
+      if (parentMatches.length > 1) {
+        throw new UnauthorizedException('This phone number matches multiple parent records. Please sign in using your registered email.');
+      }
+      if (parentMatches.length === 1 && parentMatches[0].userId) {
+        user = await this.prisma.user.findFirst({
+          where: {
+            id: parentMatches[0].userId,
+            schoolId: targetSchoolId,
+            role: 'PARENT',
+            deletedAt: null,
+          },
+          include: userInclude,
+        });
+      }
+    }
+
     if (!user) {
       user = await this.prisma.user.findFirst({
         where: {
