@@ -1,5 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { PeopleService } from './people.service';
+import { PeopleController } from './people.controller';
+import { ROLES_KEY } from '../../common/decorators/roles.decorator';
 
 describe('PeopleService payroll duplicate prevention', () => {
   let prisma: any;
@@ -180,6 +182,34 @@ describe('PeopleService payroll duplicate prevention', () => {
     })).rejects.toBeInstanceOf(ConflictException);
 
     expect(tx.accountEntry.create).not.toHaveBeenCalled();
+  });
+
+
+  it('exposes staff and teacher salary payment to school admins and accountants', () => {
+    expect(Reflect.getMetadata(ROLES_KEY, PeopleController.prototype.payStaffSalary))
+      .toEqual(expect.arrayContaining(['SCHOOL_ADMIN', 'ACCOUNTANT']));
+    expect(Reflect.getMetadata(ROLES_KEY, PeopleController.prototype.payTeacherSalary))
+      .toEqual(expect.arrayContaining(['SCHOOL_ADMIN', 'ACCOUNTANT']));
+  });
+
+  it('passes the authenticated school ID to the staff payroll service', async () => {
+    const peopleService = {
+      payStaffSalary: jest.fn().mockResolvedValue({ id: 'staff-payroll-1' }),
+    };
+    const controller = new PeopleController(peopleService as any, {} as any, {} as any);
+
+    const result = await controller.payStaffSalary(
+      { schoolId: 'school-1' },
+      'staff-1',
+      { month: 12, year: 2026 },
+    );
+
+    expect(result).toEqual({ id: 'staff-payroll-1' });
+    expect(peopleService.payStaffSalary).toHaveBeenCalledWith(
+      'staff-1',
+      'school-1',
+      { month: 12, year: 2026 },
+    );
   });
 
 });
