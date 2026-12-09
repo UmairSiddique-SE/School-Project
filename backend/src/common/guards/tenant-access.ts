@@ -12,7 +12,7 @@ function tenantSlugFromOrigin(origin: string | undefined, rootDomain: string): s
       return undefined;
     }
 
-    const normalizedRoot = rootDomain.trim().toLowerCase().replace(/^\\.+|\\.+$/g, '');
+    const normalizedRoot = rootDomain.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
     if (!normalizedRoot) return undefined;
     const hostname = parsed.hostname.toLowerCase();
     const suffix = `.${normalizedRoot}`;
