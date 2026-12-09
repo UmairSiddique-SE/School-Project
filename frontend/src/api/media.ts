@@ -12,6 +12,7 @@ export type MediaUploadResult = {
 
 const MAX_SAVED_IMAGE_BYTES = 20 * 1024;
 const COMPRESSED_CATEGORIES = new Set(["school-logo", "student", "teacher", "staff"]);
+const MAX_PAYMENT_PROOF_BYTES = 1_700_000;
 
 function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -102,7 +103,9 @@ export async function uploadImage(
 
   const uploadFile = COMPRESSED_CATEGORIES.has(category)
     ? await compressTo20KB(file)
-    : file;
+    : category === "payment-proof"
+      ? await compressPaymentProof(file)
+      : file;
 
   const formData = new FormData();
   formData.append("file", uploadFile);
@@ -110,7 +113,7 @@ export async function uploadImage(
   const response = await apiClient.post<MediaUploadResult>(
     `/media/image/${category}`,
     formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+    { headers: { "Content-Type": undefined } },
   );
 
   return response.data;
