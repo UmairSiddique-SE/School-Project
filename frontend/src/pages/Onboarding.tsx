@@ -4,6 +4,7 @@ import { CheckCircle2, Clock3, CreditCard, FileImage, Loader2, LogOut, RefreshCw
 import { toast } from "sonner";
 import apiClient from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
+import { useLocation } from "react-router-dom";
 import { SCHOOL_PAYMENT_METHODS } from "@/constants/schoolPaymentMethods";
 import { hasPaymentProof } from "@/utils/paymentProof";
 import { uploadImage } from "@/api/media";
@@ -20,6 +21,8 @@ type OnboardingData = {
 const MAX_PROOF_BYTES = 1_800_000;
 export default function Onboarding() {
   const { user, login, logout, token } = useAuth();
+  const location = useLocation();
+  const credentials = (location.state || {}) as { loginId?: string; email?: string; password?: string; schoolSlug?: string };
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -87,7 +90,7 @@ export default function Onboarding() {
         reference: reference.trim(),
         screenshotUrl: proof || undefined,
       });
-      toast.success("Payment proof submitted. Your school is now pending Super Admin approval.");
+      toast.success("Payment submitted successfully. Confirmation email has been sent; your school is waiting for Super Admin approval.");
       await load();
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Unable to submit payment proof.");
@@ -119,6 +122,8 @@ export default function Onboarding() {
           <button onClick={logout} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-white/10"><LogOut size={16} /> Sign out</button>
         </div>
 
+        {credentials.loginId && <div className="mb-6 rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-5"><div className="flex items-center gap-2 text-sm font-black text-cyan-200"><ShieldCheck size={17} /> Your school login details</div><div className="mt-3 grid gap-3 sm:grid-cols-2"><div><p className="text-xs text-slate-400">Login ID / Username</p><p className="mt-1 break-all font-mono font-bold text-white">{credentials.loginId}</p></div><div><p className="text-xs text-slate-400">Registered email</p><p className="mt-1 break-all font-semibold text-white">{credentials.email || user?.email}</p></div>{credentials.password && <div className="sm:col-span-2"><p className="text-xs text-slate-400">Password you created</p><p className="mt-1 break-all font-mono font-bold text-white">{credentials.password}</p><p className="mt-2 text-xs text-amber-200">Save these details now. For security, SchoolOS will not email your password.</p></div>}</div><p className="mt-3 text-xs text-slate-400">School URL: https://{data.school.slug}.schoolos.click</p></div>}
+
         <div className="grid gap-4 sm:grid-cols-3 mb-6">
           {[
             ["1", "Register", true],
@@ -145,7 +150,7 @@ export default function Onboarding() {
             <div className="text-center py-8">
               <Clock3 className="mx-auto text-amber-300" size={56} />
               <h2 className="mt-5 text-2xl font-black">Waiting for Super Admin approval</h2>
-              <p className="mx-auto mt-2 max-w-xl text-slate-300">Your Free Trial does not require payment. Once Super Admin approves the school, your 3-day trial starts and the dashboard unlocks.</p>
+              <p className="mx-auto mt-2 max-w-xl text-slate-300">Your Free Trial does not require payment. Once Super Admin approves the school, your 1-day trial starts and the dashboard unlocks.</p>
               <button onClick={() => void load()} className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-5 py-3 font-bold"><RefreshCw size={17} /> Check status</button>
             </div>
           )}
@@ -177,6 +182,8 @@ export default function Onboarding() {
                 <div className="mt-2 flex justify-between gap-4"><span className="text-slate-400">Price</span><strong>{data.plan?.currency} {data.plan?.price} / month</strong></div>
                 {paymentRejected && <p className="mt-3 flex items-center gap-2 text-sm text-red-300"><XCircle size={16} /> Previous payment was rejected. You can submit a new proof.</p>}
               </div>
+
+              <div className="mb-5 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4"><p className="text-sm font-bold text-cyan-200">Payment instructions</p><p className="mt-1 text-xs leading-5 text-slate-300">Select JazzCash, Easypaisa or Bank Transfer, then enter the real transaction ID or upload your receipt screenshot. The official SchoolOS receiving account and QR code will be displayed here after Super Admin configures them.</p></div>
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none">{SCHOOL_PAYMENT_METHODS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
