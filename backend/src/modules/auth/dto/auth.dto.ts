@@ -87,9 +87,9 @@ export class RegisterSchoolDto {
   @MinLength(8, { message: 'Password must be at least 8 characters' })
   adminPassword: string;
 
-  /** Public SchoolOS registration currently supports one paid plan only. */
+  /** Only platform-managed public subscription plans may be selected. */
   @IsOptional()
-  @IsIn(['PROFESSIONAL'])
+  @IsIn(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'])
   requestedPlan?: string;
 }
 
