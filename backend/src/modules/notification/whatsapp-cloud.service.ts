@@ -101,11 +101,13 @@ export class WhatsAppCloudService {
 
   async getSchoolConfig(schoolId: string) {
     const cfg = await this.prisma.whatsAppConfig.findUnique({ where: { schoolId } });
+    const encryptionSecret = this.config.get<string>('WHATSAPP_TOKEN_ENCRYPTION_KEY') || '';
     return {
       schoolId,
       isEnabled: cfg?.isEnabled ?? false,
       hasPhoneNumberId: Boolean(cfg?.phoneNumberId),
       hasAccessToken: Boolean(cfg?.accessToken),
+      encryptionReady: encryptionSecret.length >= 32,
     };
   }
 
