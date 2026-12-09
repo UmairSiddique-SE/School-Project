@@ -1,5 +1,5 @@
 import { generateSchoolCode } from './school-code.util';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
@@ -41,6 +41,8 @@ type PendingRow = {
 
 @Injectable()
 export class PendingSchoolRegistrationService {
+  private readonly logger = new Logger(PendingSchoolRegistrationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
@@ -438,6 +440,53 @@ export class PendingSchoolRegistrationService {
       DELETE FROM "PendingSchoolRegistration"
       WHERE "id" = ${id}
     `;
+
+    // Notify the newly registered school admin and every active Super Admin.
+    // Email delivery is best-effort and must never roll back a successful registration.
+    try {
+      const superAdmins = await this.prisma.user.findMany({
+        where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null, email: { not: null } },
+        select: { email: true },
+      });
+      const notifications: Promise<unknown>[] = [];
+      if (this.mailService.sendSchoolRegistrationReceived) {
+        notifications.push(
+          this.mailService.sendSchoolRegistrationReceived(
+            result.user.email,
+            result.user.name,
+            result.school.name,
+            result.school.slug,
+            plan.name,
+            Number(plan.price) > 0,
+          ),
+        );
+      }
+      if (this.mailService.sendNewSchoolRegistrationAlert) {
+        for (const admin of superAdmins) {
+          if (admin.email) {
+            notifications.push(this.mailService.sendNewSchoolRegistrationAlert(admin.email, {
+              schoolName: result.school.name,
+              slug: result.school.slug,
+              adminName: result.user.name,
+              adminEmail: result.user.email,
+              plan: plan.name,
+              city: pending.city,
+            }));
+          }
+        }
+      }
+      const outcomes = await Promise.allSettled(notifications);
+      outcomes.forEach((outcome) => {
+        if (outcome.status === 'rejected') {
+          this.logger.error(`School registration notification failed: ${outcome.reason instanceof Error ? outcome.reason.message : 'Unknown email error'}`);
+        }
+      });
+      if (!superAdmins.length) {
+        this.logger.warn('No active Super Admin email recipients found for new school registration notification');
+      }
+    } catch (error) {
+      this.logger.error(`Unable to dispatch school registration notifications: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
 
     const accessToken = await this.jwtService.signAsync({
       sub: result.user.id,
