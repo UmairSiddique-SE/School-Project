@@ -152,3 +152,32 @@ describe('PeopleService parent, payroll, and leave safeguards', () => {
     expect(prisma.leaveRequest.create).not.toHaveBeenCalled();
   });
 });
+
+
+describe('PeopleService parent registration validation', () => {
+  const prisma: any = {};
+  let service: PeopleService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new PeopleService(prisma);
+  });
+
+  it('requires a deliverable email instead of generating a fake parent inbox', async () => {
+    await expect(service.createParent('school-1', {
+      name: 'Parent Example',
+      email: '',
+      phone: '0300-1234567',
+      password: 'SecureParentPassword123!',
+    })).rejects.toThrow('real parent email address');
+  });
+
+  it('validates phone numbers before creating parent or user rows', async () => {
+    await expect(service.createParent('school-1', {
+      name: 'Parent Example',
+      email: 'parent@example.com',
+      phone: 'abc',
+      password: 'SecureParentPassword123!',
+    })).rejects.toThrow('valid parent phone number');
+  });
+});
