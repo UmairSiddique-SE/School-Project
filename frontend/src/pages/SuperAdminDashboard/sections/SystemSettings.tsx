@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Settings, Shield, Globe, Server, Mail, Bell, Loader2, Check, AlertTriangle, WalletCards } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
+import { uploadImage } from '@/api/media';
 
 interface SettingItem {
   id: string;
@@ -160,11 +161,40 @@ export default function SystemSettings() {
                           </button>
                         )}
                         {setting.type === 'text' && (
-                          <input
-                            value={currentValue}
-                            onChange={e => updateLocal(setting.key, e.target.value)}
-                            className="w-56 px-3 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
+                          setting.key.endsWith('QrUrl') ? (
+                            <div className="w-56 space-y-1.5">
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp"
+                                disabled={saving}
+                                onChange={async e => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  if (!file.type.startsWith('image/') || file.size > 2_000_000) {
+                                    toast.error('Choose a PNG, JPG or WebP QR image up to 2 MB.');
+                                    e.target.value = '';
+                                    return;
+                                  }
+                                  try {
+                                    const uploaded = await uploadImage(file, 'payment-qr');
+                                    updateLocal(setting.key, uploaded.url);
+                                    toast.success('Payment QR uploaded. Save settings to publish it.');
+                                  } catch (error: any) {
+                                    toast.error(error?.message || 'Unable to upload payment QR.');
+                                  }
+                                  e.target.value = '';
+                                }}
+                                className="w-full text-[10px] text-muted-foreground file:mr-2 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2 file:py-1.5 file:text-[10px] file:font-bold file:text-primary"
+                              />
+                              {currentValue && <a href={currentValue} target="_blank" rel="noreferrer" className="block truncate text-[10px] font-semibold text-primary underline">Preview saved QR</a>}
+                            </div>
+                          ) : (
+                            <input
+                              value={currentValue}
+                              onChange={e => updateLocal(setting.key, e.target.value)}
+                              className="w-56 px-3 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                          )
                         )}
                         {setting.type === 'number' && (
                           <input
