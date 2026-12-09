@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, FilePlus2, Loader2, Plus, RefreshCw, Send } from 'lucide-react';
+import { BookOpen, FilePlus2, Loader2, Plus, RefreshCw, Send } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { toast } from 'sonner';
 
