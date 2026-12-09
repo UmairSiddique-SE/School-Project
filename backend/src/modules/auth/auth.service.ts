@@ -104,7 +104,7 @@ export class AuthService {
     // Parent contact numbers live on the Parent profile rather than
     // necessarily on User.phone. Resolve them only inside an explicitly
     // selected school, and reject ambiguous matches instead of guessing.
-    if (!user && (!requestedRole || requestedRole === 'PARENT') && rawIdentifier && targetSchoolId) {
+    if (!user && (!requestedRole || requestedRole === 'PARENT') && rawIdentifier) {
       const parentPhoneDigits = rawIdentifier.replace(/\D/g, '');
       const parentPhoneCandidates = new Set<string>([rawIdentifier]);
       if (!rawIdentifier.includes('@') && parentPhoneDigits.length >= 10) {
@@ -126,7 +126,7 @@ export class AuthService {
       const parentPhoneValues = Array.from(parentPhoneCandidates);
       const parentMatches = await this.prisma.parent.findMany({
         where: {
-          schoolId: targetSchoolId,
+          ...(targetSchoolId ? { schoolId: targetSchoolId } : {}),
           deletedAt: null,
           userId: { not: null },
           OR: [
@@ -147,7 +147,7 @@ export class AuthService {
         user = await this.prisma.user.findFirst({
           where: {
             id: parentMatches[0].userId,
-            schoolId: targetSchoolId,
+            ...(targetSchoolId ? { schoolId: targetSchoolId } : {}),
             role: 'PARENT',
             deletedAt: null,
           },
