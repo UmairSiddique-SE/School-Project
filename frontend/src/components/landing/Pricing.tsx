@@ -24,9 +24,9 @@ const PLANS = [
   },
   {
     key: "PREMIUM", name: "Premium", price: "PKR 5,000", period: "/ month",
-    description: "More room to grow with expanded capacity and priority support.",
-    capacity: "1,000 students", staff: "Unlimited staff",
-    features: ["Up to 1,000 students", "Unlimited staff", "All school modules", "Advanced reports", "School website", "Priority support"],
+    description: "Unlimited student capacity, all modules and priority support.",
+    capacity: "Unlimited students", staff: "Unlimited staff",
+    features: ["Unlimited students", "Unlimited staff", "All school modules", "Advanced reports", "School website", "Priority support"],
     icon: Crown, tone: "violet",
     popular: true,
   },
