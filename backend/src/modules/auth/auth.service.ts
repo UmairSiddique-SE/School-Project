@@ -101,9 +101,9 @@ export class AuthService {
       include: userInclude,
     });
 
-    // Parent contact numbers live on the Parent profile rather than
-    // necessarily on User.phone. Resolve them only inside an explicitly
-    // selected school, and reject ambiguous matches instead of guessing.
+    // Parent contact numbers may live on the Parent profile rather than
+    // User.phone. Resolve globally only when the number identifies exactly
+    // one linked parent; a school URL narrows the lookup to that tenant.
     if (!user && (!requestedRole || requestedRole === 'PARENT') && rawIdentifier) {
       const parentPhoneDigits = rawIdentifier.replace(/\D/g, '');
       const parentPhoneCandidates = new Set<string>([rawIdentifier]);
