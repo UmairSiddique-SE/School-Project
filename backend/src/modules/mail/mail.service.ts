@@ -204,6 +204,22 @@ export class MailService {
     );
   }
 
+
+  async sendSuperAdminPaymentSubmitted(
+    to: string,
+    details: { schoolName: string; slug: string; adminEmail: string; amount: number; plan: string; method: string; reference?: string | null },
+  ): Promise<void> {
+    const safe = (value: string) => this.escapeHtml(value || "Not provided");
+    const schoolUrl = `https://${encodeURIComponent(details.slug)}.schoolos.click/`;
+    const amount = new Intl.NumberFormat("en-PK").format(details.amount);
+    await this.sendMail(
+      to,
+      `SchoolOS — Payment submitted for review: ${details.schoolName}`,
+      `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0f172a"><h2>New school payment submitted</h2><p><strong>School:</strong> ${safe(details.schoolName)}<br/><strong>School URL:</strong> <a href="${schoolUrl}">${schoolUrl}</a><br/><strong>Admin email:</strong> ${safe(details.adminEmail)}<br/><strong>Plan:</strong> ${safe(details.plan)}<br/><strong>Amount:</strong> PKR ${amount}<br/><strong>Method:</strong> ${safe(details.method)}<br/><strong>Reference:</strong> ${safe(details.reference || "Screenshot submitted / no reference")}</p><p>Status: Waiting for Super Admin payment review.</p></div>`,
+      `Payment submitted for ${details.schoolName}. Admin: ${details.adminEmail}. Plan: ${details.plan}. Amount: PKR ${amount}. Method: ${details.method}. Reference: ${details.reference || "No reference"}.`,
+    );
+  }
+
   async sendPaymentReviewUpdate(
     to: string,
     schoolName: string,
