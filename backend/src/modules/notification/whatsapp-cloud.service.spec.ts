@@ -27,6 +27,7 @@ describe('WhatsAppCloudService token protection', () => {
       isEnabled: true,
       hasPhoneNumberId: true,
       hasAccessToken: true,
+      encryptionReady: true,
     });
     expect(JSON.stringify(result)).not.toContain('meta-secret-token');
   });
