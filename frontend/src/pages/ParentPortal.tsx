@@ -4,6 +4,7 @@ import { Award, BookOpen, CalendarCheck, CheckCircle2, Clock3, GraduationCap, Lo
 import apiClient from "@/api/apiClient";
 import { toast } from "sonner";
 import ThemeToggle from "@/components/ThemeToggle";
+import CommunicationInbox from "@/components/CommunicationInbox";
 
 type Attendance = { status?: string; date?: string };
 type Student = {
@@ -93,6 +94,7 @@ export default function ParentPortal() {
               <section className="rounded-3xl border border-border bg-card overflow-hidden"><Header icon={<ReceiptText size={18} />} title="Fee History" /><div className="p-5 space-y-2 max-h-72 overflow-auto">{fees.slice(0, 20).map((row, i) => <div key={i} className="rounded-xl bg-background/50 px-3 py-3 flex items-center justify-between"><span className="text-xs font-semibold">Payment #{i + 1}</span><span className="text-xs font-black">{row.amount != null ? `PKR ${Number(row.amount).toLocaleString()}` : "—"}</span></div>)}{fees.length === 0 && <Empty text="No fee payment records yet." />}</div></section>
             </div>
           </div>}
+          {selected && <CommunicationInbox fixedStudentId={selected.id} />}
         </>
       )}
     </div>
