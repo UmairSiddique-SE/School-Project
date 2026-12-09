@@ -46,7 +46,7 @@ export class OnboardingStatusService {
     const isFreeTrial = plan?.planKey === 'FREE_TRIAL' || Number(plan?.price || 0) === 0;
     const onboardingStatus = isActive
       ? 'ACTIVE'
-      : isFreeTrial || latestPayment?.status === 'APPROVED'
+      : isFreeTrial || latestPayment?.status === 'PENDING' || latestPayment?.status === 'APPROVED'
         ? 'APPROVAL_PENDING'
         : 'PAYMENT_REQUIRED';
 
