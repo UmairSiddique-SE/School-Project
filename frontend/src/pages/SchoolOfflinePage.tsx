@@ -18,7 +18,6 @@ import {
   Lock,
   ArrowLeft,
   Clock,
-  CheckCircle2,
   HelpCircle,
   ExternalLink,
 } from "lucide-react";
@@ -158,21 +157,15 @@ export default function SchoolOfflinePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [schoolData, setSchoolData] = useState<SchoolOfflineData | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const fetchSchoolStatus = useCallback(async (isRefresh = false) => {
-    if (hasCrossTenantPath) {
-      setError("School notice not found on this domain.");
-      setLoading(false);
+    if (hasCrossTenantPath || !schoolSlug) {
       setRefreshing(false);
       return;
     }
-    if (!schoolSlug) return;
     if (isRefresh) setRefreshing(true);
-    else setLoading(true);
 
     try {
       const res = await apiClient.get(`/public/tenant/slug/${encodeURIComponent(schoolSlug)}`);
@@ -183,10 +176,9 @@ export default function SchoolOfflinePage() {
       if (data.isActive && isRefresh) {
         navigate(hostSlug ? "/login" : `/${schoolSlug}/login`, { replace: true });
       }
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Unable to fetch school notice at this moment.");
+    } catch {
+      // Keep fallback offline notice UI when status fetch fails.
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   }, [hasCrossTenantPath, hostSlug, navigate, schoolSlug]);
