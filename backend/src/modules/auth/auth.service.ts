@@ -514,12 +514,30 @@ export class AuthService {
     if (!challenge || challenge.usedAt || challenge.expiresAt <= new Date()) {
       throw new UnauthorizedException('This sign-in code has expired. Please sign in again.');
     }
-    const attempts = challenge.attempts + 1;
-    await this.prisma.loginOtpChallenge.update({
-      where: { id: challenge.id },
-      data: { attempts, ...(attempts >= 5 ? { usedAt: new Date() } : {}) },
-    });
-    if (attempts > 5 || !(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
+    // Claim one of the five allowed attempts atomically. A conditional
+    // UPDATE prevents concurrent requests from overwriting a stale counter.
+    // The fifth attempt is still allowed to succeed, but the challenge is
+    // consumed regardless of whether that final code is correct.
+    const attemptRows = await this.prisma.$queryRaw<Array<{ attempts: number }>>`
+      UPDATE "LoginOtpChallenge"
+      SET "attempts" = "attempts" + 1,
+          "usedAt" = CASE
+            WHEN "attempts" + 1 >= 5 THEN CURRENT_TIMESTAMP
+            ELSE "usedAt"
+          END
+      WHERE "id" = ${challenge.id}
+        AND "usedAt" IS NULL
+        AND "expiresAt" > CURRENT_TIMESTAMP
+        AND "attempts" < 5
+      RETURNING "attempts"
+    `;
+    if (!attemptRows.length) {
+      throw new UnauthorizedException(
+        'Too many incorrect codes. Please sign in again.',
+      );
+    }
+    const attempts = attemptRows[0].attempts;
+    if (!(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
       throw new UnauthorizedException(
         attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
       );
