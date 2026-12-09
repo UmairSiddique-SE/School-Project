@@ -93,7 +93,7 @@ export default function App() {
                 <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                 <Route path="/terms-of-service" element={<TermsOfServicePage />} />
                 <Route path="/portal" element={<PortalSelector />} />
-                <Route path="/school-login" element={<SchoolLogin />} />
+                <Route path="/school-login" element={<Navigate to="/login" replace />} />
                 <Route path="/school-login/:schoolSlug" element={<LoginPage />} />
                 <Route path="/school/:schoolSlug" element={<SchoolPublicLanding />} />
                 <Route path="/:schoolSlug/offline" element={<SchoolOfflinePage />} />
@@ -101,16 +101,16 @@ export default function App() {
                 <Route path="/register-school" element={<RegisterSchool />} />
                 <Route path="/register-school/plans" element={<SchoolPlanSelection />} />
                 <Route path="/register-school/form" element={<RegisterSchool />} />
-                <Route path="/admin-login" element={<AdminLogin />} />
-                <Route path="/admin" element={<AdminLogin />} />
-                <Route path="/admin/login" element={<AdminLogin />} />
+                <Route path="/admin-login" element={<LoginPage />} />
+                <Route path="/admin" element={<LoginPage />} />
+                <Route path="/admin/login" element={<LoginPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/onboarding" element={<ProtectedRoute allowedRoles={["SCHOOL_ADMIN"]}><Onboarding /></ProtectedRoute>} />
                 <Route path="/super-admin" element={<ProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SuperAdminDashboard /></ProtectedRoute>} />
                 <Route path="/:schoolSlug/parent-portal" element={<ProtectedRoute allowedRoles={PARENT_ONLY}><ParentPortal /></ProtectedRoute>} />
                 <Route path="/:schoolSlug/login" element={<LoginPage />} />
-                <Route path="/login" element={<Navigate to="/school-login" replace />} />
+                <Route path="/login" element={<LoginPage />} />
                 <Route path="/dashboard" element={<TenantRedirect to="dashboard" />} />
                 <Route path="/daily-operations" element={<TenantRedirect to="daily-operations" />} />
                 <Route path="/students" element={<TenantRedirect to="students" />} />
