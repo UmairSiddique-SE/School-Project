@@ -17,16 +17,18 @@ describe('CommunicationService access control', () => {
     service = new CommunicationService(prisma);
   });
 
-  it('prevents a parent from opening a thread as another parent account', async () => {
+  it('prevents a parent from opening a thread for a student they are not linked to', async () => {
+    prisma.student.findFirst.mockResolvedValue({ id: 'student-1', sectionId: 'section-1' });
+    prisma.parent.findFirst.mockResolvedValue(null);
     await expect(service.createThread('school-1', {
       id: 'parent-user-1', email: 'parent@example.com', role: 'PARENT',
     }, {
       studentId: 'student-1',
-      parentUserId: 'parent-user-2',
-      teacherUserId: 'teacher-user-1',
       subject: 'Attendance',
     })).rejects.toBeInstanceOf(ForbiddenException);
-    expect(prisma.student.findFirst).not.toHaveBeenCalled();
+    expect(prisma.parent.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ userId: 'parent-user-1', schoolId: 'school-1' }),
+    }));
   });
 
   it('limits parent inbox queries to the authenticated parent account', async () => {
