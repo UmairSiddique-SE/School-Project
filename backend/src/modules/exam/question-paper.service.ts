@@ -124,7 +124,7 @@ export class QuestionPaperService {
         totalMarks,
         instructions: String(dto.instructions || 'Attempt all questions.').trim().slice(0, 2000),
         questionIds: selected.map((question) => question.id),
-        isPublished: Boolean(dto.isPublished),
+        isPublished: false,
       },
     });
     return {
@@ -167,6 +167,14 @@ export class QuestionPaperService {
     const paper = await this.prisma.questionPaper.findFirst({ where: { id: paperId, schoolId, isArchived: false } });
     if (!paper) throw new NotFoundException('Question paper not found.');
     if (published && !paper.questionIds.length) throw new BadRequestException('A paper must contain questions before publishing.');
+    if (published) {
+      const availableQuestions = await this.prisma.questionBankItem.count({
+        where: { schoolId, classId: paper.classId, subjectId: paper.subjectId, id: { in: paper.questionIds } },
+      });
+      if (availableQuestions !== paper.questionIds.length) {
+        throw new BadRequestException('Every question must still exist in this school, class and subject before publishing.');
+      }
+    }
     return this.prisma.questionPaper.update({ where: { id: paper.id }, data: { isPublished: published } });
   }
 }
