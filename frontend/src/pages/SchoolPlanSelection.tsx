@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Loader2, School, Sparkles, Crown, ShieldCheck } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import apiClient from "@/api/apiClient";
 
 type PublicPlan = {
@@ -25,6 +25,8 @@ const FALLBACK_PLANS: PublicPlan[] = [
 
 export default function SchoolPlanSelection() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const suggestedPlan = searchParams.get("selected") || "";
   const [plans, setPlans] = useState<PublicPlan[]>(FALLBACK_PLANS);
   const [loading, setLoading] = useState(true);
 
@@ -79,11 +81,11 @@ export default function SchoolPlanSelection() {
             const premium = plan.planKey === "PREMIUM";
             const free = plan.planKey === "FREE_TRIAL";
             return (
-              <article key={plan.planKey} className={`relative flex flex-col overflow-hidden rounded-[2rem] border bg-white shadow-[0_24px_70px_rgba(30,64,175,.08)] transition hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(30,64,175,.14)] ${premium ? "border-violet-300 ring-2 ring-violet-100" : "border-slate-200"}`}>
+              <article key={plan.planKey} className={`relative flex flex-col overflow-hidden rounded-[2rem] border bg-white shadow-[0_24px_70px_rgba(30,64,175,.08)] transition hover:-translate-y-1 hover:shadow-[0_30px_80px_rgba(30,64,175,.14)] ${premium ? "border-violet-300 ring-2 ring-violet-100" : suggestedPlan === plan.planKey ? "border-blue-300 ring-2 ring-blue-100" : "border-slate-200"}`}>
                 {premium && <div className="bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2 text-center text-[10px] font-black uppercase tracking-[.2em] text-white">Best for growing schools</div>}
                 <div className="flex flex-1 flex-col p-6 sm:p-8">
                   <div className={`grid h-12 w-12 place-items-center rounded-2xl ${premium ? "bg-violet-100 text-violet-700" : free ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}><Icon size={23} /></div>
-                  <h2 className="mt-5 text-2xl font-black">{plan.name}</h2>
+                  <div className="mt-5 flex items-center justify-between gap-2"><h2 className="text-2xl font-black">{plan.name}</h2>{suggestedPlan === plan.planKey && <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-blue-700">Selected</span>}</div>
                   <p className="mt-1 min-h-10 text-sm leading-5 text-slate-500">{free ? "Try SchoolOS for one full day before choosing a paid subscription." : premium ? "More capacity and priority support for established schools." : "The essential complete school management workspace."}</p>
                   <div className="mt-6 flex items-end gap-2">
                     <span className="text-4xl font-black tracking-tight">{free ? "Free" : `PKR ${Number(plan.price).toLocaleString("en-PK")}`}</span>
