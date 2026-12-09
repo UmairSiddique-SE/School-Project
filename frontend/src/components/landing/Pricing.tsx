@@ -1,185 +1,72 @@
 import React from "react";
-import { CheckCircle2, Sparkles, ArrowRight, Globe2 } from "lucide-react";
+import { CheckCircle2, Sparkles, ArrowRight, Crown, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
-import { PRICING_FEATURES } from "@/data/schoolosData";
 import type { ModalType } from "./Navbar";
 
 interface PricingProps {
   onOpenModal: (type: ModalType) => void;
 }
 
-export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => {
-  const [region, setRegion] = React.useState<"global" | "pakistan">("pakistan");
-  const [annual, setAnnual] = React.useState(false);
+const PLANS = [
+  {
+    key: "FREE_TRIAL", name: "Free Trial", price: "Free", period: "1 day",
+    description: "Explore SchoolOS before choosing a monthly subscription.",
+    capacity: "100 students", staff: "15 staff",
+    features: ["100 students", "15 staff", "1 campus", "Basic reports", "No payment required"],
+    icon: ShieldCheck, tone: "emerald",
+  },
+  {
+    key: "PROFESSIONAL", name: "Professional", price: "PKR 3,000", period: "/ month",
+    description: "Everything a growing school needs for daily operations.",
+    capacity: "500 students", staff: "Unlimited staff",
+    features: ["Up to 500 students", "Unlimited staff", "Full reports", "Fee management", "School website", "Email + Chat support"],
+    icon: Sparkles, tone: "blue",
+  },
+  {
+    key: "PREMIUM", name: "Premium", price: "PKR 5,000", period: "/ month",
+    description: "More room to grow with expanded capacity and priority support.",
+    capacity: "1,000 students", staff: "Unlimited staff",
+    features: ["Up to 1,000 students", "Unlimited staff", "All school modules", "Advanced reports", "School website", "Priority support"],
+    icon: Crown, tone: "violet",
+    popular: true,
+  },
+];
 
-  const price =
-    region === "pakistan" ? (annual ? "PKR 2,500" : "PKR 3,000") : annual ? "$39" : "$49";
+export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => (
+  <section id="pricing" className="border-b py-20 sm:py-28" style={{ borderColor: "var(--so-line)" }}>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <motion.div initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.5 }} className="mx-auto max-w-3xl text-center">
+        <span className="inline-flex items-center rounded-full border px-3.5 py-1 text-xs font-bold uppercase tracking-wider" style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)", color: "var(--so-accent)" }}>Simple school pricing</span>
+        <h2 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">Choose a plan that grows with your school.</h2>
+        <p className="mt-4 text-base leading-relaxed" style={{ color: "var(--so-body)" }}>Start free for one day, or choose a monthly plan with clear student limits and no hidden per-login charges.</p>
+      </motion.div>
 
-  return (
-    <section id="pricing" className="border-b py-20 sm:py-28" style={{ borderColor: "var(--so-line)" }}>
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.5 }}
-          className="mx-auto max-w-3xl text-center"
-        >
-          <span
-            className="inline-flex items-center rounded-full border px-3.5 py-1 text-xs font-bold uppercase tracking-wider"
-            style={{
-              borderColor: "var(--so-line)",
-              background: "var(--so-surface-soft)",
-              color: "var(--so-accent)",
-            }}
-          >
-            Straightforward pricing
-          </span>
-          <h2 className="mt-4 text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl">
-            One plan. <span className="so-gradient-text">No per-student billing.</span>
-          </h2>
-          <p className="mt-4 text-base leading-relaxed" style={{ color: "var(--so-body)" }}>
-            Everything a school needs to operate, in a single subscription — with unlimited users,
-            so your team never gets locked out of a screen because of a seat count.
-          </p>
-
-          {/* Switchers */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <div
-              className="inline-flex rounded-2xl border p-1"
-              style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
-            >
-              <button
-                onClick={() => setRegion("pakistan")}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  region === "pakistan" ? "so-cta-gradient" : "opacity-70 hover:opacity-100"
-                }`}
-              >
-                Pakistan (PKR)
-              </button>
-              <button
-                onClick={() => setRegion("global")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
-                  region === "global" ? "so-cta-gradient" : "opacity-70 hover:opacity-100"
-                }`}
-              >
-                <Globe2 className="h-3.5 w-3.5" />
-                International (USD)
-              </button>
-            </div>
-
-            <button
-              onClick={() => setAnnual((v) => !v)}
-              aria-pressed={annual}
-              className="inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-semibold transition"
-              style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
-            >
-              <span
-                className={`relative h-4 w-7 rounded-full transition-colors ${
-                  annual ? "bg-emerald-400/80" : "bg-slate-500/40"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${
-                    annual ? "left-3.5" : "left-0.5"
-                  }`}
-                />
-              </span>
-              Pay annually and save 18%
-            </button>
-          </div>
-        </motion.div>
-
-        {/* Split plan card */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
-          transition={{ duration: 0.5 }}
-          className="so-card relative mt-12 overflow-hidden rounded-[2rem]"
-        >
-          <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-cyan-500/15 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-violet-500/15 blur-3xl" />
-
-          <div className="relative z-10 grid grid-cols-1 gap-0 lg:grid-cols-12">
-            {/* Plan overview */}
-            <div className="p-7 sm:p-10 lg:col-span-6">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-400">
-                <Sparkles className="h-3.5 w-3.5" />
-                Professional Plan
+      <div className="mt-12 grid items-stretch gap-5 lg:grid-cols-3">
+        {PLANS.map((plan, index) => {
+          const Icon = plan.icon;
+          const tone = plan.tone === "emerald" ? "emerald" : plan.tone === "violet" ? "violet" : "cyan";
+          return (
+            <motion.article key={plan.key} initial={{ opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.4, delay: index * 0.08 }} className={`so-card relative flex flex-col overflow-hidden rounded-[2rem] ${plan.popular ? "ring-2 ring-violet-400/60" : ""}`}>
+              {plan.popular && <div className="bg-gradient-to-r from-violet-600 to-indigo-600 px-5 py-2 text-center text-[10px] font-black uppercase tracking-[.2em] text-white">Best value</div>}
+              <div className="flex flex-1 flex-col p-7 sm:p-8">
+                <div className={`grid h-12 w-12 place-items-center rounded-2xl ${tone === "emerald" ? "bg-emerald-500/15 text-emerald-400" : tone === "violet" ? "bg-violet-500/15 text-violet-400" : "bg-cyan-500/15 text-cyan-400"}`}><Icon size={23} /></div>
+                <h3 className="mt-5 text-2xl font-black">{plan.name}</h3>
+                <p className="mt-2 min-h-12 text-sm leading-6" style={{ color: "var(--so-body)" }}>{plan.description}</p>
+                <div className="mt-6 flex items-end gap-2"><span className="text-4xl font-black tracking-tight">{plan.price}</span><span className="pb-1 text-sm font-semibold" style={{ color: "var(--so-muted)" }}>{plan.period}</span></div>
+                <p className="mt-2 text-xs font-semibold" style={{ color: "var(--so-muted)" }}>{plan.capacity} · {plan.staff}</p>
+                <div className="my-6 h-px" style={{ background: "var(--so-line)" }} />
+                <ul className="flex-1 space-y-3">
+                  {plan.features.map((feature) => <li key={feature} className="flex items-start gap-2.5 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /><span style={{ color: "var(--so-body)" }}>{feature}</span></li>)}
+                </ul>
+                <a href={`/register-school/plans?selected=${plan.key}`} className={`mt-8 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold text-white transition-all hover:-translate-y-0.5 ${plan.popular ? "bg-gradient-to-r from-violet-600 to-indigo-600" : tone === "emerald" ? "bg-gradient-to-r from-emerald-600 to-teal-600" : "so-cta-gradient"}`}>
+                  {plan.key === "FREE_TRIAL" ? "Start free trial" : "Choose plan"} <ArrowRight className="h-4 w-4" />
+                </a>
               </div>
-
-              <div className="mt-5 flex items-baseline gap-2">
-                <span className="text-[2.75rem] font-black leading-none tracking-tight sm:text-6xl">
-                  <span className="so-gradient-text">{price}</span>
-                </span>
-                <span className="text-sm font-semibold" style={{ color: "var(--so-muted)" }}>
-                  / month{annual ? " · billed yearly" : ""}
-                </span>
-              </div>
-
-              <p className="mt-5 text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
-                Unlimited students, unlimited staff, unlimited portals. Setup, data import
-                assistance and guided onboarding are included — there is no implementation fee and
-                no charge per login.
-              </p>
-
-              <div className="mt-6 flex flex-wrap gap-2">
-                {["Unlimited students", "Unlimited staff", "All 12 modules", "Free onboarding"].map(
-                  (chip) => (
-                    <span
-                      key={chip}
-                      className="rounded-xl border px-3 py-1.5 text-xs font-semibold"
-                      style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
-                    >
-                      {chip}
-                    </span>
-                  ),
-                )}
-              </div>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <button
-                  onClick={() => onOpenModal("register")}
-                  className="so-cta-gradient group inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition-all hover:-translate-y-0.5"
-                >
-                  Start with your school
-                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                </button>
-                <button
-                  onClick={() => onOpenModal("demo")}
-                  className="inline-flex items-center justify-center rounded-xl border px-6 py-3.5 text-sm font-semibold transition hover:opacity-85"
-                  style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
-                >
-                  Talk to us about multi-campus
-                </button>
-              </div>
-
-              <p className="mt-4 text-xs" style={{ color: "var(--so-muted)" }}>
-                14-day guided trial · Cancel anytime · Full data export if you ever leave
-              </p>
-            </div>
-
-            {/* Included list */}
-            <div
-              className="border-t p-7 sm:p-10 lg:col-span-6 lg:border-l lg:border-t-0"
-              style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}
-            >
-              <p className="text-sm font-bold uppercase tracking-wider" style={{ color: "var(--so-accent)" }}>
-                Included from day one
-              </p>
-              <ul className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-1">
-                {PRICING_FEATURES.map((feat) => (
-                  <li key={feat} className="flex items-start gap-2.5 text-sm">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                    <span style={{ color: "var(--so-body)" }}>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </motion.div>
+            </motion.article>
+          );
+        })}
       </div>
-    </section>
-  );
-};
+      <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-6" style={{ color: "var(--so-muted)" }}>Paid subscriptions require payment verification and Super Admin approval. Free Trial requires school approval but no payment.</p>
+    </div>
+  </section>
+);
