@@ -124,8 +124,10 @@ export class CommunicationService {
     if (!body && !dto.attachmentUrl) throw new BadRequestException('Message text or an attachment is required.');
     if (body.length > 10000) throw new BadRequestException('Message cannot exceed 10,000 characters.');
     if (dto.attachmentUrl) {
-      if (!dto.attachmentUrl.startsWith('https://res.cloudinary.com/')) {
-        throw new BadRequestException('Only securely hosted SchoolOS attachments are allowed.');
+      let attachment: URL;
+      try { attachment = new URL(dto.attachmentUrl); } catch { throw new BadRequestException('Invalid attachment URL.'); }
+      if (attachment.protocol !== 'https:' || attachment.hostname !== 'res.cloudinary.com' || !attachment.pathname.includes(`/edusphere/schools/${schoolId}/communication/`)) {
+        throw new BadRequestException('Attachment must be securely stored in this school’s communication folder.');
       }
       if (!dto.attachmentSizeBytes || dto.attachmentSizeBytes < 1 || dto.attachmentSizeBytes > MAX_ATTACHMENT_BYTES) {
         throw new BadRequestException('Attachment must be between 1 byte and 5 MB.');
