@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen, ChevronRight, GraduationCap, Layers3, Plus,
-  RefreshCw, Search, Trash2, UserCheck, Users, X, BookMarked,
-  DoorOpen, Check, User, ArrowRight, Edit3, Calendar, ShieldCheck,
-  Award, Clock, CheckCircle2, AlertCircle, Filter, ArrowUpRight
+  RefreshCw, Search, Trash2, UserCheck, X, BookMarked,
+  User, Edit3, Calendar, ShieldCheck,
+  Clock, CheckCircle2
 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { useAuth } from '@/context/AuthContext';
@@ -231,9 +231,6 @@ export default function ClassesLive() {
   }, [classes, selectedClassId]);
 
   const totalSections = classes.reduce((n, c) => n + (c.sections?.length || 0), 0);
-  const totalStudents = classes.reduce((n, c) => n + (c.sections||[]).reduce((m,s) => m + (s._count?.students ?? s.students?.length ?? 0), 0), 0);
-  const totalCapacity = classes.reduce((n, c) => n + (c.sections||[]).reduce((m,s) => m + (Number(s.capacity)||0), 0), 0);
-  const occupancy     = totalCapacity ? Math.round((totalStudents / totalCapacity) * 100) : 0;
   const currentSession = academicYears.find(a => a.isCurrent);
 
   /* ── Class / Section CRUD ── */

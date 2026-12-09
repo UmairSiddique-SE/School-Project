@@ -32,7 +32,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { LayoutDashboard, Database, School, FileText, CreditCard, BarChart2, Bell, Mail, Settings, Shield, User, Menu, X, ChevronRight, LogOut, Clock, Zap, LifeBuoy, Megaphone, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { useTheme } from "@/context/ThemeContext";
 import ThemeToggle from "@/components/ThemeToggle";
 import apiClient from "@/api/apiClient";
 import Overview from "./sections/Overview";

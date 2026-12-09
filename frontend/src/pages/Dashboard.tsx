@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, type ComponentType } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react';
 
 class ChartErrorBoundary extends React.Component<{ children: React.ReactNode; fallback?: React.ReactNode }, { hasError: boolean }> {
   constructor(props: any) {
@@ -43,10 +43,6 @@ import {
   FileText,
   LayoutDashboard,
   TrendingUp,
-  Sparkles,
-  ArrowUpRight,
-  ShieldCheck,
-  Check,
   Shield,
   BarChart3,
 } from 'lucide-react';
@@ -208,7 +204,7 @@ export default function Dashboard() {
 
   const role = previewRole ?? user?.role ?? 'SCHOOL_ADMIN';
 
-  const loadDashboard = async () => {
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
@@ -235,7 +231,7 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [role]);
 
   useEffect(() => {
     try {
@@ -245,7 +241,7 @@ export default function Dashboard() {
       setSetupDismissed(false);
     }
     void loadDashboard();
-  }, [user?.schoolId, schoolSlug]);
+  }, [user?.schoolId, schoolSlug, loadDashboard]);
 
   const totalStaff = stats.teachersCount + stats.staffCount;
   const totalPeople = stats.studentsCount + totalStaff + stats.parentsCount;

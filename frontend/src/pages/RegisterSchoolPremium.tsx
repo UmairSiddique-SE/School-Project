@@ -41,10 +41,6 @@ const initial: FormState = {
   province: '', city: '', address: '',
   adminName: '', adminEmail: '', adminPhone: '', adminPassword: '',
 };
-const provinces = [
-  'Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan',
-  'Azad Kashmir', 'Gilgit-Baltistan', 'Islamabad Capital Territory',
-];
 const slugify = (v: string) =>
   v.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
 const sanitizePhone = (v: string) => v.replace(/\D/g, '').slice(0, 11);
@@ -70,7 +66,7 @@ export default function RegisterSchoolPremium() {
   /* state */
   const [initialSession] = useState(() => {
     const hasOtpHash = location.hash === OTP_HASH;
-    let pending: ReturnType<typeof parsePendingSchoolRegistration> = null;
+    let pending: ReturnType<typeof parsePendingSchoolRegistration>;
     try {
       pending = parsePendingSchoolRegistration(
         sessionStorage.getItem(PENDING_SCHOOL_REGISTRATION_KEY) ||

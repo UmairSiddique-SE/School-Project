@@ -57,7 +57,7 @@ describe('JwtStrategy.validate', () => {
 
     const result = await strategy.validate({ ...payload, sub: 'user-2', email: pendingAdmin.email, role: 'SCHOOL_ADMIN' });
 
-    expect(result.activationStatus).toBe('APPROVAL_PENDING');
+    expect((result as any).activationStatus).toBe('APPROVAL_PENDING');
   });
 
   it('rejects a soft-deleted Super Admin', async () => {

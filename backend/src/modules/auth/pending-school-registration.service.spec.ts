@@ -25,7 +25,7 @@ describe('PendingSchoolRegistrationService', () => {
     prisma.pendingSchoolRegistration.findFirst.mockResolvedValue(null);
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.$executeRaw.mockResolvedValue(1);
-    prisma.$queryRaw.mockImplementation(async (_query, schoolSlug) => [{
+    prisma.$queryRaw.mockImplementation(async (_query: TemplateStringsArray, schoolSlug?: string) => [{
       id: 'registration-1',
       schoolSlug: schoolSlug || 'green-valley',
       adminEmail: 'owner@example.com',
@@ -132,8 +132,8 @@ describe('PendingSchoolRegistrationService', () => {
     });
 
     const deleteStatement = prisma.$executeRaw.mock.calls
-      .map(([query]) => query.join(''))
-      .find((query) => query.includes('DELETE FROM') && query.includes('"adminEmail"'));
+      .map(([query]: [TemplateStringsArray]) => query.join(''))
+      .find((query: string) => query.includes('DELETE FROM') && query.includes('"adminEmail"'));
     expect(deleteStatement).toBeDefined();
     expect(deleteStatement).not.toContain('"schoolSlug"');
     expect(result).toMatchObject({
@@ -258,8 +258,8 @@ describe('PendingSchoolRegistrationService', () => {
     expect(mailService.sendEmailVerification.mock.invocationCallOrder[0])
       .toBeLessThan(prisma.$executeRaw.mock.invocationCallOrder[0]);
     const updateStatement = prisma.$executeRaw.mock.calls
-      .map(([query]) => query.join(''))
-      .find((query) => query.includes('UPDATE "PendingSchoolRegistration"'));
+      .map(([query]: [TemplateStringsArray]) => query.join(''))
+      .find((query: string) => query.includes('UPDATE "PendingSchoolRegistration"'));
     expect(updateStatement).toContain('"verifiedAt" IS NULL');
   });
 
@@ -283,8 +283,8 @@ describe('PendingSchoolRegistrationService', () => {
     })).rejects.toThrow('We could not send the verification email');
 
     const cleanupStatement = prisma.$executeRaw.mock.calls
-      .map(([query]) => query.join(''))
-      .find((query) => query.includes('DELETE FROM') && query.includes('WHERE "id"'));
+      .map(([query]: [TemplateStringsArray]) => query.join(''))
+      .find((query: string) => query.includes('DELETE FROM') && query.includes('WHERE "id"'));
     expect(cleanupStatement).toBeDefined();
     expect(cleanupStatement).not.toContain('"adminEmail"');
   });
@@ -361,8 +361,8 @@ describe('PendingSchoolRegistrationService', () => {
       expect.stringMatching(/^\d{6}$/),
     );
     const updateStatement = prisma.$executeRaw.mock.calls
-      .map(([query]) => query.join(''))
-      .find((query) => query.includes('UPDATE "PendingSchoolRegistration"'));
+      .map(([query]: [TemplateStringsArray]) => query.join(''))
+      .find((query: string) => query.includes('UPDATE "PendingSchoolRegistration"'));
     expect(updateStatement).toBeDefined();
     expect(result).toMatchObject({
       verificationRequired: true,
@@ -434,8 +434,8 @@ describe('PendingSchoolRegistrationService', () => {
     );
 
     const attemptStatement = prisma.$queryRaw.mock.calls
-      .map(([query]) => query.join(''))
-      .find((query) => query.includes('UPDATE "PendingSchoolRegistration"') && query.includes('otpAttempts'));
+      .map(([query]: [TemplateStringsArray]) => query.join(''))
+      .find((query: string) => query.includes('UPDATE "PendingSchoolRegistration"') && query.includes('otpAttempts'));
     expect(attemptStatement).toContain('"otpAttempts" = "otpAttempts" + 1');
     expect(attemptStatement).toContain('"otpAttempts" < 5');
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);

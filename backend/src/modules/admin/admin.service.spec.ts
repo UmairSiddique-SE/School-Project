@@ -8,7 +8,7 @@ describe('AdminService subscription plan changes', () => {
       platformPlan: { findFirst: jest.fn() },
       subscription: { update: jest.fn() },
     } as unknown as PrismaService;
-    const service = new AdminService(prisma);
+    const service = new AdminService(prisma, {} as any);
 
     await expect(service.changePlan('school-1', 'LEGACY_ENTERPRISE')).rejects.toBeInstanceOf(BadRequestException);
     expect((prisma.platformPlan as any).findFirst).not.toHaveBeenCalled();
@@ -26,7 +26,7 @@ describe('AdminService subscription plan changes', () => {
       platformPlan: { findFirst: jest.fn().mockResolvedValue(plan) },
       subscription: { update: jest.fn().mockResolvedValue(subscription) },
     } as unknown as PrismaService;
-    const service = new AdminService(prisma);
+    const service = new AdminService(prisma, {} as any);
 
     await expect(service.changePlan('school-1', planKey)).resolves.toEqual(subscription);
     expect((prisma.platformPlan as any).findFirst).toHaveBeenCalledWith({

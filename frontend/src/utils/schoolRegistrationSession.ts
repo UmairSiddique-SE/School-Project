@@ -18,7 +18,7 @@ export function isEmailLikeAddress(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
-export function sanitizeRegistrationForm<T extends Record<string, unknown>>(value: unknown): Record<string, unknown> {
+export function sanitizeRegistrationForm(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   const source = value as Record<string, unknown>;
   return Object.fromEntries(

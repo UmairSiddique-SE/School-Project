@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, X, Eye, Clock, MapPin, Mail, Phone, Loader2, RefreshCw, Plus, ShieldCheck, CreditCard, Building2, UserRound, ExternalLink, Copy, AlertTriangle, CheckCircle2, Image as ImageIcon, Globe2, MessageCircle } from 'lucide-react';
+import { Check, X, Eye, Clock, MapPin, Mail, Phone, Loader2, RefreshCw, Plus, ShieldCheck, CreditCard, Building2, UserRound, ExternalLink, AlertTriangle, CheckCircle2, Image as ImageIcon, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 

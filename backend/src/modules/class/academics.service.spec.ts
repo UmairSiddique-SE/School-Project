@@ -12,7 +12,7 @@ describe('AcademicsService teacher scoping', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new AcademicsService(prisma as any);
+    service = new AcademicsService(prisma as any, {} as any);
   });
 
   it('limits teacher homework to assignments created by their profile', async () => {

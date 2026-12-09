@@ -1,21 +1,15 @@
 import React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  ShieldCheck,
   GraduationCap,
-  Users,
   WalletCards,
-  CheckCircle2,
   Calendar,
-  Sparkles,
-  Layers,
   Activity,
 } from "lucide-react";
 
 export const HeroSection: React.FC = () => {
-  const navigate = useNavigate();
 
   return (
     <section className="relative flex min-h-[92vh] items-center overflow-hidden px-4 pb-20 pt-36 sm:px-6 lg:px-8">
