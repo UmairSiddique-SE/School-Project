@@ -108,7 +108,7 @@ export class PaymentLifecycleService {
 
     try {
       const schoolAdmin = await this.prisma.user.findFirst({
-        where: { schoolId: result?.school?.id, role: 'SCHOOL_ADMIN', deletedAt: null },
+        where: { schoolId: result?.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null },
         select: { email: true },
       });
       if (schoolAdmin?.email) {
