@@ -14,6 +14,7 @@ export function SchoolSetupChecklist({
 }: SchoolSetupChecklistProps) {
   const totalCount = steps.length;
   const doneCount = steps.filter((s) => s.done).length;
+  if (totalCount === 0 || doneCount >= totalCount) return null;
   const nextStep = steps.find((s) => !s.done) || null;
   const progressPercent = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 

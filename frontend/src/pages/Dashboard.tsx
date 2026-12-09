@@ -285,7 +285,8 @@ export default function Dashboard() {
     ],
   );
 
-  const showSetupChecklist = role === 'SCHOOL_ADMIN' && !loading && !setupDismissed;
+  const allSetupDone = setupSteps.length > 0 && setupSteps.every((step) => step.done);
+  const showSetupChecklist = role === 'SCHOOL_ADMIN' && !loading && !setupDismissed && !allSetupDone;
 
   const dismissSetupChecklist = () => {
     setSetupDismissed(true);
