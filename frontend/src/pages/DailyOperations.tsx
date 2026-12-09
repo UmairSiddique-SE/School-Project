@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Activity, Calendar, CheckCircle2, DollarSign, Bus, Bell,
   ArrowUpRight, Plus, Printer, RefreshCw, WalletCards, NotebookTabs,
@@ -95,8 +94,7 @@ export default function DailyOperations() {
   // Tab State: 'overview' | 'attendance' | 'finance' | 'transport' | 'gatepass'
   const [activeTab, setActiveTab] = useState<'overview' | 'attendance' | 'finance' | 'transport' | 'gatepass'>('overview');
 
-  // Loading & refresh states
-  const [loading, setLoading] = useState(true);
+  // Refresh state
   const [refreshing, setRefreshing] = useState(false);
 
   // Live Data States
@@ -122,8 +120,7 @@ export default function DailyOperations() {
 
   // Load All Daily Operations Data
   const loadDailyData = async (silent = false) => {
-    if (!silent) setLoading(true);
-    else setRefreshing(true);
+    if (silent) setRefreshing(true);
 
     try {
       // 1. Attendance Summary
@@ -212,10 +209,9 @@ export default function DailyOperations() {
         console.warn('Transport routes not loaded', e);
       }
 
-    } catch (err: any) {
+    } catch {
       toast.error('Could not refresh all daily operations data');
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
   };
@@ -280,10 +276,6 @@ export default function DailyOperations() {
       day: 'numeric',
     });
   }, []);
-
-  const totalRegisteredStudents = useMemo(() => {
-    return sections.reduce((acc, s) => acc + (s.totalStudents || 0), 0);
-  }, [sections]);
 
   const attendancePercent = useMemo(() => {
     if (!attendanceSummary.total) return 0;

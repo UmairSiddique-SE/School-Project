@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import {
-  CheckCircle, XCircle, Clock, Calendar, Users, Save, Download, Search,
-  ChevronLeft, ChevronRight, AlertCircle, CheckSquare, XSquare, Timer,
-  FileText, RotateCcw, X, ShieldCheck, RefreshCw, Printer, Sparkles,
+  CheckCircle, XCircle, Clock, Users, Save, Download, Search,
+  ChevronLeft, ChevronRight, CheckSquare, XSquare, Timer,
+  FileText, X, ShieldCheck, Printer,
   BookOpen, Plus
 } from 'lucide-react';
 import apiClient, { buildTenantPath } from '@/api/apiClient';
