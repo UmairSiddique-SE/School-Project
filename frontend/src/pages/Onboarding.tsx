@@ -18,7 +18,6 @@ type OnboardingData = {
   plan?: { planKey: string; name: string; price: number; currency: string; period: string; isActive: boolean } | null;
 };
 
-const MAX_PROOF_BYTES = 1_800_000;
 export default function Onboarding() {
   const { user, login, logout, token } = useAuth();
   const location = useLocation();
@@ -58,10 +57,6 @@ export default function Onboarding() {
       toast.error("Please select a valid payment screenshot image.");
       return;
     }
-    if (file.size > MAX_PROOF_BYTES) {
-      toast.error("Payment screenshot must be 1.8 MB or smaller.");
-      return;
-    }
     try {
       const uploaded = await uploadImage(file, "payment-proof");
       setProof(uploaded.url);
@@ -70,7 +65,7 @@ export default function Onboarding() {
     } catch (error: any) {
       setProof("");
       setProofName("");
-      toast.error(error?.message || "Unable to upload payment screenshot.");
+      toast.error(error?.response?.data?.message || error?.message || "Unable to upload payment screenshot.");
     }
   };
 
@@ -223,7 +218,7 @@ export default function Onboarding() {
                 <Upload className="mx-auto text-cyan-300" />
                 <span className="mt-2 block font-semibold">Upload payment screenshot (optional if reference entered)</span>
                 <span className="mt-1 block text-xs text-slate-500">PNG/JPG, up to 1.8 MB · securely stored</span>
-                <input type="file" accept="image/png,image/jpeg" onChange={handleProof} className="hidden" />
+                <input type="file" accept="image/*" onChange={handleProof} className="hidden" />
                 {proofName && <span className="mt-3 flex items-center justify-center gap-2 text-sm text-emerald-300"><FileImage size={15} /> {proofName}</span>}
               </label>
 
