@@ -728,7 +728,7 @@ export class PeopleService {
           where: { student: { deletedAt: null } },
           include: {
             student: {
-              select: { id: true, name: true, admissionNo: true, rollNo: true, sectionId: true },
+              select: { id: true, name: true, admissionNo: true, rollNo: true, section: { select: { name: true, class: { select: { name: true } } } } },
             },
           },
         },
