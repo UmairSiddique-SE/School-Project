@@ -80,6 +80,7 @@ export default function Onboarding() {
   const credentials = (location.state || {}) as { loginId?: string; email?: string; password?: string; schoolSlug?: string };
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [method, setMethod] = useState("JAZZCASH");
   const [reference, setReference] = useState("");
@@ -94,6 +95,7 @@ export default function Onboarding() {
       try {
         const response = await apiClient.get<OnboardingData>("/auth/onboarding/status");
         setData(response.data);
+        setLoadError("");
         if (response.data.onboardingStatus === "ACTIVE" && user && token) {
           const plan = response.data.plan?.planKey || user.plan;
           if (user.activationStatus !== "ACTIVE" || user.plan !== plan) {
@@ -102,7 +104,9 @@ export default function Onboarding() {
         }
       } catch (error: any) {
         if (!silent) {
-          toast.error(error?.response?.data?.message || "Unable to load onboarding status.");
+          const message = error?.response?.data?.message || "Unable to load onboarding status. Please try again.";
+          setLoadError(message);
+          toast.error(message);
         }
       } finally {
         if (silent) setRefreshingStatus(false);
@@ -172,7 +176,7 @@ export default function Onboarding() {
   const whatsappApprovalUrl = data
     ? buildWhatsappUrl(
         data.supportWhatsapp,
-        `New school registered on SchoolOS — Waiting for approval!\nSchool: ${data.school.name}\nPortal: https://schoolos.click/school-login/${data.school.slug}\nPlan: ${data.plan?.name || "Professional"} (${data.plan?.currency || "PKR"} ${data.plan?.price ?? 3000})\nStatus: Waiting for Super Admin approval`,
+        `New school registered on SchoolOS — Waiting for approval!\nSchool: ${data.school.name}\nPortal: https://${encodeURIComponent(data.school.slug)}.schoolos.click/login\nPlan: ${data.plan?.name || "Professional"} (${data.plan?.currency || "PKR"} ${data.plan?.price ?? 3000})\nStatus: Waiting for Super Admin approval`,
       )
     : undefined;
 
@@ -195,7 +199,21 @@ export default function Onboarding() {
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="school-registration-page flex min-h-screen items-center justify-center px-4 py-10 text-slate-900 dark:text-white">
+        <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white/95 p-8 text-center shadow-xl dark:border-white/10 dark:bg-slate-950/90">
+          <XCircle className="mx-auto text-rose-500" size={38} />
+          <h1 className="mt-4 text-xl font-black text-[#102b73] dark:text-white">Unable to load your onboarding</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{loadError || "Your school registration is saved. Please retry to load the payment and approval status."}</p>
+          <button type="button" onClick={() => void load()} disabled={loading} className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-bold text-white disabled:opacity-60">
+            {loading && <Loader2 className="animate-spin" size={16} />}
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const currentFlowStep = active || waitingForActivation ? 4 : 3;
 
@@ -252,10 +270,10 @@ export default function Onboarding() {
                   {data.school.name}
                 </h1>
                 <a
-                  href={`/school-login/${encodeURIComponent(data.school.slug)}`}
+                  href={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                   className="mt-1 inline-block text-xs font-bold text-blue-600 underline-offset-4 hover:underline dark:text-cyan-300"
                 >
-                  https://schoolos.click/school-login/{data.school.slug}
+                  https://{data.school.slug}.schoolos.click/login
                 </a>
               </div>
 
@@ -311,7 +329,7 @@ export default function Onboarding() {
                     </p>
                     <button
                       type="button"
-                      onClick={() => window.location.assign(`/${data.school.slug}/dashboard`)}
+                      onClick={() => window.location.assign(`https://${encodeURIComponent(data.school.slug)}.schoolos.click/dashboard`)}
                       className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 px-7 py-3.5 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110"
                     >
                       <span>Open School Dashboard</span>
