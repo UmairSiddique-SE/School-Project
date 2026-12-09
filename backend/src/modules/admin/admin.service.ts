@@ -114,7 +114,7 @@ export class AdminService {
   async getPlans() {
     await this.seedDefaults();
     const plans = await this.prisma.platformPlan.findMany({
-      where: { isActive: true },
+      where: { planKey: { in: ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'] }, isActive: true },
       orderBy: { price: 'asc' },
     });
     return plans.map((p) => ({ ...p, features: JSON.parse(p.features || '[]') }));
