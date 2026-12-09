@@ -64,7 +64,8 @@ export default function LoginPage() {
     login(accessToken, user);
     toast.success(`Welcome back, ${user.name}!`);
     const slug = user.schoolSlug || urlSchoolSlug || "school";
-    if (user.role === "PARENT") navigate(`/${slug}/parent-portal`, { replace: true });
+    if (user.role === "SUPER_ADMIN") navigate("/super-admin", { replace: true });
+    else if (user.role === "PARENT") navigate(`/${slug}/parent-portal`, { replace: true });
     else if (user.role === "STUDENT") navigate(`/${slug}/student-portal`, { replace: true });
     else if (user.role === "TEACHER") navigate(`/${slug}/teacher/classes`, { replace: true });
     else if (user.role === "ACCOUNTANT") navigate(`/${slug}/finance`, { replace: true });
@@ -130,7 +131,7 @@ export default function LoginPage() {
         navigate(`/${slug}/offline`, { replace: true });
         return;
       }
-      toast.error(err.response?.data?.message || "Invalid Login ID or password. Please verify your credentials and selected portal role.");
+      toast.error(err.response?.data?.message || "Invalid Login ID or password. Please verify your credentials and try again.");
     } finally {
       setLoading(false);
     }
