@@ -15,13 +15,13 @@ describe('WhatsAppCloudService token protection', () => {
     prisma.whatsAppConfig.upsert.mockImplementation(async ({ create }: any) => ({ ...create, id: 'config-1' }));
     const result = await service.setSchoolConfig('school-1', {
       phoneNumberId: '123456789',
-      accessToken: 'meta-secret-token',
+      accessToken: 'meta-secret-token-longer-than-20',
       isEnabled: true,
     });
     const stored = prisma.whatsAppConfig.upsert.mock.calls[0][0].create.accessToken;
-    expect(stored).not.toBe('meta-secret-token');
+    expect(stored).not.toBe('meta-secret-token-longer-than-20');
     expect(stored.startsWith('v1.')).toBe(true);
-    expect((service as any).decryptToken(stored)).toBe('meta-secret-token');
+    expect((service as any).decryptToken(stored)).toBe('meta-secret-token-longer-than-20');
     expect(result).toEqual({
       schoolId: 'school-1',
       isEnabled: true,
@@ -29,6 +29,6 @@ describe('WhatsAppCloudService token protection', () => {
       hasAccessToken: true,
       encryptionReady: true,
     });
-    expect(JSON.stringify(result)).not.toContain('meta-secret-token');
+    expect(JSON.stringify(result)).not.toContain('meta-secret-token-longer-than-20');
   });
 });
