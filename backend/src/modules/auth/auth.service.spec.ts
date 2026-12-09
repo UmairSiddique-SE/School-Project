@@ -1,4 +1,4 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import * as bcrypt from 'bcryptjs';
 
@@ -279,6 +279,7 @@ describe('AuthService new-device login OTP', () => {
 
 describe('AuthService onboarding renewal payment', () => {
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'school-1' }]),
     onboardingPayment: {
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'payment-1', status: 'PENDING' }),
@@ -463,5 +464,115 @@ describe('AuthService synthetic parent email guard', () => {
       schoolSlug: 'test-school',
       portalRole: 'PARENT',
     } as any)).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+
+describe('AuthService onboarding payment concurrency', () => {
+  it('locks the school row before checking for an existing pending payment', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'school-1' }]),
+      onboardingPayment: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'payment-1', status: 'PENDING' }),
+      },
+      subscription: { update: jest.fn().mockResolvedValue({}) },
+      school: { update: jest.fn().mockResolvedValue({}) },
+      user: { findMany: jest.fn().mockResolvedValue([{ id: 'admin-1' }]) },
+      refreshToken: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const school = {
+      id: 'school-1',
+      name: 'Green Valley School',
+      isActive: false,
+      subscription: {
+        plan: 'PROFESSIONAL',
+        status: 'PENDING',
+        endDate: new Date(Date.now() + 86400000),
+      },
+    };
+    const prisma = {
+      school: { findUnique: jest.fn().mockResolvedValue(school) },
+      platformPlan: {
+        findUnique: jest.fn().mockResolvedValue({
+          planKey: 'PROFESSIONAL',
+          name: 'Professional',
+          price: 3000,
+          currency: 'PKR',
+          isActive: true,
+        }),
+      },
+      $transaction: jest.fn((callback: any) => callback(tx)),
+      user: { findFirst: jest.fn().mockResolvedValue({ email: 'owner@example.com', name: 'Owner' }) },
+    };
+    const mailService = { sendPaymentSubmitted: jest.fn().mockResolvedValue(true) };
+    const service = new AuthService(
+      prisma as any,
+      {} as any,
+      {} as any,
+      mailService as any,
+    );
+
+    await service.submitOnboardingPayment({
+      schoolId: 'school-1',
+      plan: 'PROFESSIONAL',
+      amount: 3000,
+      method: 'BANK_TRANSFER',
+      reference: 'TXN-123456',
+    } as any, { schoolId: 'school-1', role: 'SCHOOL_ADMIN' } as any);
+
+    const lockSql = tx.$queryRaw.mock.calls[0][0].join('');
+    expect(lockSql).toContain('FROM "School"');
+    expect(lockSql).toContain('FOR UPDATE');
+    expect(tx.$queryRaw.mock.invocationCallOrder[0])
+      .toBeLessThan(tx.onboardingPayment.findFirst.mock.invocationCallOrder[0]);
+    expect(tx.onboardingPayment.create).toHaveBeenCalled();
+  });
+
+  it('rejects an existing pending payment after acquiring the school lock', async () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'school-1' }]),
+      onboardingPayment: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'existing-payment' }),
+        create: jest.fn(),
+      },
+    };
+    const prisma = {
+      school: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'school-1',
+          name: 'Green Valley School',
+          isActive: false,
+          subscription: {
+            plan: 'PROFESSIONAL',
+            status: 'PENDING',
+            endDate: new Date(Date.now() + 86400000),
+          },
+        }),
+      },
+      platformPlan: {
+        findUnique: jest.fn().mockResolvedValue({
+          planKey: 'PROFESSIONAL',
+          name: 'Professional',
+          price: 3000,
+          currency: 'PKR',
+          isActive: true,
+        }),
+      },
+      $transaction: jest.fn((callback: any) => callback(tx)),
+    };
+    const service = new AuthService(prisma as any, {} as any, {} as any, {} as any);
+
+    await expect(service.submitOnboardingPayment({
+      schoolId: 'school-1',
+      plan: 'PROFESSIONAL',
+      amount: 3000,
+      method: 'BANK_TRANSFER',
+      reference: 'TXN-123456',
+    } as any, { schoolId: 'school-1', role: 'SCHOOL_ADMIN' } as any))
+      .rejects.toBeInstanceOf(ConflictException);
+
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.onboardingPayment.create).not.toHaveBeenCalled();
   });
 });
