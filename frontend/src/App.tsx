@@ -92,7 +92,7 @@ export default function App() {
                 <Route path="/" element={getSchoolSubdomainSlug() ? <SchoolPublicLanding /> : <LandingPage />} />
                 <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                 <Route path="/terms-of-service" element={<TermsOfServicePage />} />
-                <Route path="/portal" element={<PortalSelector />} />
+                <Route path="/portal" element={<Navigate to="/login" replace />} />
                 <Route path="/school-login" element={<Navigate to="/login" replace />} />
                 <Route path="/school-login/:schoolSlug" element={<LoginPage />} />
                 <Route path="/school/:schoolSlug" element={<SchoolPublicLanding />} />
