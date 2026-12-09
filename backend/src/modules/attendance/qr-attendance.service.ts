@@ -50,7 +50,7 @@ export class QrAttendanceService {
 
   async recordScan(
     schoolId: string,
-    scannedBy: string,
+    scannedBy: { id: string; role: string; email?: string },
     dto: { qrToken: string; mode?: 'GATE' | 'CLASSROOM' },
   ) {
     if (!dto.qrToken?.trim()) throw new BadRequestException('QR token is required.');
@@ -68,6 +68,13 @@ export class QrAttendanceService {
     });
     if (!student) throw new NotFoundException('Student is no longer active in this school.');
 
+    if (scannedBy.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: scannedBy.email, deletedAt: null, isActive: true }, select: { id: true } });
+      if (!teacher || !student.sectionId) throw new NotFoundException('Teacher is not assigned to a student section.');
+      const assigned = await this.prisma.section.findFirst({ where: { id: student.sectionId, teacherId: teacher.id, deletedAt: null, class: { schoolId, deletedAt: null } }, select: { id: true } });
+      if (!assigned) throw new NotFoundException('Teacher is not assigned to this student.');
+    }
+
     const scanDate = this.schoolDate();
     const start = new Date(`${scanDate}T00:00:00+05:00`);
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
@@ -79,7 +86,7 @@ export class QrAttendanceService {
         if (existing) return { duplicate: true, student, scan: existing, attendanceRecorded: false };
 
         const scan = await tx.qrAttendanceScan.create({
-          data: { schoolId, studentId: student.id, scannedBy, mode, scanDate },
+          data: { schoolId, studentId: student.id, scannedBy: scannedBy.id, mode, scanDate },
         });
         const attendance = await tx.attendance.findFirst({
           where: { schoolId, studentId: student.id, date: { gte: start, lt: end } },
