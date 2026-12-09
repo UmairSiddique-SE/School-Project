@@ -196,7 +196,7 @@ export default function Onboarding() {
                 <div className="mt-4 grid gap-5 sm:grid-cols-[220px_1fr] sm:items-center">
                   <div className="rounded-2xl bg-white p-3">
                     <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data=${encodeURIComponent("000201010211260600020528760032188c5c2da674417ab1aced94a255188e0108WMBLPKKA0224PK37JCMA0010101016767262520450455802PK5910HAFIZ Shop6007Sahiwal530358662460214+92-101676726206110301676726207099844373286304E19D")}`}
+                      src="/payment-qr.svg"
                       alt="JazzCash Raast payment QR for HAFIZ Shop"
                       className="mx-auto aspect-square w-full max-w-[196px] object-contain"
                       loading="eager"
