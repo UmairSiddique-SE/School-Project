@@ -111,7 +111,7 @@ const PAKISTAN_LOCATIONS: Record<string, Record<string, string[]>> = {
     Bhimber: ["Bhimber City","Samahni","Barnala"], Kotli: ["Kotli City","Sehnsa","Fatehpur"], Bagh: ["Bagh City","Dhirkot","Sudhanoti"],
     Haveli: ["Forward Kahuta","Kahuta (AJK)"], Neelum: ["Athmuqam","Sharda","Kel"], Hattian: ["Hattian Bala","Domel (AJK)"], Jhelum_Valley: ["Chakothi","Karot","Doonian"],
   },
-  Gilgit-Baltistan: {
+  "Gilgit-Baltistan": {
     Gilgit: ["Gilgit City","Jutial","Sakwar"], Skardu: ["Skardu City","Shigar","Khaplu"], Hunza: ["Karimabad","Aliabad","Gulmit"], Nagar: ["Nagar City","Hispar","Hopar"],
     Diamer: ["Chilas","Darel","Tangir"], Ghanche: ["Khaplu (Ghanche)","Daghoni"], Ghizer: ["Gahkuch","Phander","Yasin"], Astore: ["Astore City","Rama","Minimarg"],
   },
