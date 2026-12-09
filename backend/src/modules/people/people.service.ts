@@ -5,6 +5,8 @@ import { randomBytes } from 'crypto';
 import { maskCnic, normalizeCnic } from '../../common/utils/cnic.util';
 import { generateSchoolCode, roleLoginId } from '../auth/school-code.util';
 
+const STAFF_PORTAL_ROLES = new Set(['ACCOUNTANT', 'IT_ADMIN', 'RECEPTIONIST', 'LIBRARIAN']);
+
 @Injectable()
 export class PeopleService {
   constructor(private readonly prisma: PrismaService) {}
@@ -950,7 +952,7 @@ export class PeopleService {
     if (user?.role === 'TEACHER') {
       const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
       where.teacherId = teacher?.id || '__no_matching_teacher__';
-    } else if (user?.role === 'STAFF') {
+    } else if (STAFF_PORTAL_ROLES.has(user?.role)) {
       const staff = await this.prisma.staff.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
       where.staffId = staff?.id || '__no_matching_staff__';
     }
@@ -976,7 +978,7 @@ export class PeopleService {
       if (!teacher) throw new NotFoundException('Teacher profile not found.');
       teacherId = teacher.id;
       staffId = undefined;
-    } else if (user?.role === 'STAFF') {
+    } else if (STAFF_PORTAL_ROLES.has(user?.role)) {
       const staff = await this.prisma.staff.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
       if (!staff) throw new NotFoundException('Staff profile not found.');
       staffId = staff.id;
