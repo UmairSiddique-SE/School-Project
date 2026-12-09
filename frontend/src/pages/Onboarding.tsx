@@ -99,6 +99,14 @@ export default function Onboarding() {
     }
   };
 
+  useEffect(() => {
+    if (data?.onboardingStatus !== "ACTIVE" || !data.school.slug) return;
+    const redirectTimer = window.setTimeout(() => {
+      window.location.assign(`https://${data.school.slug}.schoolos.click/`);
+    }, 1800);
+    return () => window.clearTimeout(redirectTimer);
+  }, [data?.onboardingStatus, data?.school.slug]);
+
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white"><Loader2 className="animate-spin" /></div>;
   }
@@ -141,8 +149,8 @@ export default function Onboarding() {
             <div className="text-center py-8">
               <CheckCircle2 className="mx-auto text-emerald-400" size={56} />
               <h2 className="mt-5 text-2xl font-black">School approved</h2>
-              <p className="mt-2 text-slate-300">Your subscription is active. Your school dashboard is unlocked.</p>
-              <button onClick={() => window.location.assign(`/${data.school.slug}/dashboard`)} className="mt-6 rounded-xl bg-cyan-500 px-6 py-3 font-bold text-slate-950">Open Dashboard</button>
+              <p className="mt-2 text-slate-300">Your school is approved. Opening your school website now…</p>
+              <button onClick={() => window.location.assign(`https://${data.school.slug}.schoolos.click/`)} className="mt-6 rounded-xl bg-cyan-500 px-6 py-3 font-bold text-slate-950">Open School Website</button>
             </div>
           )}
 
