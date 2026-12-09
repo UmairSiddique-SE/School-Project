@@ -2,6 +2,7 @@ import { Injectable, ConflictException, NotFoundException, BadRequestException }
 import { PrismaService } from '../database/prisma.service';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
+import { formatCnic, maskCnic, normalizeCnic } from '../../common/utils/cnic.util';
 import { generateSchoolCode, roleLoginId } from '../auth/school-code.util';
 
 @Injectable()
@@ -720,7 +721,106 @@ export class PeopleService {
   }
 
   async getParents(schoolId: string) {
-    return this.prisma.parent.findMany({ where: { schoolId, deletedAt: null }, include: { students: { include: { student: true } } }, orderBy: { name: 'asc' } });
+    const parents = await this.prisma.parent.findMany({
+      where: { schoolId, deletedAt: null },
+      include: {
+        students: {
+          where: { student: { deletedAt: null } },
+          include: {
+            student: {
+              select: { id: true, name: true, admissionNo: true, rollNo: true, sectionId: true },
+            },
+          },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+    return parents.map((parent) => {
+      const { fatherCnic, motherCnic, ...safeParent } = parent;
+      return {
+        ...safeParent,
+        fatherCnicMasked: maskCnic(fatherCnic),
+        motherCnicMasked: maskCnic(motherCnic),
+      };
+    });
+  }
+
+  async lookupParentByCnic(schoolId: string, rawCnic: string) {
+    const normalized = normalizeCnic(rawCnic);
+    if (!normalized) throw new BadRequestException('Enter a valid 13-digit CNIC.');
+    const parentIds = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "Parent"
+      WHERE "schoolId" = ${schoolId}
+        AND "deletedAt" IS NULL
+        AND (
+          regexp_replace(COALESCE("fatherCnic", ''), '[^0-9]', '', 'g') = ${normalized}
+          OR regexp_replace(COALESCE("motherCnic", ''), '[^0-9]', '', 'g') = ${normalized}
+        )
+      LIMIT 25
+    `;
+    if (!parentIds.length) return [];
+    const parents = await this.prisma.parent.findMany({
+      where: { id: { in: parentIds.map((row) => row.id) }, schoolId, deletedAt: null },
+      include: {
+        students: {
+          where: { student: { deletedAt: null } },
+          include: {
+            student: {
+              select: {
+                id: true, name: true, admissionNo: true, rollNo: true,
+                section: { select: { name: true, class: { select: { name: true } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    return parents.map((parent) => {
+      const { fatherCnic, motherCnic, ...safeParent } = parent;
+      return {
+        ...safeParent,
+        fatherCnicMasked: maskCnic(fatherCnic),
+        motherCnicMasked: maskCnic(motherCnic),
+        children: parent.students.map((link) => link.student),
+      };
+    });
+  }
+
+  async linkStudentToParent(
+    schoolId: string,
+    dto: { studentId: string; parentId: string; confirmed?: boolean; isPrimary?: boolean },
+  ) {
+    if (!dto.confirmed) {
+      throw new BadRequestException('Admin confirmation is required before linking an existing parent.');
+    }
+    const [student, parent] = await Promise.all([
+      this.prisma.student.findFirst({
+        where: { id: dto.studentId, schoolId, deletedAt: null },
+        select: { id: true },
+      }),
+      this.prisma.parent.findFirst({
+        where: { id: dto.parentId, schoolId, deletedAt: null },
+        select: { id: true },
+      }),
+    ]);
+    if (!student) throw new NotFoundException('Student not found in this school.');
+    if (!parent) throw new NotFoundException('Parent not found in this school.');
+
+    try {
+      const link = await this.prisma.studentParent.create({
+        data: { studentId: student.id, parentId: parent.id, isPrimary: Boolean(dto.isPrimary) },
+      });
+      return { linked: true, alreadyLinked: false, link };
+    } catch (error: any) {
+      if (error?.code === 'P2002') {
+        const existing = await this.prisma.studentParent.findUnique({
+          where: { studentId_parentId: { studentId: student.id, parentId: parent.id } },
+        });
+        return { linked: true, alreadyLinked: true, link: existing };
+      }
+      throw error;
+    }
   }
 
   async createParent(schoolId: string, data: any) {
@@ -737,6 +837,183 @@ export class PeopleService {
       }
       return parent;
     });
+  }
+
+  async getPayrolls(schoolId: string, month?: number, year?: number) {
+    return this.prisma.payroll.findMany({
+      where: {
+        schoolId,
+        ...(month !== undefined ? { month } : {}),
+        ...(year !== undefined ? { year } : {}),
+      },
+      include: {
+        staff: { select: { id: true, name: true, employeeNo: true, designation: true } },
+        teacher: { select: { id: true, name: true, employeeNo: true } },
+      },
+      orderBy: [{ year: 'desc' }, { month: 'desc' }, { createdAt: 'desc' }],
+    });
+  }
+
+  async generatePayroll(
+    schoolId: string,
+    dto: { staffId?: string; teacherId?: string; month: number; year: number; basicSalary: number; allowances?: number; deductions?: number },
+  ) {
+    if (Boolean(dto.staffId) === Boolean(dto.teacherId)) {
+      throw new BadRequestException('Select exactly one staff member or teacher.');
+    }
+    const month = Number(dto.month);
+    const year = Number(dto.year);
+    const basicSalary = Number(dto.basicSalary);
+    const allowances = Number(dto.allowances ?? 0);
+    const deductions = Number(dto.deductions ?? 0);
+    if (!Number.isInteger(month) || month < 1 || month > 12) throw new BadRequestException('Month must be between 1 and 12.');
+    if (!Number.isInteger(year) || year < 2000 || year > 2200) throw new BadRequestException('Enter a valid payroll year.');
+    if (![basicSalary, allowances, deductions].every(Number.isFinite) || basicSalary < 0 || allowances < 0 || deductions < 0) {
+      throw new BadRequestException('Salary amounts must be valid non-negative numbers.');
+    }
+    if (deductions > basicSalary + allowances) throw new BadRequestException('Deductions cannot exceed salary plus allowances.');
+
+    if (dto.teacherId) {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { id: dto.teacherId, schoolId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!teacher) throw new NotFoundException('Teacher not found in this school.');
+    } else if (dto.staffId) {
+      const staff = await this.prisma.staff.findFirst({
+        where: { id: dto.staffId, schoolId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!staff) throw new NotFoundException('Staff member not found in this school.');
+    }
+
+    try {
+      return await this.prisma.payroll.create({
+        data: {
+          schoolId,
+          staffId: dto.staffId || null,
+          teacherId: dto.teacherId || null,
+          month,
+          year,
+          basicSalary,
+          allowances,
+          deductions,
+          netSalary: basicSalary + allowances - deductions,
+          isPaid: false,
+        },
+        include: {
+          staff: { select: { id: true, name: true, employeeNo: true } },
+          teacher: { select: { id: true, name: true, employeeNo: true } },
+        },
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('Payroll for this employee and month already exists.');
+      throw error;
+    }
+  }
+
+  async markPayrollPaid(schoolId: string, payrollId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const payroll = await tx.payroll.findFirst({
+        where: { id: payrollId, schoolId },
+        include: {
+          staff: { select: { name: true, employeeNo: true } },
+          teacher: { select: { name: true, employeeNo: true } },
+        },
+      });
+      if (!payroll) throw new NotFoundException('Payroll record not found.');
+      const paid = await tx.payroll.updateMany({
+        where: { id: payrollId, schoolId, isPaid: false },
+        data: { isPaid: true, paidDate: new Date() },
+      });
+      if (paid.count !== 1) throw new ConflictException('Payroll has already been paid.');
+      await tx.accountEntry.create({
+        data: {
+          schoolId,
+          type: 'EXPENSE',
+          category: 'SALARY',
+          description: `Salary payout for ${payroll.teacher?.name || payroll.staff?.name || 'employee'} (${payroll.month}/${payroll.year})`,
+          amount: payroll.netSalary,
+          date: new Date(),
+          reference: `PAYROLL-${payroll.id}`,
+          payrollId: payroll.id,
+        },
+      });
+      return tx.payroll.findUnique({ where: { id: payroll.id } });
+    });
+  }
+
+  async getLeaveRequests(schoolId: string, user: any, status?: string) {
+    const where: any = { schoolId, ...(status ? { status: String(status).toUpperCase() } : {}) };
+    if (user?.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
+      where.teacherId = teacher?.id || '__no_matching_teacher__';
+    } else if (user?.role === 'STAFF') {
+      const staff = await this.prisma.staff.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
+      where.staffId = staff?.id || '__no_matching_staff__';
+    }
+    return this.prisma.leaveRequest.findMany({
+      where,
+      include: {
+        staff: { select: { id: true, name: true, employeeNo: true, designation: true } },
+        teacher: { select: { id: true, name: true, employeeNo: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async createLeaveRequest(
+    schoolId: string,
+    user: any,
+    dto: { staffId?: string; teacherId?: string; type: string; startDate: string; endDate: string; reason: string },
+  ) {
+    let staffId = dto.staffId;
+    let teacherId = dto.teacherId;
+    if (user?.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
+      if (!teacher) throw new NotFoundException('Teacher profile not found.');
+      teacherId = teacher.id;
+      staffId = undefined;
+    } else if (user?.role === 'STAFF') {
+      const staff = await this.prisma.staff.findFirst({ where: { schoolId, email: user.email, deletedAt: null }, select: { id: true } });
+      if (!staff) throw new NotFoundException('Staff profile not found.');
+      staffId = staff.id;
+      teacherId = undefined;
+    } else if (Boolean(staffId) === Boolean(teacherId)) {
+      throw new BadRequestException('Select exactly one staff member or teacher.');
+    }
+    const startDate = new Date(dto.startDate);
+    const endDate = new Date(dto.endDate);
+    if (!dto.type?.trim() || !dto.reason?.trim()) throw new BadRequestException('Leave type and reason are required.');
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
+      throw new BadRequestException('Enter a valid leave date range.');
+    }
+    if (staffId) {
+      const staff = await this.prisma.staff.findFirst({ where: { id: staffId, schoolId, deletedAt: null }, select: { id: true } });
+      if (!staff) throw new NotFoundException('Staff member not found in this school.');
+    }
+    if (teacherId) {
+      const teacher = await this.prisma.teacher.findFirst({ where: { id: teacherId, schoolId, deletedAt: null }, select: { id: true } });
+      if (!teacher) throw new NotFoundException('Teacher not found in this school.');
+    }
+    return this.prisma.leaveRequest.create({
+      data: { schoolId, staffId: staffId || null, teacherId: teacherId || null, type: dto.type.trim(), startDate, endDate, reason: dto.reason.trim(), status: 'PENDING' },
+    });
+  }
+
+  async updateLeaveStatus(
+    schoolId: string,
+    leaveId: string,
+    approvedBy: string,
+    dto: { status: 'APPROVED' | 'REJECTED'; remarks?: string },
+  ) {
+    if (!['APPROVED', 'REJECTED'].includes(dto.status)) throw new BadRequestException('Leave status must be APPROVED or REJECTED.');
+    const updated = await this.prisma.leaveRequest.updateMany({
+      where: { id: leaveId, schoolId, status: 'PENDING' },
+      data: { status: dto.status, approvedBy, remarks: dto.remarks?.trim() || null },
+    });
+    if (updated.count !== 1) throw new ConflictException('Leave request not found or already reviewed.');
+    return this.prisma.leaveRequest.findFirst({ where: { id: leaveId, schoolId } });
   }
 
   async updateParentCredentials(id: string, schoolId: string, data: any) {
