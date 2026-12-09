@@ -126,9 +126,9 @@ export default function Onboarding() {
 
         <div className="grid gap-4 sm:grid-cols-3 mb-6">
           {[
-            ["1", "Register", true],
-            ["2", isFreeTrial ? "Approval" : "Payment", isFreeTrial || !!data.payment],
-            ["3", "Dashboard", active],
+            ["1", "School information", true],
+            ["2", "Email verified", true],
+            ["3", isFreeTrial ? "Approval" : "Payment", isFreeTrial || !!data.payment],
           ].map(([number, label, done]) => (
             <div key={String(number)} className={`rounded-2xl border p-4 ${done ? "border-emerald-400/30 bg-emerald-400/10" : "border-white/10 bg-white/5"}`}>
               <div className="flex items-center gap-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-sm font-black">{done ? <CheckCircle2 size={18} /> : number}</span><span className="font-semibold">{label}</span></div>
