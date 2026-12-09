@@ -119,3 +119,18 @@ export async function uploadImage(
 export async function deleteImage(publicId: string) {
   await apiClient.delete("/media/image", { data: { publicId } });
 }
+
+
+export async function uploadPlatformPaymentQr(file: File) {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please select a valid image file.");
+  }
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await apiClient.post<MediaUploadResult>(
+    "/media/platform/payment-qr",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data;
+}
