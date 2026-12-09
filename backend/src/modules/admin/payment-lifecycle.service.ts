@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../database/prisma.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -7,7 +8,7 @@ const FOREVER_DATE = new Date('9999-12-31T23:59:59.999Z');
 @Injectable()
 export class PaymentLifecycleService {
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly mailService: MailService) {}
 
   async syncExpiredSubscriptions() {
     const now = new Date();
@@ -31,7 +32,7 @@ export class PaymentLifecycleService {
   }
 
   async approvePayment(id: string, actor?: any) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const payment = await tx.onboardingPayment.findUnique({
         where: { id },
         include: { school: { select: { id: true, name: true, slug: true } } },
@@ -104,10 +105,23 @@ export class PaymentLifecycleService {
         include: { school: { select: { name: true, slug: true, isActive: true } } },
       });
     });
+
+    try {
+      const schoolAdmin = await this.prisma.user.findFirst({
+        where: { schoolId: result?.school?.id, role: 'SCHOOL_ADMIN', deletedAt: null },
+        select: { email: true },
+      });
+      if (schoolAdmin?.email) {
+        await this.mailService.sendPaymentReviewUpdate(schoolAdmin.email, result.school.name, 'APPROVED');
+      }
+    } catch {
+      // Payment approval is persisted even if notification delivery is temporarily unavailable.
+    }
+    return result;
   }
 
   async rejectPayment(id: string, actor?: any) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const payment = await tx.onboardingPayment.findUnique({
         where: { id },
         include: { school: { select: { id: true, name: true } } },
@@ -152,6 +166,19 @@ export class PaymentLifecycleService {
         include: { school: { select: { name: true, slug: true, isActive: true } } },
       });
     });
+
+    try {
+      const schoolAdmin = await this.prisma.user.findFirst({
+        where: { schoolId: result?.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null },
+        select: { email: true },
+      });
+      if (schoolAdmin?.email) {
+        await this.mailService.sendPaymentReviewUpdate(schoolAdmin.email, result.school.name, 'REJECTED');
+      }
+    } catch {
+      // Payment rejection is persisted even if notification delivery is temporarily unavailable.
+    }
+    return result;
   }
 
   private calculateEndDate(start: Date, period: string): Date {
