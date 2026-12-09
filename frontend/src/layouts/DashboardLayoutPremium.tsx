@@ -37,6 +37,7 @@ const NAV: NavGroup[] = [
   { label: 'Daily Operations', items: [
     { label: 'Operations Hub', path: '/daily-operations', icon: Activity, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Attendance', path: '/attendance', icon: NotebookTabs, roles: ['SCHOOL_ADMIN', 'TEACHER', 'HR_MANAGER'] },
+    { label: 'Leave Management', path: '/leave-management', icon: CalendarDays, roles: ['SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'ACCOUNTANT', 'IT_ADMIN', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Fees & Finance', path: '/finance', icon: WalletCards, roles: ['SCHOOL_ADMIN', 'ACCOUNTANT'] },
     { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Transport', path: '/transport', icon: Bus, roles: ['SCHOOL_ADMIN', 'TEACHER', 'RECEPTIONIST'] },
