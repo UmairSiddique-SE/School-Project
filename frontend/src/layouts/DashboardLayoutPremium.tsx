@@ -33,6 +33,7 @@ const NAV: NavGroup[] = [
     { label: 'Homework', path: '/student-portal/homework', icon: BookOpen, roles: ['STUDENT'] },
     { label: 'Timetable', path: '/student-portal/timetable', icon: CalendarDays, roles: ['STUDENT'] },
     { label: 'Exams', path: '/student-portal/exams', icon: Award, roles: ['STUDENT'] },
+    { label: 'Question Papers', path: '/student-portal/papers', icon: ClipboardCheck, roles: ['STUDENT'] },
     { label: 'Results & Marks', path: '/student-portal/results', icon: Award, roles: ['STUDENT'] },
   ] },
   { label: 'Daily Operations', items: [
