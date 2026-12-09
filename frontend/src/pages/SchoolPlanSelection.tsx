@@ -20,7 +20,7 @@ type PublicPlan = {
 const FALLBACK_PLANS: PublicPlan[] = [
   { planKey: "FREE_TRIAL", name: "Free Trial", price: 0, currency: "PKR", period: "1 day", maxStudents: 100, maxTeachers: 15, storageMb: 1024, supportTier: "Email", features: ["Up to 100 students", "Up to 15 staff", "1 campus", "Basic reports", "1-day trial"] },
   { planKey: "PROFESSIONAL", name: "Professional", price: 3000, currency: "PKR", period: "per month", maxStudents: 500, maxTeachers: 999999, storageMb: 10240, supportTier: "Email + Chat", features: ["Up to 500 students", "Unlimited staff", "Full reports", "Fee management", "School website", "Email + Chat support"] },
-  { planKey: "PREMIUM", name: "Premium", price: 5000, currency: "PKR", period: "per month", maxStudents: 1000, maxTeachers: 999999, storageMb: 51200, supportTier: "Priority", features: ["Up to 1,000 students", "Unlimited staff", "All school modules", "Advanced reports", "School website", "Priority support"] },
+  { planKey: "PREMIUM", name: "Premium", price: 5000, currency: "PKR", period: "per month", maxStudents: 999999, maxTeachers: 999999, storageMb: 51200, supportTier: "Priority", features: ["Unlimited students", "Unlimited staff", "All school modules", "Advanced reports", "School website", "Priority support"] },
 ];
 
 export default function SchoolPlanSelection() {
