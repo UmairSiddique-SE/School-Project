@@ -59,6 +59,7 @@ const NAV: NavGroup[] = [
     { label: 'Subscription', path: '/subscription', icon: CreditCard, roles: ['SCHOOL_ADMIN'] },
     { label: 'Buildings', path: '/buildings', icon: Building2, roles: ['SCHOOL_ADMIN'] },
     { label: 'Settings', path: '/settings', icon: Settings, roles: ['SCHOOL_ADMIN'] },
+    { label: 'WhatsApp Integration', path: '/whatsapp-settings', icon: MessageCircle, roles: ['SCHOOL_ADMIN'] },
   ] },
 ];
 
