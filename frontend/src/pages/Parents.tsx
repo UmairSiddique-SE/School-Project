@@ -14,6 +14,8 @@ type Parent = {
   email?: string;
   phone?: string;
   relation?: string;
+  fatherCnicMasked?: string | null;
+  motherCnicMasked?: string | null;
   students?: Array<{
     student?: {
       id: string;
@@ -42,6 +44,11 @@ export default function Parents() {
   const [credentialEmail, setCredentialEmail] = useState('');
   const [credentialPassword, setCredentialPassword] = useState('');
   const [updatingCredentials, setUpdatingCredentials] = useState(false);
+  const [lookupCnic, setLookupCnic] = useState('');
+  const [lookupResults, setLookupResults] = useState<any[]>([]);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [linkStudentId, setLinkStudentId] = useState('');
+  const [linkingParentId, setLinkingParentId] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     name: '', email: '', phone: '', relation: 'FATHER', fatherStatus: 'ALIVE',
@@ -77,6 +84,47 @@ export default function Parents() {
 
   const linkedChildren = parents.reduce((sum, p) => sum + (p.students?.length || 0), 0);
   const withChildren = parents.filter((p) => (p.students?.length || 0) > 0).length;
+
+  const lookupParentByCnic = async () => {
+    if (!/^\\d{5}-?\\d{7}-?\\d$/.test(lookupCnic.replace(/\\s/g, ''))) {
+      toast.error('Enter a valid 13-digit CNIC (with or without dashes).');
+      return;
+    }
+    setLookupLoading(true);
+    try {
+      const response = await apiClient.get('/people/parents/lookup-cnic', { params: { cnic: lookupCnic } });
+      setLookupResults(Array.isArray(response.data) ? response.data : []);
+      if (!response.data?.length) toast.info('No existing parent found with this CNIC in this school.');
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to search parent CNIC.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const linkExistingParent = async (parentId: string) => {
+    if (!linkStudentId) {
+      toast.error('Select the student before linking the existing parent.');
+      return;
+    }
+    setLinkingParentId(parentId);
+    try {
+      await apiClient.post('/people/parents/link-student', {
+        parentId,
+        studentId: linkStudentId,
+        confirmed: true,
+        isPrimary: false,
+      });
+      toast.success('Existing parent linked to the selected student.');
+      setLookupResults([]);
+      setLookupCnic('');
+      await load();
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to link parent to student.');
+    } finally {
+      setLinkingParentId(null);
+    }
+  };
 
   const deleteParent = async (id: string, name: string) => {
     if (!window.confirm(`Are you sure you want to remove ${name}'s account? This will unlink associated students and disable login.`)) return;
@@ -280,6 +328,64 @@ export default function Parents() {
             className="w-full pl-14 pr-6 py-3.5 rounded-2xl bg-background/80 border border-border text-foreground placeholder:text-slate-500 dark:text-muted-foreground text-sm focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all font-medium outline-none"
           />
         </div>
+      </div>
+
+      {/* Existing parent lookup and safe CNIC-based family linking */}
+      <div className="rounded-2xl border border-border bg-card/70 p-5 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-sm font-black uppercase tracking-wider text-foreground">Find an existing parent</h2>
+          <p className="mt-1 text-xs text-muted-foreground">Search by CNIC to avoid duplicate parent accounts. Only masked CNIC values are displayed.</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+          <input
+            value={lookupCnic}
+            onChange={(event) => setLookupCnic(event.target.value)}
+            placeholder="CNIC e.g. 35202-1234567-1"
+            inputMode="numeric"
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+          />
+          <select
+            value={linkStudentId}
+            onChange={(event) => setLinkStudentId(event.target.value)}
+            className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none focus:border-primary"
+          >
+            <option value="">Select student to link</option>
+            {students.map((student) => (
+              <option key={student.id} value={student.id}>{student.name} {student.admissionNo ? `· ${student.admissionNo}` : ''}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void lookupParentByCnic()}
+            disabled={lookupLoading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-xs font-black uppercase tracking-wider text-white disabled:opacity-50"
+          >
+            {lookupLoading ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
+            Find parent
+          </button>
+        </div>
+        {lookupResults.length > 0 && (
+          <div className="space-y-2">
+            {lookupResults.map((parent) => (
+              <div key={parent.id} className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-bold text-foreground">{parent.name}</p>
+                  <p className="text-xs text-muted-foreground">{parent.relation || 'Parent'} · {parent.phone || 'No phone'} · Father CNIC: {parent.fatherCnicMasked || '—'} · Mother CNIC: {parent.motherCnicMasked || '—'}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Already linked children: {(parent.children || []).map((child: any) => child.name).join(', ') || 'None'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void linkExistingParent(parent.id)}
+                  disabled={Boolean(linkingParentId)}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-primary/30 px-4 py-2 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50"
+                >
+                  {linkingParentId === parent.id ? <Loader2 size={14} className="animate-spin" /> : <Link size={14} />}
+                  Link selected student
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Cards Grid */}
