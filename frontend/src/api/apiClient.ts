@@ -36,25 +36,34 @@ const getCurrentTenantSlug = (): string | null => {
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(pathSlug) ? pathSlug : null;
 };
 
-const normalizePublicPlans = (data: unknown) => {
+export const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
   const fallbackPrices: Record<string, number> = {
+    FREE_TRIAL: 0,
     PROFESSIONAL: 3000,
+    PREMIUM: 5000,
   };
   const fallbackPeriods: Record<string, string> = {
+    FREE_TRIAL: "1 day",
     PROFESSIONAL: "per month",
+    PREMIUM: "per month",
+  };
+  const fallbackNames: Record<string, string> = {
+    FREE_TRIAL: "Free Trial",
+    PROFESSIONAL: "Professional",
+    PREMIUM: "Premium",
   };
   return data
     .map((plan: any) => {
       const planKey = String(plan?.planKey || "").toUpperCase();
-      if (planKey !== "PROFESSIONAL") return null;
+      if (!Object.prototype.hasOwnProperty.call(fallbackPrices, planKey)) return null;
       const rawPrice = Number(plan?.price);
       return {
         ...plan,
-        planKey: "PROFESSIONAL",
-        name: "Professional",
-        price: Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 3000,
-        period: String(plan?.period || "").trim() || "per month",
+        planKey,
+        name: fallbackNames[planKey],
+        price: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : fallbackPrices[planKey],
+        period: String(plan?.period || "").trim() || fallbackPeriods[planKey],
       };
     })
     .filter(Boolean);
