@@ -22,6 +22,16 @@ import { MediaService } from './media.service';
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
+  @Roles('SUPER_ADMIN')
+  @Post('platform/payment-qr')
+  @UseInterceptors(FileInterceptor('file', {
+    storage: memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024 },
+  }))
+  async uploadPlatformPaymentQr(@UploadedFile() file?: Express.Multer.File) {
+    return this.mediaService.uploadPlatformImage(file!, 'payment-qr');
+  }
+
   @Roles('SCHOOL_ADMIN', 'TEACHER')
   @Post('image/:category')
   @UseInterceptors(FileInterceptor('file', {
