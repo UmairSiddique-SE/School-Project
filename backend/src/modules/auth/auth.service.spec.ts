@@ -298,7 +298,7 @@ describe('AuthService onboarding renewal payment', () => {
     school: {
       findUnique: jest.fn().mockResolvedValue({
         id: 'school-1', isActive: true,
-        subscription: { status: 'ACTIVE', endDate: new Date(Date.now() + 10 * 86400000) },
+        subscription: { plan: 'PROFESSIONAL', status: 'ACTIVE', endDate: new Date(Date.now() + 10 * 86400000) },
       }),
     },
     $transaction: jest.fn((callback: any) => callback(tx)),
