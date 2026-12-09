@@ -181,7 +181,7 @@ export default function SchoolOfflinePage() {
 
       // If school is active, auto-redirect back to dashboard/login
       if (data.isActive && isRefresh) {
-        navigate(`/${schoolSlug}/login`, { replace: true });
+        navigate(hostSlug ? "/login" : `/${schoolSlug}/login`, { replace: true });
       }
     } catch (err: any) {
       setError(err.response?.data?.message || "Unable to fetch school notice at this moment.");
@@ -189,7 +189,7 @@ export default function SchoolOfflinePage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [hasCrossTenantPath, navigate, schoolSlug]);
+  }, [hasCrossTenantPath, hostSlug, navigate, schoolSlug]);
 
   useEffect(() => {
     void fetchSchoolStatus();
@@ -398,7 +398,7 @@ export default function SchoolOfflinePage() {
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
                   <Link
-                    to={`/${schoolSlug}/login`}
+                    to={hostSlug ? "/login" : `/${schoolSlug}/login`}
                     className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-white/15 bg-white/[0.05] hover:bg-white/[0.1] text-xs font-bold text-white transition shadow-sm"
                   >
                     <Lock size={14} />
@@ -426,9 +426,15 @@ export default function SchoolOfflinePage() {
               SchoolOS Platform Support Desk
             </span>
             <div className="flex items-center gap-3">
-              <Link to="/school-login" className="text-cyan-400 hover:underline">
-                Find another school
-              </Link>
+              {hostSlug ? (
+                <a href="https://schoolos.click/school-login" className="text-cyan-400 hover:underline">
+                  Find another school
+                </a>
+              ) : (
+                <Link to="/school-login" className="text-cyan-400 hover:underline">
+                  Find another school
+                </Link>
+              )}
               <span>•</span>
               <Link to="/" className="text-cyan-400 hover:underline">
                 SchoolOS Home

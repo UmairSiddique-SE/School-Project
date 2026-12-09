@@ -406,7 +406,7 @@ export default function SchoolPublicLanding() {
     .filter(Boolean)
     .join(", ");
   const waDigits = formatWhatsAppDigits(cfg.whatsappNumber || contactPhone);
-  const loginBase = `/${school.slug}/login`;
+  const loginBase = hostSlug ? "/login" : `/${school.slug}/login`;
 
   // Never use school logo as a campus/classroom photograph
   const heroImage = optimizeCloudinaryUrl(school.heroImageUrl || gallery[0]?.url || "", 1800);

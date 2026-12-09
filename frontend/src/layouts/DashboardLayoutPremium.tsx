@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Activity, Award, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import apiClient from '@/api/apiClient';
+import apiClient, { getHostTenantSlug } from '@/api/apiClient';
 import ThemeToggle from '@/components/ThemeToggle';
 import type { UserRole } from '@/context/AuthContext';
 import { SchoolAlertBanner } from '@/components/SchoolAlertBanner';
@@ -99,7 +99,11 @@ export const DashboardLayoutPremium: React.FC = () => {
   const tenantLogo = schoolBrand?.logoUrl;
 
   const go = (path: string) => navigate(`${base}${path}`);
-  const signOut = () => { logout(); navigate(schoolSlug ? `/${schoolSlug}/login` : '/school-login'); };
+  const signOut = () => {
+    logout();
+    const hostSlug = getHostTenantSlug();
+    navigate(hostSlug ? '/login' : schoolSlug ? `/${schoolSlug}/login` : '/school-login');
+  };
 
   return <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
     <AnimatePresence>{mobileOpen && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm md:hidden" />}</AnimatePresence>

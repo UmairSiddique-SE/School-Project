@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
 import { getHostTenantSlug } from "@/api/apiClient";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -97,14 +97,15 @@ const DashboardRoute = () => {
   if (user?.role === "PARENT") return <Navigate to={`/${slug}/parent-portal`} replace />;
   return <Dashboard />;
 };
-const SubdomainSlugGuard = ({ children, redirectToRoot = false }: { children: ReactNode; redirectToRoot?: boolean }) => {
+const SubdomainSlugGuard = ({ children, redirectTo }: { children: ReactNode; redirectTo?: string }) => {
   const { schoolSlug } = useParams<{ schoolSlug: string }>();
+  const location = useLocation();
   const hostSlug = getHostTenantSlug();
   if (hostSlug && schoolSlug && schoolSlug.toLowerCase() !== hostSlug) {
     return <NotFound />;
   }
-  if (hostSlug && redirectToRoot && schoolSlug?.toLowerCase() === hostSlug) {
-    return <Navigate to="/" replace />;
+  if (hostSlug && redirectTo && (!schoolSlug || schoolSlug.toLowerCase() === hostSlug)) {
+    return <Navigate to={{ pathname: redirectTo, search: location.search }} replace />;
   }
   return <>{children}</>;
 };
@@ -139,11 +140,12 @@ export default function App() {
                 <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
                 <Route path="/terms-of-service" element={<TermsOfServicePage />} />
                 <Route path="/portal" element={hostSlug ? <NotFound /> : <PortalSelector />} />
-                <Route path="/school-login" element={hostSlug ? <Navigate to={`/${hostSlug}/login`} replace /> : <SchoolLogin />} />
-                <Route path="/school-login/:schoolSlug" element={<SubdomainSlugGuard><LoginPage /></SubdomainSlugGuard>} />
-                <Route path="/school/:schoolSlug" element={<SubdomainSlugGuard redirectToRoot><SchoolPublicLanding /></SubdomainSlugGuard>} />
-                <Route path="/:schoolSlug/offline" element={<SubdomainSlugGuard><SchoolOfflinePage /></SubdomainSlugGuard>} />
-                <Route path="/school-offline/:schoolSlug" element={<SubdomainSlugGuard><SchoolOfflinePage /></SubdomainSlugGuard>} />
+                <Route path="/school-login" element={hostSlug ? <Navigate to="/login" replace /> : <SchoolLogin />} />
+                <Route path="/school-login/:schoolSlug" element={<SubdomainSlugGuard redirectTo="/login"><LoginPage /></SubdomainSlugGuard>} />
+                <Route path="/school/:schoolSlug" element={<SubdomainSlugGuard redirectTo="/"><SchoolPublicLanding /></SubdomainSlugGuard>} />
+                <Route path="/offline" element={hostSlug ? <SchoolOfflinePage /> : <NotFound />} />
+                <Route path="/:schoolSlug/offline" element={<SubdomainSlugGuard redirectTo="/offline"><SchoolOfflinePage /></SubdomainSlugGuard>} />
+                <Route path="/school-offline/:schoolSlug" element={<SubdomainSlugGuard redirectTo="/offline"><SchoolOfflinePage /></SubdomainSlugGuard>} />
                 <Route path="/register-school" element={hostSlug ? <NotFound /> : <RegisterSchool />} />
                 <Route path="/register-school/plans" element={hostSlug ? <NotFound /> : <Navigate to="/register-school" replace />} />
                 <Route path="/register-school/form" element={hostSlug ? <NotFound /> : <Navigate to="/register-school" replace />} />
@@ -152,10 +154,10 @@ export default function App() {
                 <Route path="/admin/login" element={hostSlug ? <NotFound /> : <AdminLogin />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/onboarding" element={hostSlug ? <NotFound /> : <ProtectedRoute allowedRoles={["SCHOOL_ADMIN"]}><Onboarding /></ProtectedRoute>} />
+                <Route path="/onboarding" element={<ProtectedRoute allowedRoles={["SCHOOL_ADMIN"]}><Onboarding /></ProtectedRoute>} />
                 <Route path="/super-admin" element={hostSlug ? <NotFound /> : <ProtectedRoute allowedRoles={["SUPER_ADMIN"]}><SuperAdminDashboard /></ProtectedRoute>} />
                 <Route path="/:schoolSlug/parent-portal" element={<SubdomainSlugGuard><ProtectedRoute allowedRoles={PARENT_ONLY}><ParentPortal /></ProtectedRoute></SubdomainSlugGuard>} />
-                <Route path="/:schoolSlug/login" element={<SubdomainSlugGuard><LoginPage /></SubdomainSlugGuard>} />
+                <Route path="/:schoolSlug/login" element={<SubdomainSlugGuard redirectTo="/login"><LoginPage /></SubdomainSlugGuard>} />
                 <Route path="/login" element={hostSlug ? <LoginPage /> : <Navigate to="/school-login" replace />} />
                 <Route path="/dashboard" element={<TenantRedirect to="dashboard" />} />
                 <Route path="/daily-operations" element={<TenantRedirect to="daily-operations" />} />

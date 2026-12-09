@@ -67,14 +67,14 @@ export default function LoginPage() {
             toast.warning(`Note: ${res.data.name} is currently offline.`, {
               action: {
                 label: "View Notice",
-                onClick: () => navigate(`/${effectiveSchoolSlug}/offline`),
+                onClick: () => navigate(hostSlug ? "/offline" : `/${effectiveSchoolSlug}/offline`),
               },
             });
           }
         })
         .catch(() => {});
     }
-  }, [effectiveSchoolSlug, navigate]);
+  }, [effectiveSchoolSlug, hostSlug, navigate]);
 
   const handleRoleChange = (role: PortalRole) => {
     setOtpStep(false);
@@ -97,7 +97,7 @@ export default function LoginPage() {
     if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) { toast.error("Access Denied: This portal is strictly for School Staff and Administrators."); return; }
     login(accessToken, user);
     toast.success(`Welcome back, ${user.name}!`);
-    const slug = user.schoolSlug || urlSchoolSlug || "school";
+    const slug = user.schoolSlug || effectiveSchoolSlug || "school";
     if (user.role === "PARENT") navigate(`/${slug}/parent-portal`, { replace: true });
     else if (user.role === "STUDENT") navigate(`/${slug}/student-portal`, { replace: true });
     else if (user.role === "TEACHER") navigate(`/${slug}/teacher/classes`, { replace: true });
@@ -117,8 +117,8 @@ export default function LoginPage() {
       await apiClient.patch("/auth/change-password", { currentPassword: firstLoginCurrentPassword, newPassword: firstLoginNewPassword });
       setAccessToken(null);
       toast.success("Password updated. Sign in again with your new password.");
-      const slug = firstLoginUser.schoolSlug || urlSchoolSlug || "school";
-      navigate(`/${slug}/login?role=student`, { replace: true });
+      const slug = firstLoginUser.schoolSlug || effectiveSchoolSlug || "school";
+      navigate(hostSlug ? "/login?role=student" : `/${slug}/login?role=student`, { replace: true });
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Unable to update your password. Check your current password and try again.");
     } finally { setLoading(false); }
@@ -145,7 +145,7 @@ export default function LoginPage() {
       const res = await apiClient.post("/auth/login", {
         email: loginIdentifier,
         password,
-        schoolSlug: urlSchoolSlug,
+        schoolSlug: effectiveSchoolSlug,
         portalRole: activeRole,
       });
 
@@ -160,9 +160,9 @@ export default function LoginPage() {
     } catch (err: any) {
       const data = err.response?.data;
       if (data?.isSchoolOffline) {
-        const slug = data.school?.slug || urlSchoolSlug || "school";
+        const slug = data.school?.slug || effectiveSchoolSlug || "school";
         toast.error(data.message || "This school is currently offline or suspended.");
-        navigate(`/${slug}/offline`, { replace: true });
+        navigate(hostSlug ? "/offline" : `/${slug}/offline`, { replace: true });
         return;
       }
       toast.error(err.response?.data?.message || "Invalid Login ID or password. Please verify your credentials and selected portal role.");

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
-import apiClient, { clearAccessToken, getAccessToken, setAccessToken } from "@/api/apiClient";
+import apiClient, { clearAccessToken, getAccessToken, getHostTenantSlug, setAccessToken } from "@/api/apiClient";
 
 export type UserRole =
   | "SUPER_ADMIN"
@@ -74,6 +74,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       try {
         const parsedUser = JSON.parse(storedUser) as User;
+        const hostSlug = getHostTenantSlug();
+        if (hostSlug && parsedUser.role !== "SUPER_ADMIN" && parsedUser.schoolSlug?.toLowerCase() !== hostSlug) {
+          clearSession();
+          if (active) setIsLoading(false);
+          return;
+        }
         if (!active) return;
         setToken(null);
         setUser(parsedUser);
