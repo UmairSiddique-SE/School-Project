@@ -31,7 +31,7 @@ function tenantSlugFromOrigin(origin: string | undefined, rootDomain: string): s
 /**
  * Tenant isolation is enforced on every tenant-scoped request by requiring
  * the JWT school, explicit tenant header, and trusted SchoolOS subdomain to
- * agree. Only narrowly scoped identity/onboarding endpoints may omit tenant
+ * agree. Only the current-user identity endpoint may omit tenant
  * context so the client can discover its authenticated school and redirect
  * to that school's canonical hostname.
  */
@@ -45,9 +45,9 @@ export function assertTenantAccess(
 ): void {
   if (role === 'SUPER_ADMIN') return;
 
-  // Identity-only endpoints (e.g. /auth/me) return only the caller's own
-  // profile. They intentionally omit tenant checks to permit safe canonical
-  // URL recovery when a user opens an old/incorrect school hostname.
+  // /auth/me returns only the authenticated caller's own profile. It alone
+  // may omit tenant checks to permit safe canonical URL recovery when a user
+  // opens an old or incorrect school hostname.
   if (!requireTenantContext) return;
 
   const requested = requestedTenantSlug?.trim().toLowerCase();
