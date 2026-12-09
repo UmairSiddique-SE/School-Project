@@ -14,64 +14,101 @@ const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export class CommunicationService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async listStudents(schoolId: string, user: { id: string; email: string; role: string }) {
+    if (user.role === 'PARENT') {
+      const parent = await this.prisma.parent.findFirst({
+        where: { userId: user.id, schoolId, deletedAt: null },
+        include: {
+          students: {
+            where: { student: { deletedAt: null } },
+            include: { student: { select: { id: true, name: true, admissionNo: true, sectionId: true } } },
+          },
+        },
+      });
+      return (parent?.students || []).map((link) => link.student);
+    }
+    if (user.role === 'TEACHER') {
+      const teacher = await this.prisma.teacher.findFirst({
+        where: { email: user.email, schoolId, deletedAt: null, isActive: true },
+        select: { id: true },
+      });
+      if (!teacher) return [];
+      return this.prisma.student.findMany({
+        where: { schoolId, deletedAt: null, section: { teacherId: teacher.id, deletedAt: null } },
+        select: { id: true, name: true, admissionNo: true, sectionId: true },
+        orderBy: { name: 'asc' },
+        take: 500,
+      });
+    }
+    if (user.role !== 'SCHOOL_ADMIN') throw new ForbiddenException('This role cannot access communication contacts.');
+    return this.prisma.student.findMany({
+      where: { schoolId, deletedAt: null },
+      select: { id: true, name: true, admissionNo: true, sectionId: true },
+      orderBy: { name: 'asc' },
+      take: 500,
+    });
+  }
+
   async createThread(
     schoolId: string,
     user: { id: string; email: string; role: string },
-    dto: { studentId: string; parentUserId: string; teacherUserId: string; subject: string },
+    dto: { studentId: string; subject: string; parentUserId?: string },
   ) {
-    if (!dto.studentId || !dto.parentUserId || !dto.teacherUserId || !dto.subject?.trim()) {
-      throw new BadRequestException('Student, parent, teacher and subject are required.');
+    if (!dto.studentId || !dto.subject?.trim()) {
+      throw new BadRequestException('Student and subject are required.');
     }
-    if (user.role === 'PARENT' && user.id !== dto.parentUserId) {
-      throw new ForbiddenException('Parents can only start conversations from their own account.');
-    }
-    if (user.role === 'TEACHER' && user.id !== dto.teacherUserId) {
-      throw new ForbiddenException('Teachers can only start conversations from their own account.');
-    }
-
-    const [student, parentUser, teacherUser] = await Promise.all([
-      this.prisma.student.findFirst({
-        where: { id: dto.studentId, schoolId, deletedAt: null },
-        select: { id: true, sectionId: true },
-      }),
-      this.prisma.user.findFirst({
-        where: { id: dto.parentUserId, schoolId, role: 'PARENT', isActive: true, deletedAt: null },
-        select: { id: true },
-      }),
-      this.prisma.user.findFirst({
-        where: { id: dto.teacherUserId, schoolId, role: 'TEACHER', isActive: true, deletedAt: null },
-        select: { id: true, email: true },
-      }),
-    ]);
-    if (!student) throw new NotFoundException('Student not found in this school.');
-    if (!parentUser) throw new NotFoundException('Parent account not found in this school.');
-    if (!teacherUser) throw new NotFoundException('Teacher account not found in this school.');
-
-    const [parentLink, teacher] = await Promise.all([
-      this.prisma.parent.findFirst({
-        where: { userId: parentUser.id, schoolId, deletedAt: null, students: { some: { studentId: student.id } } },
-        select: { id: true },
-      }),
-      this.prisma.teacher.findFirst({
-        where: { email: teacherUser.email, schoolId, deletedAt: null, isActive: true },
-        select: { id: true },
-      }),
-    ]);
-    if (!parentLink) throw new ForbiddenException('The selected parent is not linked to this student.');
-    if (!teacher || !student.sectionId) throw new ForbiddenException('The selected teacher is not assigned to this student.');
-    const assignedSection = await this.prisma.section.findFirst({
-      where: { id: student.sectionId, teacherId: teacher.id, deletedAt: null, class: { schoolId, deletedAt: null } },
-      select: { id: true },
+    const student = await this.prisma.student.findFirst({
+      where: { id: dto.studentId, schoolId, deletedAt: null },
+      select: { id: true, sectionId: true },
     });
-    if (!assignedSection) {
-      throw new ForbiddenException('The selected teacher is not assigned to this student.');
+    if (!student) throw new NotFoundException('Student not found in this school.');
+
+    let parent;
+    if (user.role === 'PARENT') {
+      parent = await this.prisma.parent.findFirst({
+        where: { userId: user.id, schoolId, deletedAt: null, students: { some: { studentId: student.id } } },
+        select: { userId: true },
+      });
+    } else {
+      parent = await this.prisma.parent.findFirst({
+        where: {
+          schoolId,
+          deletedAt: null,
+          userId: dto.parentUserId || { not: null },
+          students: { some: { studentId: student.id } },
+        },
+        select: { userId: true },
+      });
     }
+    if (!parent?.userId) throw new ForbiddenException('A linked parent portal account is required for this student.');
+
+    if (!student.sectionId) throw new ForbiddenException('Student must be assigned to a section before communication can start.');
+    const section = await this.prisma.section.findFirst({
+      where: { id: student.sectionId, deletedAt: null, class: { schoolId, deletedAt: null } },
+      select: { teacherId: true },
+    });
+    if (!section?.teacherId) throw new ForbiddenException('No teacher is assigned to this student section.');
+    const teacher = await this.prisma.teacher.findFirst({
+      where: { id: section.teacherId, schoolId, deletedAt: null, isActive: true },
+      select: { id: true, email: true },
+    });
+    if (!teacher) throw new ForbiddenException('Assigned teacher account is not active.');
+    if (user.role === 'TEACHER' && teacher.email.toLowerCase() !== user.email.toLowerCase()) {
+      throw new ForbiddenException('Teachers can only start conversations for students assigned to them.');
+    }
+    const teacherUser = user.role === 'TEACHER'
+      ? { id: user.id }
+      : await this.prisma.user.findFirst({
+          where: { email: teacher.email, schoolId, role: 'TEACHER', isActive: true, deletedAt: null },
+          select: { id: true },
+        });
+    if (!teacherUser) throw new ForbiddenException('Assigned teacher does not have an active portal account.');
 
     return this.prisma.communicationThread.create({
       data: {
         schoolId,
         studentId: student.id,
-        parentUserId: parentUser.id,
+        parentUserId: parent.userId,
         teacherUserId: teacherUser.id,
         subject: dto.subject.trim().slice(0, 160),
       },
