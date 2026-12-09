@@ -445,7 +445,7 @@ export class PendingSchoolRegistrationService {
     // Email delivery is best-effort and must never roll back a successful registration.
     try {
       const superAdmins = await this.prisma.user.findMany({
-        where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null, email: { not: null } },
+        where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null,  },
         select: { email: true },
       });
       const notifications: Promise<unknown>[] = [];
