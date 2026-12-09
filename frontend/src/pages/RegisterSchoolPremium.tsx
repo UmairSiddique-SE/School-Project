@@ -119,7 +119,12 @@ export default function RegisterSchoolPremium() {
     apiClient.get<Plan[]>('/public/plans')
       .then(r => {
         const list = Array.isArray(r.data) ? r.data : [];
-        setPlans(list.filter(p => ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(p.planKey)));
+        const defaults: Plan[] = [
+          { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, period: '1 day', maxStudents: 100 },
+          { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month', maxStudents: 500 },
+          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 1000 },
+        ];
+        setPlans(defaults.map(fallback => list.find(p => p.planKey === fallback.planKey) || fallback));
       })
       .catch(() => {
         setPlans([
