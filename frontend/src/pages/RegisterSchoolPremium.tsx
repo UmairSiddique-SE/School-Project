@@ -30,7 +30,7 @@ import {
 type FormState = {
   schoolName: string; schoolSlug: string; schoolCode: string;
   schoolType: 'SCHOOL' | 'COLLEGE' | 'ACADEMY'; logoUrl: string;
-  province: string; city: string; address: string;
+  province: string; city: string; tehsil: string; address: string;
   adminName: string; adminEmail: string; adminPhone: string; adminPassword: string;
 };
 type Plan = { planKey: string; name: string; price: number; currency?: string; period: string; maxStudents?: number; features?: string[] };
@@ -38,12 +38,86 @@ type Plan = { planKey: string; name: string; price: number; currency?: string; p
 /* ─── Constants ──────────────────────────────────────────────────────────── */
 const initial: FormState = {
   schoolName: '', schoolSlug: '', schoolCode: '', schoolType: 'SCHOOL', logoUrl: '',
-  province: '', city: '', address: '',
+  province: '', city: '', tehsil: '', address: '',
   adminName: '', adminEmail: '', adminPhone: '', adminPassword: '',
 };
 const slugify = (v: string) =>
   v.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
 const sanitizePhone = (v: string) => v.replace(/\D/g, '').slice(0, 11);
+
+const PAKISTAN_LOCATIONS: Record<string, Record<string, string[]>> = {
+  Punjab: {
+    Lahore: ["Lahore City","Cantonment","Model Town","Gulberg","DHA","Raiwind","Shalimar"],
+    Faisalabad: ["Faisalabad City","Jaranwala","Samundri","Tandlianwala","Chak Jhumra"],
+    Rawalpindi: ["Rawalpindi City","Murree","Kahuta","Taxila","Gujar Khan"],
+    Gujranwala: ["Gujranwala City","Wazirabad","Kamoke","Nowshera Virkan"],
+    Multan: ["Multan City","Shujabad","Lodhran","Jalapur Pirwala"],
+    Bahawalpur: ["Bahawalpur City","Ahmadpur East","Hasilpur","Yazman"],
+    Sialkot: ["Sialkot City","Daska","Sambrial","Pasrur"],
+    Sargodha: ["Sargodha City","Bhalwal","Kot Momin","Sahiwal (Sargodha)"],
+    Sahiwal: ["Sahiwal City","Okara","Pakpattan","Chichawatni"],
+    Sheikhupura: ["Sheikhupura City","Muridke","Ferozewala","Nankana Sahib"],
+    Kasur: ["Kasur City","Chunian","Pattoki","Kot Radha Kishan"],
+    Dera_Ghazi_Khan: ["D.G. Khan City","Taunsa Sharif","Rajanpur","Kot Chutta"],
+    Mianwali: ["Mianwali City","Piplan","Wan Bachran"], Khushab: ["Joharabad","Noorpur","Hadali","Quaidabad"],
+    Muzaffargarh: ["Muzaffargarh City","Kot Addu","Alipur","Jatoi"], Attock: ["Attock City","Hazro","Fateh Jang","Pindigheb"],
+    Chakwal: ["Chakwal City","Talagang","Choa Saidan Shah"], Jhelum: ["Jhelum City","Pind Dadan Khan","Sohawa"],
+    Hafizabad: ["Hafizabad City","Pindi Bhattian","Kolo Tarar"], Narowal: ["Narowal City","Shakargarh","Zafarwal"],
+    Gujrat: ["Gujrat City","Kharian","Sarai Alamgir"], Mandi_Bahauddin: ["Mandi Bahauddin City","Phalia","Malakwal"],
+    Chiniot: ["Chiniot City","Bhawana","Lalian"], Toba_Tek_Singh: ["Toba Tek Singh City","Gojra","Kamalia","Rajana"],
+    Vehari: ["Vehari City","Burewala","Mailsi"], Bhakkar: ["Bhakkar City","Mankera","Darya Khan"],
+    Layyah: ["Layyah City","Chaubara","Karor Lal Esan"], Lodhran: ["Lodhran City","Kehror Pakka","Dunyapur"],
+    Nankana_Sahib: ["Nankana Sahib City","Shahkot","Sangla Hill"], Pakpattan: ["Pakpattan City","Arifwala","Depalpur"],
+    Okara: ["Okara City","Renala Khurd","Depalpur"], Rajanpur: ["Rajanpur City","Rojhan","Jampur"],
+  },
+  Sindh: {
+    Karachi: ["Karachi Central","Karachi East","Karachi West","Karachi South","Malir","Korangi","Keamari","Bin Qasim"],
+    Hyderabad: ["Hyderabad City","Latifabad","Qasimabad","Kotri"], Sukkur: ["Sukkur City","Rohri","Salehpat","Pano Aqil"],
+    Larkana: ["Larkana City","Ratodero","Dokri","Bakrani"], Jacobabad: ["Jacobabad City","Thull","Garhi Khairo"],
+    Shikarpur: ["Shikarpur City","Khanpur (Sindh)","Lakhi"], Khairpur: ["Khairpur City","Kot Diji","Gambat","Faiz Ganj"],
+    Nawabshah: ["Nawabshah City","Sakrand","Daur","Qazi Ahmed"], Mirpur_Khas: ["Mirpur Khas City","Digri","Umerkot","Kot Ghulam Muhammad"],
+    Sanghar: ["Sanghar City","Shahdadpur","Sinjhoro","Jam Nawaz Ali"], Dadu: ["Dadu City","Mehar","Khairpur Nathan Shah","Johi"],
+    Matiari: ["Hala","Matiari City","Saeedabad"], Tando_Allah_Yar: ["Tando Allah Yar City","Chamber","Tando Ghulam Ali"],
+    Tando_Muhammad_Khan: ["Tando Muhammad Khan City","Bulri Shah Karim"], Badin: ["Badin City","Talhar","Tando Bago","Matli"],
+    Thatta: ["Thatta City","Mirpur Sakro","Ghorabari","Sujawal"], Ghotki: ["Ghotki City","Ubauro","Daharki","Mirpur Mathelo"],
+    Kashmore: ["Kandhkot","Kashmore City","Tangwani"], Naushahro_Feroze: ["Naushahro Feroze City","Moro","Kandiaro"],
+    Kambar_Shahdadkot: ["Kambar City","Shahdadkot","Qubo Saeed Khan"], Jamshoro: ["Sehwan Sharif","Manjhand","Kotri (Jamshoro)"],
+    Umerkot: ["Umerkot City","Kunri","Pithoro","Samaro"], Sujawal: ["Sujawal City","Jati","Shah Bandar"],
+  },
+  "Khyber Pakhtunkhwa": {
+    Peshawar: ["Peshawar City","Hayatabad","Bara","Chamkani"], Mardan: ["Mardan City","Takht Bhai","Katlang"], Swat: ["Mingora","Saidu Sharif","Kabal","Matta","Bahrain"],
+    Abbottabad: ["Abbottabad City","Havelian","Mansehra Road","Lora"], Mansehra: ["Mansehra City","Oghi","Balakot","Shinkiari"],
+    Nowshera: ["Nowshera City","Pabbi","Jehangira"], Charsadda: ["Charsadda City","Shabqadar","Tangi"], Kohat: ["Kohat City","Lachi","Gumbat"],
+    Bannu: ["Bannu City","Domel","Miryan"], Dera_Ismail_Khan: ["D.I. Khan City","Kulachi","Paroa"], Haripur: ["Haripur City","Ghazi","Khanpur (KPK)"],
+    Malakand: ["Malakand City","Batkhela","Thana"], Swabi: ["Swabi City","Topi","Lahor (KPK)","Gadoon"], Lakki_Marwat: ["Lakki City","Serai Naurang"],
+    Tank: ["Tank City","Kulachi (Tank)"], Buner: ["Daggar","Sowari","Sultanpur"], Dir_Upper: ["Timergara","Wari","Sheringal"],
+    Dir_Lower: ["Timergara (Lower)","Adenzai","Balambat"], Shangla: ["Alpuri","Bisham","Chakesar"], Kohistan_Upper: ["Dassu","Pattan","Kandia"],
+    Battagram: ["Battagram City","Allai","Oghi (Battagram)"], Tor_Ghar: ["Behrain","Darora"], Chitral: ["Chitral City","Drosh","Ayun"],
+    Kurram: ["Parachinar","Sadda","Alizai"], North_Waziristan: ["Miranshah","Mir Ali","Razmak"], South_Waziristan: ["Wana","Sararogha"],
+    Bajaur: ["Khar","Nawagai","Salarzai"], Mohmand: ["Ghalanai","Ekka Ghund"], Khyber: ["Landi Kotal","Jamrud","Ali Masjid"], Orakzai: ["Kalaya","Hangu Road"],
+  },
+  Balochistan: {
+    Quetta: ["Quetta City","Sariab","Samungli","Brewery Road"], Gwadar: ["Gwadar City","Ormara","Jiwani","Pasni"], Turbat: ["Turbat City","Mand","Hoshab"],
+    Khuzdar: ["Khuzdar City","Wadh","Naal"], Kalat: ["Kalat City","Surab","Mangochar"], Chaman: ["Chaman City","Khanozai","Gulistan"],
+    Loralai: ["Loralai City","Barkhan","Duki"], Zhob: ["Zhob City","Muslim Bagh","Sherani"], Sibi: ["Sibi City","Dera Bugti","Baap"],
+    Nasirabad: ["Dera Murad Jamali","Tamboo","Loti"], Jaffarabad: ["Usta Muhammad","Sohbatpur","Gandakha"], Lasbela: ["Hub","Bela","Uthal"],
+    Panjgur: ["Panjgur City","Gichk","Paroom"], Awaran: ["Awaran City","Jhal Jhao","Mashkel"], Kech: ["Turbat (Kech)","Tump","Buleda"],
+    Nushki: ["Nushki City","Dhadar"], Chaghi: ["Dalbandin","Taftan"], Washuk: ["Kharan","Nag"], Harnai: ["Harnai City","Shahrag"],
+    Bolan: ["Mach","Bhag","Dadhar"], Mastung: ["Mastung City","Dasht"], Ziarat: ["Ziarat City","Kawas"], Musakhel: ["Kingri","Thal (Balochistan)"],
+    Sherani: ["Sherani City","Drazinda"], Lehri: ["Lehri City","Sibi Junction"], Kohlu: ["Kohlu City","Tamboo (Kohlu)"], Barkhan: ["Barkhan City","Rakhni"],
+  },
+  "Azad Kashmir": {
+    Muzaffarabad: ["Muzaffarabad City","Chattar Katas","Nauseri"], Mirpur: ["Mirpur City","Chakswari","Dadyal","Alibeg"], Rawalakot: ["Rawalakot City","Banjosa","Hajira"],
+    Bhimber: ["Bhimber City","Samahni","Barnala"], Kotli: ["Kotli City","Sehnsa","Fatehpur"], Bagh: ["Bagh City","Dhirkot","Sudhanoti"],
+    Haveli: ["Forward Kahuta","Kahuta (AJK)"], Neelum: ["Athmuqam","Sharda","Kel"], Hattian: ["Hattian Bala","Domel (AJK)"], Jhelum_Valley: ["Chakothi","Karot","Doonian"],
+  },
+  Gilgit-Baltistan: {
+    Gilgit: ["Gilgit City","Jutial","Sakwar"], Skardu: ["Skardu City","Shigar","Khaplu"], Hunza: ["Karimabad","Aliabad","Gulmit"], Nagar: ["Nagar City","Hispar","Hopar"],
+    Diamer: ["Chilas","Darel","Tangir"], Ghanche: ["Khaplu (Ghanche)","Daghoni"], Ghizer: ["Gahkuch","Phander","Yasin"], Astore: ["Astore City","Rama","Minimarg"],
+  },
+  "Islamabad Capital Territory": { Islamabad: ["F-Sector","G-Sector","I-Sector","E-Sector","Bhara Kahu","Tarnol","Saidpur","Golra Sharif","Fateh Jhang"] },
+};
+const PROVINCES = Object.keys(PAKISTAN_LOCATIONS);
 
 /* ─── Logo compressor ────────────────────────────────────────────────────── */
 async function compressImage(file: File): Promise<string> {
@@ -135,6 +209,8 @@ export default function RegisterSchoolPremium() {
     setForm(p => (
       key === 'schoolName'
         ? { ...p, schoolName: value, schoolSlug: slugify(value) }
+        : key === 'province' ? { ...p, province: value, city: '', tehsil: '' }
+        : key === 'city' ? { ...p, city: value, tehsil: '' }
         : { ...p, [key]: value }
     ));
 
@@ -246,7 +322,7 @@ export default function RegisterSchoolPremium() {
     if (!form.schoolName.trim()) return 'Enter your school name.';
     if (form.schoolCode.trim() && !/^[A-Za-z0-9]{2,10}$/.test(form.schoolCode.trim())) return 'School code must be 2-10 letters or numbers.';
     if (!form.logoUrl) return 'School logo is required.';
-    if (!form.province || !form.city.trim()) return 'Select province and enter city.';
+    if (!form.province || !form.city || !form.tehsil) return 'Select province, city and tehsil.';
     if (!form.address.trim()) return 'Enter school address.';
     if (isEmailLikeAddress(form.address)) return 'Enter a valid physical school address, not an email address.';
     if (!form.adminName.trim()) return 'Enter administrator name.';
@@ -270,7 +346,7 @@ export default function RegisterSchoolPremium() {
         schoolCode: form.schoolCode.trim().toUpperCase() || undefined,
         schoolType: form.schoolType,
         logoUrl: form.logoUrl,
-        schoolAddress: form.address.trim(),
+        schoolAddress: [form.address.trim(), `Tehsil ${form.tehsil}`, `City ${form.city}`, form.province].filter(Boolean).join(', '),
         schoolPhone: sanitizePhone(form.adminPhone),
         country: 'Pakistan',
         city: form.city.trim(),
@@ -629,22 +705,21 @@ function DetailsForm({
 
       {/* Location */}
       <Section label="Location">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <SelectField
             label="Province / territory" value={form.province}
             onChange={v => update('province', v)}
-            options={[
-              'Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan',
-              'Azad Kashmir', 'Gilgit-Baltistan', 'Islamabad Capital Territory',
-            ].map(p => [p, p])}
+            options={PROVINCES.map(p => [p, p])}
           />
-          <Field
-            label="City" icon={<MapPin size={15} />}
-            name="school-city"
-            autoComplete="address-level2"
-            value={form.city}
+          <SelectField
+            label="City" value={form.city}
             onChange={v => update('city', v)}
-            placeholder="Sargodha"
+            options={form.province ? Object.keys(PAKISTAN_LOCATIONS[form.province] || {}).map(city => [city, city.replace(/_/g, ' ')]) : []}
+          />
+          <SelectField
+            label="Tehsil" value={form.tehsil}
+            onChange={v => update('tehsil', v)}
+            options={form.province && form.city ? (PAKISTAN_LOCATIONS[form.province]?.[form.city] || []).map(tehsil => [tehsil, tehsil]) : []}
           />
         </div>
         <div className="mt-4">
@@ -767,10 +842,10 @@ function OtpForm({
         <div className="mt-4 rounded-xl border border-cyan-200 bg-white/80 px-4 py-3 text-left dark:border-cyan-400/15 dark:bg-slate-950/40">
           <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Your SchoolOS portal</p>
           <a
-            href={`/school-login/${encodeURIComponent(schoolSlug)}`}
+            href={`https://${encodeURIComponent(schoolSlug)}.schoolos.click/login`}
             className="mt-1 inline-block break-all text-sm font-bold text-cyan-700 underline-offset-4 hover:underline dark:text-cyan-300"
           >
-            https://schoolos.click/school-login/{schoolSlug}
+            {schoolSlug}.schoolos.click/login
           </a>
           <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Your school-specific login page. Portal access is enabled after Super Admin approval.</p>
         </div>
