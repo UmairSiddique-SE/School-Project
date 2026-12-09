@@ -102,7 +102,7 @@ async function compressPaymentProof(file: File): Promise<File> {
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       if (!blob) throw new Error("Screenshot compression failed.");
       if (blob.size <= MAX_PAYMENT_PROOF_BYTES) {
-        const baseName = file.name.replace(/\\.[^.]+$/, "") || "payment-proof";
+        const baseName = file.name.replace(/\.[^.]+$/, "") || "payment-proof";
         return new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
       }
     }
