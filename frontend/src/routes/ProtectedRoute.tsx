@@ -16,7 +16,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   if (!isAuthenticated) {
     return (
       <Navigate
-        to={allowedRoles?.includes("SUPER_ADMIN") ? "/admin/login" : "/school-login"}
+        to="/login"
         replace
       />
     );
