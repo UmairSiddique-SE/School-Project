@@ -91,4 +91,9 @@ describe("tenant slug detection", () => {
     setPath("/dashboard", "umair-high-school.schoolos.click");
     expect(getCurrentTenantSlug()).toBe("umair-high-school");
   });
+
+  it("ignores a cross-tenant /school/:slug path when already on a tenant subdomain", () => {
+    setPath("/school/sarfraz-grammmer-school-2", "umair-model-school.schoolos.click");
+    expect(getCurrentTenantSlug()).toBe("umair-model-school");
+  });
 });

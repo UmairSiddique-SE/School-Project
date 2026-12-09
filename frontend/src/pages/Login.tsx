@@ -5,7 +5,7 @@ import {
   ArrowLeft, ArrowRight, GraduationCap, LockKeyhole, Loader2,
   Mail, ShieldCheck, AlertTriangle, Users, School, Eye, EyeOff
 } from "lucide-react";
-import apiClient, { setAccessToken } from "@/api/apiClient";
+import apiClient, { getHostTenantSlug, setAccessToken } from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 
@@ -19,6 +19,10 @@ function normalizeLoginIdentifier(value: string) {
 
 export default function LoginPage() {
   const { schoolSlug: urlSchoolSlug } = useParams();
+  const hostSlug = getHostTenantSlug();
+  const effectiveSchoolSlug = hostSlug && urlSchoolSlug && urlSchoolSlug.toLowerCase() !== hostSlug
+    ? hostSlug
+    : (hostSlug || urlSchoolSlug);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialRoleParam = (searchParams.get("role") ?? searchParams.get("portal"))?.toUpperCase();
 
@@ -43,7 +47,7 @@ export default function LoginPage() {
   const [firstLoginConfirmPassword, setFirstLoginConfirmPassword] = useState("");
   const navigate = useNavigate();
   const { login } = useAuth();
-  const schoolName = schoolStatus?.name || (urlSchoolSlug ? urlSchoolSlug.replace(/-/g, " ") : "your school");
+  const schoolName = schoolStatus?.name || (effectiveSchoolSlug ? effectiveSchoolSlug.replace(/-/g, " ") : "your school");
 
   useEffect(() => {
     const roleParam = (searchParams.get("role") ?? searchParams.get("portal"))?.toUpperCase();
@@ -54,23 +58,23 @@ export default function LoginPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (urlSchoolSlug) {
+    if (effectiveSchoolSlug) {
       apiClient
-        .get(`/public/tenant/slug/${encodeURIComponent(urlSchoolSlug)}`)
+        .get(`/public/tenant/slug/${encodeURIComponent(effectiveSchoolSlug)}`)
         .then((res) => {
           setSchoolStatus(res.data);
           if (res.data && res.data.isActive === false) {
             toast.warning(`Note: ${res.data.name} is currently offline.`, {
               action: {
                 label: "View Notice",
-                onClick: () => navigate(`/${urlSchoolSlug}/offline`),
+                onClick: () => navigate(`/${effectiveSchoolSlug}/offline`),
               },
             });
           }
         })
         .catch(() => {});
     }
-  }, [urlSchoolSlug, navigate]);
+  }, [effectiveSchoolSlug, navigate]);
 
   const handleRoleChange = (role: PortalRole) => {
     setOtpStep(false);

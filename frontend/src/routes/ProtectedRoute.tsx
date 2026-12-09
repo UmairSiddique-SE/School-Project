@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { getHostTenantSlug } from "@/api/apiClient";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -44,7 +45,19 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
 
   const pathSlug = location.pathname.split("/").filter(Boolean)[0];
   const isPlatformPath = pathSlug === "super-admin" || pathSlug === "onboarding";
-  if (user?.schoolSlug && pathSlug && !isPlatformPath && pathSlug !== user.schoolSlug) {
+  const hostSlug = getHostTenantSlug();
+
+  if (hostSlug) {
+    if (user?.role === "SUPER_ADMIN") {
+      return <Navigate to="/unauthorized" replace />;
+    }
+    if (user?.schoolSlug && user.schoolSlug.toLowerCase() !== hostSlug) {
+      return <Navigate to="/unauthorized" replace />;
+    }
+    if (pathSlug && !isPlatformPath && pathSlug.toLowerCase() !== hostSlug) {
+      return <Navigate to="/404" replace />;
+    }
+  } else if (user?.schoolSlug && pathSlug && !isPlatformPath && pathSlug !== user.schoolSlug) {
     return <Navigate to={location.pathname.replace(/^\/[^/]+/, `/${user.schoolSlug}`)} replace />;
   }
 

@@ -18,16 +18,22 @@ export const clearAccessToken = () => {
 
 export const getAccessToken = () => accessToken;
 
-export const getCurrentTenantSlug = (): string | null => {
+export const getHostTenantSlug = (): string | null => {
   if (typeof window === "undefined") return null;
 
   const hostname = window.location.hostname.toLowerCase();
   const rootDomain = "schoolos.click";
-  if (hostname.endsWith("." + rootDomain)) {
-    const hostSlug = hostname.slice(0, -(rootDomain.length + 1));
-    const reserved = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
-    if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reserved.has(hostSlug)) return hostSlug;
-  }
+  if (!hostname.endsWith("." + rootDomain)) return null;
+  const hostSlug = hostname.slice(0, -(rootDomain.length + 1));
+  const reserved = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reserved.has(hostSlug) ? hostSlug : null;
+};
+
+export const getCurrentTenantSlug = (): string | null => {
+  if (typeof window === "undefined") return null;
+
+  const hostSlug = getHostTenantSlug();
+  if (hostSlug) return hostSlug;
 
   const segments = window.location.pathname.split("/").filter(Boolean);
   // Root-level compatibility routes redirect into a school portal; they are not tenant slugs.

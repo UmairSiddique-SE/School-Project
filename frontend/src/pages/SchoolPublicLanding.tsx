@@ -8,7 +8,7 @@ import {
   Mail, MapPin, Menu, MessageSquare, Monitor, Phone, Quote,
   ShieldCheck, Trees, Users, X, ZoomIn,
 } from "lucide-react";
-import apiClient from "@/api/apiClient";
+import apiClient, { getHostTenantSlug } from "@/api/apiClient";
 import { SchoolPreparingCard } from "@/components/SchoolPreparingCard";
 
 interface WebsiteConfig {
@@ -110,17 +110,9 @@ function formatWhatsAppDigits(raw?: string | null): string {
 
 export default function SchoolPublicLanding() {
   const { schoolSlug: routeSchoolSlug } = useParams<{ schoolSlug: string }>();
-  const hostname = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
-  const rootDomain = "schoolos.click";
-  const hostSlug = hostname.endsWith(`.${rootDomain}`)
-    ? hostname.slice(0, -(rootDomain.length + 1))
-    : "";
-  const reservedHosts = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
-  const schoolSlug = routeSchoolSlug || (
-    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reservedHosts.has(hostSlug)
-      ? hostSlug
-      : undefined
-  );
+  const hostSlug = getHostTenantSlug();
+  const hasCrossTenantPath = Boolean(hostSlug && routeSchoolSlug && routeSchoolSlug.toLowerCase() !== hostSlug);
+  const schoolSlug = hasCrossTenantPath ? undefined : (hostSlug || routeSchoolSlug);
   const location = useLocation();
   const isPreviewRequested = new URLSearchParams(location.search).get("preview") === "1";
   const prefersReducedMotion = useReducedMotion();
@@ -150,6 +142,11 @@ export default function SchoolPublicLanding() {
   }, []);
 
   useEffect(() => {
+    if (hasCrossTenantPath) {
+      setError("School website not found on this domain.");
+      setLoading(false);
+      return;
+    }
     if (!schoolSlug) {
       setError("School website not found.");
       setLoading(false);
@@ -282,7 +279,7 @@ export default function SchoolPublicLanding() {
     return () => {
       cancelled = true;
     };
-  }, [schoolSlug, isPreviewRequested]);
+  }, [hasCrossTenantPath, schoolSlug, isPreviewRequested]);
 
   useEffect(() => {
     if (!pendingSchool || !schoolSlug) return;

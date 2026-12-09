@@ -22,7 +22,7 @@ import {
   HelpCircle,
   ExternalLink,
 } from "lucide-react";
-import apiClient from "@/api/apiClient";
+import apiClient, { getHostTenantSlug } from "@/api/apiClient";
 
 interface SchoolOfflineData {
   id: string;
@@ -151,7 +151,10 @@ const THEME_CONFIGS: Record<
 };
 
 export default function SchoolOfflinePage() {
-  const { schoolSlug } = useParams();
+  const { schoolSlug: routeSchoolSlug } = useParams();
+  const hostSlug = getHostTenantSlug();
+  const hasCrossTenantPath = Boolean(hostSlug && routeSchoolSlug && routeSchoolSlug.toLowerCase() !== hostSlug);
+  const schoolSlug = hasCrossTenantPath ? undefined : (hostSlug || routeSchoolSlug);
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -161,6 +164,12 @@ export default function SchoolOfflinePage() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchSchoolStatus = useCallback(async (isRefresh = false) => {
+    if (hasCrossTenantPath) {
+      setError("School notice not found on this domain.");
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     if (!schoolSlug) return;
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
@@ -180,7 +189,7 @@ export default function SchoolOfflinePage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [navigate, schoolSlug]);
+  }, [hasCrossTenantPath, navigate, schoolSlug]);
 
   useEffect(() => {
     void fetchSchoolStatus();

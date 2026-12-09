@@ -3,6 +3,7 @@ import {
 } from '@nestjs/common';
 import { PublicService } from './public.service';
 import type { Request } from 'express';
+import { assertPublicTenantMatch } from '../../common/guards/tenant-access';
 
 /** Public endpoints used by the landing page and school login discovery. */
 @Controller('public')
@@ -26,7 +27,14 @@ export class PublicController {
   }
 
   @Get('tenant/slug/:slug')
-  resolveBySlug(@Param('slug') slug: string) {
+  resolveBySlug(@Param('slug') slug: string, @Req() req: Request) {
+    assertPublicTenantMatch(slug, {
+      hostTenantSlug: (req as any).tenantSlug,
+      headerTenantSlug: req.headers['x-schoolos-tenant'],
+      origin: req.get('origin'),
+      referer: req.get('referer'),
+      rootDomain: process.env.ROOT_DOMAIN || 'schoolos.click',
+    });
     return this.publicService.resolveBySlug(slug);
   }
 
@@ -48,6 +56,7 @@ export class PublicController {
   @Post('tenant/slug/:slug/inquiry')
   submitSchoolInquiry(
     @Param('slug') slug: string,
+    @Req() req: Request,
     @Body()
     body: {
       parentName: string;
@@ -59,6 +68,13 @@ export class PublicController {
       type?: 'ADMISSION' | 'CONTACT';
     },
   ) {
+    assertPublicTenantMatch(slug, {
+      hostTenantSlug: (req as any).tenantSlug,
+      headerTenantSlug: req.headers['x-schoolos-tenant'],
+      origin: req.get('origin'),
+      referer: req.get('referer'),
+      rootDomain: process.env.ROOT_DOMAIN || 'schoolos.click',
+    });
     return this.publicService.submitSchoolInquiry(slug, body);
   }
 }

@@ -4,7 +4,7 @@ const RESERVED_SUBDOMAINS = new Set([
   'www', 'api', 'admin', 'app', 'mail', 'support', 'help', 'portal', 'login', 'super-admin',
 ]);
 
-function tenantSlugFromOrigin(origin: string | undefined, rootDomain: string): string | undefined {
+export function tenantSlugFromOrigin(origin: string | undefined, rootDomain: string): string | undefined {
   if (!origin) return undefined;
   try {
     const parsed = new URL(origin);
@@ -64,5 +64,50 @@ export function assertTenantAccess(
 
   if (!authenticated || authenticated !== requested) {
     throw new ForbiddenException('This account cannot access the requested school portal');
+  }
+}
+
+/**
+ * Prevents a tenant subdomain or explicit tenant header from querying or
+ * submitting public data for a different school slug.
+ */
+export function assertPublicTenantMatch(
+  requestedSlug: string,
+  options: {
+    hostTenantSlug?: string;
+    headerTenantSlug?: string | string[];
+    origin?: string;
+    referer?: string;
+    rootDomain?: string;
+  },
+): void {
+  const target = requestedSlug.trim().toLowerCase();
+  const rootDomain = options.rootDomain || 'schoolos.click';
+
+  let originToCheck = options.origin;
+  if (!originToCheck && options.referer) {
+    try {
+      originToCheck = new URL(options.referer).origin;
+    } catch {
+      originToCheck = undefined;
+    }
+  }
+
+  const hostTenant = options.hostTenantSlug?.trim().toLowerCase();
+  if (hostTenant && hostTenant !== target) {
+    throw new ForbiddenException('This school portal cannot access another school');
+  }
+
+  const originTenant = tenantSlugFromOrigin(originToCheck, rootDomain);
+  if (originTenant && originTenant !== target) {
+    throw new ForbiddenException('This school portal origin cannot access another school');
+  }
+
+  const rawHeader = Array.isArray(options.headerTenantSlug)
+    ? options.headerTenantSlug[0]
+    : options.headerTenantSlug;
+  const headerTenant = rawHeader?.trim().toLowerCase();
+  if (headerTenant && headerTenant !== target) {
+    throw new ForbiddenException('Requested tenant header does not match the school slug');
   }
 }
