@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearAccessToken, getAccessToken, getCurrentTenantSlug, normalizePublicPlans, setAccessToken } from "./apiClient";
+import { buildTenantPath, clearAccessToken, getAccessToken, getCurrentTenantSlug, normalizePublicPlans, setAccessToken } from "./apiClient";
 
 afterEach(() => {
   clearAccessToken();
@@ -100,5 +100,23 @@ describe("tenant slug detection", () => {
   it("ignores a cross-tenant /school/:slug path when already on a tenant subdomain", () => {
     setPath("/school/sarfraz-grammmer-school-2", "umair-model-school.schoolos.click");
     expect(getCurrentTenantSlug()).toBe("umair-model-school");
+  });
+
+  it("resolves clean subdomain paths for multiple tenants without duplicating slugs", () => {
+    setPath("/google-classroom", "alpha-academy.schoolos.click");
+    expect(getCurrentTenantSlug()).toBe("alpha-academy");
+    expect(buildTenantPath("/google-classroom", "alpha-academy")).toBe("/google-classroom");
+    expect(buildTenantPath("/dashboard", "alpha-academy")).toBe("/dashboard");
+
+    setPath("/students", "beta-college.schoolos.click");
+    expect(getCurrentTenantSlug()).toBe("beta-college");
+    expect(buildTenantPath("/google-classroom", "beta-college")).toBe("/google-classroom");
+    expect(buildTenantPath("/settings", "beta-college")).toBe("/settings");
+  });
+
+  it("preserves slug prefix on the root domain when no tenant subdomain is active", () => {
+    setPath("/alpha-academy/dashboard", "schoolos.click");
+    expect(buildTenantPath("/google-classroom", "alpha-academy")).toBe("/alpha-academy/google-classroom");
+    expect(buildTenantPath("/dashboard", "beta-college")).toBe("/beta-college/dashboard");
   });
 });

@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
-import { getHostTenantSlug } from "@/api/apiClient";
+import { buildTenantPath, getHostTenantSlug } from "@/api/apiClient";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { Toaster } from "sonner";
@@ -65,9 +65,9 @@ const TenantRedirect = ({ to }: { to: string }) => {
   }
   const slug = resolveTenantRouteSlug(user?.schoolSlug);
   if (!slug) return <Navigate to="/unauthorized" replace />;
-  if (user?.role === "PARENT") return <Navigate to={`/${slug}/parent-portal`} replace />;
-  if (user?.role === "STUDENT") return <Navigate to={`/${slug}/student-portal`} replace />;
-  return <Navigate to={`/${slug}/${to}`} replace />;
+  if (user?.role === "PARENT") return <Navigate to={buildTenantPath("/parent-portal", slug)} replace />;
+  if (user?.role === "STUDENT") return <Navigate to={buildTenantPath("/student-portal", slug)} replace />;
+  return <Navigate to={buildTenantPath(`/${to}`, slug)} replace />;
 };
 const AttendanceRedirect = () => {
   const { user } = useAuth();
@@ -76,25 +76,25 @@ const AttendanceRedirect = () => {
   }
   const slug = resolveTenantRouteSlug(user?.schoolSlug);
   if (!slug) return <Navigate to="/unauthorized" replace />;
-  if (user?.role === "PARENT") return <Navigate to={`/${slug}/parent-portal`} replace />;
-  if (user?.role === "TEACHER") return <Navigate to={`/${slug}/teacher/attendance`} replace />;
-  if (user?.role === "STUDENT") return <Navigate to={`/${slug}/student-portal`} replace />;
-  return <Navigate to={`/${slug}/attendance`} replace />;
+  if (user?.role === "PARENT") return <Navigate to={buildTenantPath("/parent-portal", slug)} replace />;
+  if (user?.role === "TEACHER") return <Navigate to={buildTenantPath("/teacher/attendance", slug)} replace />;
+  if (user?.role === "STUDENT") return <Navigate to={buildTenantPath("/student-portal", slug)} replace />;
+  return <Navigate to={buildTenantPath("/attendance", slug)} replace />;
 };
 const TenantHome = () => {
   const { user } = useAuth();
   const slug = resolveTenantRouteSlug(user?.schoolSlug);
   if (!slug) return <Navigate to="/unauthorized" replace />;
-  if (user?.role === "STUDENT") return <Navigate to={`/${slug}/student-portal`} replace />;
-  if (user?.role === "PARENT") return <Navigate to={`/${slug}/parent-portal`} replace />;
-  return <Navigate to={`/${slug}/dashboard`} replace />;
+  if (user?.role === "STUDENT") return <Navigate to={buildTenantPath("/student-portal", slug)} replace />;
+  if (user?.role === "PARENT") return <Navigate to={buildTenantPath("/parent-portal", slug)} replace />;
+  return <Navigate to={buildTenantPath("/dashboard", slug)} replace />;
 };
 const DashboardRoute = () => {
   const { user } = useAuth();
   const slug = resolveTenantRouteSlug(user?.schoolSlug);
   if (!slug) return <Navigate to="/unauthorized" replace />;
-  if (user?.role === "STUDENT") return <Navigate to={`/${slug}/student-portal`} replace />;
-  if (user?.role === "PARENT") return <Navigate to={`/${slug}/parent-portal`} replace />;
+  if (user?.role === "STUDENT") return <Navigate to={buildTenantPath("/student-portal", slug)} replace />;
+  if (user?.role === "PARENT") return <Navigate to={buildTenantPath("/parent-portal", slug)} replace />;
   return <Dashboard />;
 };
 const SubdomainSlugGuard = ({ children, redirectTo }: { children: ReactNode; redirectTo?: string }) => {
@@ -108,6 +108,16 @@ const SubdomainSlugGuard = ({ children, redirectTo }: { children: ReactNode; red
     return <Navigate to={{ pathname: redirectTo, search: location.search }} replace />;
   }
   return <>{children}</>;
+};
+const SubdomainStripSlugRedirect = () => {
+  const { schoolSlug, "*": rest } = useParams<{ schoolSlug: string; "*": string }>();
+  const location = useLocation();
+  const hostSlug = getHostTenantSlug();
+  if (!hostSlug || !schoolSlug || schoolSlug.toLowerCase() !== hostSlug) {
+    return <NotFound />;
+  }
+  const nextPath = rest ? `/${rest.replace(/^\/+/, "")}` : "/dashboard";
+  return <Navigate to={{ pathname: nextPath, search: location.search }} replace />;
 };
 const TenantRoute = ({ children, allowedRoles }: { children: ReactNode; allowedRoles: string[] }) => <ProtectedRoute allowedRoles={allowedRoles}>{children}</ProtectedRoute>;
 const SCHOOL_ROLES = ["SCHOOL_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN", "TEACHER", "STUDENT"];
@@ -126,6 +136,37 @@ const OPERATIONS_ROLES = ["SCHOOL_ADMIN", "TEACHER", "IT_ADMIN", "HR_MANAGER", "
 const ATTENDANCE_ROLES = ["SCHOOL_ADMIN", "TEACHER", "HR_MANAGER"];
 const REPORTS_ROLES = ["SCHOOL_ADMIN", "TEACHER", "ACCOUNTANT", "HR_MANAGER"];
 const TRANSPORT_ROLES = ["SCHOOL_ADMIN", "TEACHER", "RECEPTIONIST"];
+
+const renderDashboardChildRoutes = () => (
+  <>
+    <Route path="dashboard" element={<TenantRoute allowedRoles={DASHBOARD_ROLES}><DashboardRoute /></TenantRoute>} />
+    <Route path="daily-operations" element={<TenantRoute allowedRoles={OPERATIONS_ROLES}><DailyOperations /></TenantRoute>} />
+    <Route path="settings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><Settings /></TenantRoute>} />
+    <Route path="google-classroom" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><GoogleClassroom /></TenantRoute>} />
+    <Route path="buildings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><BuildingManagement /></TenantRoute>} />
+    <Route path="classes" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Classes /></TenantRoute>} />
+    <Route path="teachers" element={<TenantRoute allowedRoles={TEACHERS_PAGE_ROLES}><Teachers /></TenantRoute>} />
+    <Route path="students" element={<TenantRoute allowedRoles={STUDENTS_PAGE_ROLES}><Students /></TenantRoute>} />
+    <Route path="parents" element={<TenantRoute allowedRoles={PARENTS_PAGE_ROLES}><Parents /></TenantRoute>} />
+    <Route path="finance" element={<TenantRoute allowedRoles={FINANCE_PAGE_ROLES}><Finance /></TenantRoute>} />
+    <Route path="staff" element={<TenantRoute allowedRoles={STAFF_PAGE_ROLES}><Staff /></TenantRoute>} />
+    <Route path="homework" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Homework /></TenantRoute>} />
+    <Route path="exams" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Exams /></TenantRoute>} />
+    <Route path="timetable" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Timetable /></TenantRoute>} />
+    <Route path="notices" element={<TenantRoute allowedRoles={SCHOOL_ROLES}><NoticeBoard /></TenantRoute>} />
+    <Route path="transport" element={<TenantRoute allowedRoles={TRANSPORT_ROLES}><Transport /></TenantRoute>} />
+    <Route path="reports" element={<TenantRoute allowedRoles={REPORTS_ROLES}><Reports /></TenantRoute>} />
+    <Route path="subscription" element={<TenantRoute allowedRoles={ADMIN_ONLY}><Subscription /></TenantRoute>} />
+    <Route path="attendance" element={<TenantRoute allowedRoles={ATTENDANCE_ROLES}><AttendanceLive /></TenantRoute>} />
+    <Route path="attendance/mark" element={<TenantRoute allowedRoles={ATTENDANCE_ROLES}><AttendanceLive /></TenantRoute>} />
+    <Route path="notifications" element={<TenantRoute allowedRoles={SCHOOL_ROLES}><Notifications /></TenantRoute>} />
+    <Route path="student-portal" element={<TenantRoute allowedRoles={STUDENT_ONLY}><StudentPortal /></TenantRoute>} />
+    <Route path="student-portal/:section" element={<TenantRoute allowedRoles={STUDENT_ONLY}><StudentPortal /></TenantRoute>} />
+    <Route path="teacher/classes" element={<TenantRoute allowedRoles={["TEACHER"]}><Classes /></TenantRoute>} />
+    <Route path="teacher/attendance" element={<TenantRoute allowedRoles={["TEACHER"]}><AttendanceLive /></TenantRoute>} />
+    <Route path="teacher/grades" element={<TenantRoute allowedRoles={["TEACHER"]}><Exams /></TenantRoute>} />
+  </>
+);
 
 export default function App() {
   const hostSlug = getHostTenantSlug();
@@ -159,55 +200,45 @@ export default function App() {
                 <Route path="/:schoolSlug/parent-portal" element={<SubdomainSlugGuard><ProtectedRoute allowedRoles={PARENT_ONLY}><ParentPortal /></ProtectedRoute></SubdomainSlugGuard>} />
                 <Route path="/:schoolSlug/login" element={<SubdomainSlugGuard redirectTo="/login"><LoginPage /></SubdomainSlugGuard>} />
                 <Route path="/login" element={hostSlug ? <LoginPage /> : <Navigate to="/school-login" replace />} />
-                <Route path="/dashboard" element={<TenantRedirect to="dashboard" />} />
-                <Route path="/daily-operations" element={<TenantRedirect to="daily-operations" />} />
-                <Route path="/students" element={<TenantRedirect to="students" />} />
-                <Route path="/parents" element={<TenantRedirect to="parents" />} />
-                <Route path="/teachers" element={<TenantRedirect to="teachers" />} />
-                <Route path="/staff" element={<TenantRedirect to="staff" />} />
-                <Route path="/homework" element={<TenantRedirect to="homework" />} />
-                <Route path="/exams" element={<TenantRedirect to="exams" />} />
-                <Route path="/timetable" element={<TenantRedirect to="timetable" />} />
-                <Route path="/notices" element={<TenantRedirect to="notices" />} />
-                <Route path="/transport" element={<TenantRedirect to="transport" />} />
-                <Route path="/reports" element={<TenantRedirect to="reports" />} />
-                <Route path="/subscription" element={<TenantRedirect to="subscription" />} />
-                <Route path="/attendance" element={<AttendanceRedirect />} />
-                <Route path="/notifications" element={<TenantRedirect to="notifications" />} />
-                <Route path="/finance" element={<TenantRedirect to="finance" />} />
-                <Route path="/settings" element={<TenantRedirect to="settings" />} />
-                <Route path="/buildings" element={<TenantRedirect to="buildings" />} />
-                <Route path="/student-portal" element={<TenantRedirect to="student-portal" />} />
-                <Route path="/parent-portal" element={<TenantRedirect to="parent-portal" />} />
-                <Route path="/:schoolSlug" element={<SubdomainSlugGuard><ProtectedRoute allowedRoles={SCHOOL_ROLES}><DashboardLayout /></ProtectedRoute></SubdomainSlugGuard>}>
-                  <Route index element={<TenantHome />} />
-                  <Route path="dashboard" element={<TenantRoute allowedRoles={DASHBOARD_ROLES}><DashboardRoute /></TenantRoute>} />
-                  <Route path="daily-operations" element={<TenantRoute allowedRoles={OPERATIONS_ROLES}><DailyOperations /></TenantRoute>} />
-                  <Route path="settings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><Settings /></TenantRoute>} />
-                  <Route path="google-classroom" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><GoogleClassroom /></TenantRoute>} />
-                  <Route path="buildings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><BuildingManagement /></TenantRoute>} />
-                  <Route path="classes" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Classes /></TenantRoute>} />
-                  <Route path="teachers" element={<TenantRoute allowedRoles={TEACHERS_PAGE_ROLES}><Teachers /></TenantRoute>} />
-                  <Route path="students" element={<TenantRoute allowedRoles={STUDENTS_PAGE_ROLES}><Students /></TenantRoute>} />
-                  <Route path="parents" element={<TenantRoute allowedRoles={PARENTS_PAGE_ROLES}><Parents /></TenantRoute>} />
-                  <Route path="finance" element={<TenantRoute allowedRoles={FINANCE_PAGE_ROLES}><Finance /></TenantRoute>} />
-                  <Route path="staff" element={<TenantRoute allowedRoles={STAFF_PAGE_ROLES}><Staff /></TenantRoute>} />
-                  <Route path="homework" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Homework /></TenantRoute>} />
-                  <Route path="exams" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Exams /></TenantRoute>} />
-                  <Route path="timetable" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Timetable /></TenantRoute>} />
-                  <Route path="notices" element={<TenantRoute allowedRoles={SCHOOL_ROLES}><NoticeBoard /></TenantRoute>} />
-                  <Route path="transport" element={<TenantRoute allowedRoles={TRANSPORT_ROLES}><Transport /></TenantRoute>} />
-                  <Route path="reports" element={<TenantRoute allowedRoles={REPORTS_ROLES}><Reports /></TenantRoute>} />
-                  <Route path="subscription" element={<TenantRoute allowedRoles={ADMIN_ONLY}><Subscription /></TenantRoute>} />
-                  <Route path="attendance" element={<TenantRoute allowedRoles={ATTENDANCE_ROLES}><AttendanceLive /></TenantRoute>} />
-                  <Route path="attendance/mark" element={<TenantRoute allowedRoles={ATTENDANCE_ROLES}><AttendanceLive /></TenantRoute>} />
-                  <Route path="notifications" element={<TenantRoute allowedRoles={SCHOOL_ROLES}><Notifications /></TenantRoute>} />
-                  <Route path="student-portal" element={<TenantRoute allowedRoles={STUDENT_ONLY}><StudentPortal /></TenantRoute>} />
-                  <Route path="student-portal/:section" element={<TenantRoute allowedRoles={STUDENT_ONLY}><StudentPortal /></TenantRoute>} />
-                  <Route path="teacher/classes" element={<TenantRoute allowedRoles={["TEACHER"]}><Classes /></TenantRoute>} />
-                  <Route path="teacher/attendance" element={<TenantRoute allowedRoles={["TEACHER"]}><AttendanceLive /></TenantRoute>} />
-                  <Route path="teacher/grades" element={<TenantRoute allowedRoles={["TEACHER"]}><Exams /></TenantRoute>} />
-                </Route>
+                {hostSlug ? (
+                  <>
+                    <Route path="/parent-portal" element={<ProtectedRoute allowedRoles={PARENT_ONLY}><ParentPortal /></ProtectedRoute>} />
+                    <Route element={<ProtectedRoute allowedRoles={SCHOOL_ROLES}><DashboardLayout /></ProtectedRoute>}>
+                      {renderDashboardChildRoutes()}
+                    </Route>
+                    <Route path="/:schoolSlug" element={<SubdomainStripSlugRedirect />} />
+                    <Route path="/:schoolSlug/*" element={<SubdomainStripSlugRedirect />} />
+                  </>
+                ) : (
+                  <>
+                    <Route path="/dashboard" element={<TenantRedirect to="dashboard" />} />
+                    <Route path="/daily-operations" element={<TenantRedirect to="daily-operations" />} />
+                    <Route path="/students" element={<TenantRedirect to="students" />} />
+                    <Route path="/parents" element={<TenantRedirect to="parents" />} />
+                    <Route path="/teachers" element={<TenantRedirect to="teachers" />} />
+                    <Route path="/staff" element={<TenantRedirect to="staff" />} />
+                    <Route path="/homework" element={<TenantRedirect to="homework" />} />
+                    <Route path="/exams" element={<TenantRedirect to="exams" />} />
+                    <Route path="/timetable" element={<TenantRedirect to="timetable" />} />
+                    <Route path="/notices" element={<TenantRedirect to="notices" />} />
+                    <Route path="/transport" element={<TenantRedirect to="transport" />} />
+                    <Route path="/reports" element={<TenantRedirect to="reports" />} />
+                    <Route path="/subscription" element={<TenantRedirect to="subscription" />} />
+                    <Route path="/attendance" element={<AttendanceRedirect />} />
+                    <Route path="/notifications" element={<TenantRedirect to="notifications" />} />
+                    <Route path="/finance" element={<TenantRedirect to="finance" />} />
+                    <Route path="/settings" element={<TenantRedirect to="settings" />} />
+                    <Route path="/buildings" element={<TenantRedirect to="buildings" />} />
+                    <Route path="/google-classroom" element={<TenantRedirect to="google-classroom" />} />
+                    <Route path="/classes" element={<TenantRedirect to="classes" />} />
+                    <Route path="/student-portal" element={<TenantRedirect to="student-portal" />} />
+                    <Route path="/parent-portal" element={<TenantRedirect to="parent-portal" />} />
+                    <Route path="/:schoolSlug" element={<SubdomainSlugGuard><ProtectedRoute allowedRoles={SCHOOL_ROLES}><DashboardLayout /></ProtectedRoute></SubdomainSlugGuard>}>
+                      <Route index element={<TenantHome />} />
+                      {renderDashboardChildRoutes()}
+                    </Route>
+                  </>
+                )}
                 <Route path="/unauthorized" element={<Unauthorized />} />
                 <Route path="/404" element={<NotFound />} />
                 <Route path="*" element={<Navigate to="/404" replace />} />

@@ -47,7 +47,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import apiClient from '@/api/apiClient';
+import apiClient, { getHostTenantSlug } from '@/api/apiClient';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Area,
@@ -185,7 +185,7 @@ export default function Dashboard() {
   const { user, previewRole } = useAuth();
   const { schoolSlug } = useParams();
   const navigate = useNavigate();
-  const basePath = schoolSlug ? `/${schoolSlug}` : '';
+  const basePath = getHostTenantSlug() ? '' : schoolSlug ? `/${schoolSlug}` : '';
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [classes, setClasses] = useState<ClassRow[]>([]);
   const [subjectsCount, setSubjectsCount] = useState(0);

@@ -4,8 +4,8 @@ describe('buildSchoolPortalUrls', () => {
   it('uses the school wildcard subdomain for production public and login links', () => {
     expect(buildSchoolPortalUrls('Green-Valley', 'https://schoolos.click', 'schoolos.click')).toEqual({
       schoolUrl: 'https://green-valley.schoolos.click',
-      loginPath: '/school-login/green-valley',
-      loginUrl: 'https://green-valley.schoolos.click/school-login/green-valley',
+      loginPath: '/login',
+      loginUrl: 'https://green-valley.schoolos.click/login',
     });
   });
 

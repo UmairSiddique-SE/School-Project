@@ -575,21 +575,21 @@ export default function SchoolPublicLanding() {
                     className="absolute right-0 mt-2 w-52 rounded-lg border border-slate-200 bg-white text-[#17243A] p-1.5 shadow-xl z-50"
                   >
                     <Link
-                      to={`${loginBase}?portal=STUDENT`}
+                      to={loginBase}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >
                       <GraduationCap size={14} style={{ color: royal }} /> Student Portal
                     </Link>
                     <Link
-                      to={`${loginBase}?portal=TEACHER`}
+                      to={loginBase}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >
                       <Users size={14} style={{ color: gold }} /> Teacher Portal
                     </Link>
                     <Link
-                      to={`${loginBase}?portal=SCHOOL_ADMIN`}
+                      to={loginBase}
                       onClick={() => setPortalMenuOpen(false)}
                       className="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold hover:bg-[#F7F5EF]"
                     >

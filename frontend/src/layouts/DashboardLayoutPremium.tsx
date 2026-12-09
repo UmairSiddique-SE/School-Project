@@ -73,7 +73,9 @@ export const DashboardLayoutPremium: React.FC = () => {
   const [schoolBrand, setSchoolBrand] = useState<{ name?: string; logoUrl?: string } | null>(null);
 
   const role = user?.role ?? 'SCHOOL_ADMIN';
-  const base = schoolSlug ? `/${schoolSlug}` : '';
+  const hostSlug = getHostTenantSlug();
+  const effectiveSlug = hostSlug || schoolSlug;
+  const base = hostSlug ? '' : schoolSlug ? `/${schoolSlug}` : '';
   const home = role === 'STUDENT' ? '/student-portal' : '/dashboard';
   const pending = role === 'SCHOOL_ADMIN' && user?.activationStatus === 'PAYMENT_PENDING';
   const freeRoutes = ['/dashboard', '/subscription', '/settings'];
@@ -88,14 +90,14 @@ export const DashboardLayoutPremium: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    if (!schoolSlug) { setSchoolBrand(null); return () => { active = false; }; }
-    apiClient.get(`/public/tenant/slug/${encodeURIComponent(schoolSlug)}`)
+    if (!effectiveSlug) { setSchoolBrand(null); return () => { active = false; }; }
+    apiClient.get(`/public/tenant/slug/${encodeURIComponent(effectiveSlug)}`)
       .then((response) => { if (active) setSchoolBrand(response.data ?? null); })
       .catch(() => { if (active) setSchoolBrand(null); });
     return () => { active = false; };
-  }, [schoolSlug]);
+  }, [effectiveSlug]);
 
-  const tenantName = schoolBrand?.name || user?.schoolName || schoolSlug?.replace(/-/g, ' ') || 'SchoolOS';
+  const tenantName = schoolBrand?.name || user?.schoolName || effectiveSlug?.replace(/-/g, ' ') || 'SchoolOS';
   const tenantLogo = schoolBrand?.logoUrl;
 
   const go = (path: string) => navigate(`${base}${path}`);

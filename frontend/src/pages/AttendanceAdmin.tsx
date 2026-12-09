@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { buildTenantPath } from '@/api/apiClient';
 import { Calendar, CheckCircle, XCircle, Clock, Users, BarChart3, Download, Plus } from 'lucide-react';
 
 const CLASSES: any[] = [];
@@ -39,7 +40,7 @@ export default function AttendanceAdmin() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => navigate(`/${schoolSlug}/attendance/mark`)}
+            onClick={() => navigate(buildTenantPath('/attendance/mark', schoolSlug))}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all"
           >
             <Plus size={16} /> Mark Daily Attendance
@@ -149,7 +150,7 @@ export default function AttendanceAdmin() {
                     </td>
                     <td className="px-5 py-3.5">
                       <button
-                        onClick={() => navigate(`/${schoolSlug}/attendance/mark?sectionId=${row.id}`)}
+                        onClick={() => navigate(buildTenantPath(`/attendance/mark?sectionId=${row.id}`, schoolSlug))}
                         className="p-2 rounded-lg text-emerald-500 hover:bg-emerald-500/10 transition-all"
                         title="Mark Attendance"
                       >

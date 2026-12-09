@@ -1,15 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, GraduationCap, LockKeyhole, Loader2,
-  Mail, ShieldCheck, AlertTriangle, Users, School, Eye, EyeOff
+  ArrowLeft, ArrowRight, LockKeyhole, Loader2,
+  Mail, ShieldCheck, AlertTriangle, School, Eye, EyeOff
 } from "lucide-react";
-import apiClient, { getHostTenantSlug, setAccessToken } from "@/api/apiClient";
+import apiClient, { buildTenantPath, getHostTenantSlug, setAccessToken } from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
-
-type PortalRole = "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" | "PARENT";
 
 function normalizeLoginIdentifier(value: string) {
   const trimmed = value.trim();
@@ -23,15 +21,6 @@ export default function LoginPage() {
   const effectiveSchoolSlug = hostSlug && urlSchoolSlug && urlSchoolSlug.toLowerCase() !== hostSlug
     ? hostSlug
     : (hostSlug || urlSchoolSlug);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialRoleParam = (searchParams.get("role") ?? searchParams.get("portal"))?.toUpperCase();
-
-  const [activeRole, setActiveRole] = useState<PortalRole>(() => {
-    if (initialRoleParam === "TEACHER") return "TEACHER";
-    if (initialRoleParam === "STUDENT") return "STUDENT";
-    if (initialRoleParam === "PARENT") return "PARENT";
-    return "SCHOOL_ADMIN";
-  });
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -50,14 +39,6 @@ export default function LoginPage() {
   const schoolName = schoolStatus?.name || (effectiveSchoolSlug ? effectiveSchoolSlug.replace(/-/g, " ") : "your school");
 
   useEffect(() => {
-    const roleParam = (searchParams.get("role") ?? searchParams.get("portal"))?.toUpperCase();
-    if (roleParam === "TEACHER") setActiveRole("TEACHER");
-    else if (roleParam === "STUDENT") setActiveRole("STUDENT");
-    else if (roleParam === "PARENT") setActiveRole("PARENT");
-    else if (roleParam === "SCHOOL_ADMIN" || roleParam === "ADMIN") setActiveRole("SCHOOL_ADMIN");
-  }, [searchParams]);
-
-  useEffect(() => {
     if (effectiveSchoolSlug) {
       apiClient
         .get(`/public/tenant/slug/${encodeURIComponent(effectiveSchoolSlug)}`)
@@ -67,44 +48,53 @@ export default function LoginPage() {
             toast.warning(`Note: ${res.data.name} is currently offline.`, {
               action: {
                 label: "View Notice",
-                onClick: () => navigate(hostSlug ? "/offline" : `/${effectiveSchoolSlug}/offline`),
+                onClick: () => navigate(buildTenantPath("/offline", effectiveSchoolSlug)),
               },
             });
           }
         })
         .catch(() => {});
     }
-  }, [effectiveSchoolSlug, hostSlug, navigate]);
-
-  const handleRoleChange = (role: PortalRole) => {
-    setOtpStep(false);
-    setOtpCode("");
-    setLoginChallengeId("");
-    setActiveRole(role);
-    setSearchParams({ role: role.toLowerCase() }, { replace: true });
-  };
+  }, [effectiveSchoolSlug, navigate]);
 
   const completeLogin = (user: any, accessToken: string) => {
+    if (user?.role === "SUPER_ADMIN") {
+      if (hostSlug) {
+        toast.error("Super Admin accounts must sign in on the main platform domain.");
+        return;
+      }
+      login(accessToken, user);
+      toast.success(`Welcome back, ${user.name}!`);
+      navigate("/super-admin", { replace: true });
+      return;
+    }
+
+    if (
+      effectiveSchoolSlug &&
+      user?.schoolSlug &&
+      user.schoolSlug.toLowerCase() !== effectiveSchoolSlug.toLowerCase()
+    ) {
+      toast.error("This account belongs to another school and cannot sign in here.");
+      return;
+    }
+
     if (user?.role === "STUDENT" && user?.mustChangePassword) {
       setAccessToken(accessToken);
       setFirstLoginUser(user);
       setFirstLoginCurrentPassword(password);
       return;
     }
-    if (activeRole === "TEACHER" && user.role !== "TEACHER") { toast.error("Access Denied: This portal is strictly for Teachers. Please select School Admin or Student LMS tab above."); return; }
-    if (activeRole === "STUDENT" && user.role !== "STUDENT") { toast.error("Access Denied: This portal is strictly for Students. Please select the correct tab above."); return; }
-    if (activeRole === "PARENT" && user.role !== "PARENT") { toast.error("Access Denied: This portal is strictly for Parents."); return; }
-    if (activeRole === "SCHOOL_ADMIN" && !["SCHOOL_ADMIN", "ADMIN", "SUPER_ADMIN", "IT_ADMIN", "ACCOUNTANT", "HR_MANAGER", "RECEPTIONIST", "LIBRARIAN"].includes(user.role)) { toast.error("Access Denied: This portal is strictly for School Staff and Administrators."); return; }
+
     login(accessToken, user);
     toast.success(`Welcome back, ${user.name}!`);
     const slug = user.schoolSlug || effectiveSchoolSlug || "school";
-    if (user.role === "PARENT") navigate(`/${slug}/parent-portal`, { replace: true });
-    else if (user.role === "STUDENT") navigate(`/${slug}/student-portal`, { replace: true });
-    else if (user.role === "TEACHER") navigate(`/${slug}/teacher/classes`, { replace: true });
-    else if (user.role === "ACCOUNTANT") navigate(`/${slug}/finance`, { replace: true });
-    else if (user.role === "HR_MANAGER") navigate(`/${slug}/staff`, { replace: true });
-    else if (user.role === "RECEPTIONIST") navigate(`/${slug}/students`, { replace: true });
-    else if (user.activationStatus === "ACTIVE") navigate(`/${slug}/dashboard`, { replace: true });
+    if (user.role === "PARENT") navigate(buildTenantPath("/parent-portal", slug), { replace: true });
+    else if (user.role === "STUDENT") navigate(buildTenantPath("/student-portal", slug), { replace: true });
+    else if (user.role === "TEACHER") navigate(buildTenantPath("/teacher/classes", slug), { replace: true });
+    else if (user.role === "ACCOUNTANT") navigate(buildTenantPath("/finance", slug), { replace: true });
+    else if (user.role === "HR_MANAGER") navigate(buildTenantPath("/staff", slug), { replace: true });
+    else if (user.role === "RECEPTIONIST") navigate(buildTenantPath("/students", slug), { replace: true });
+    else if (user.activationStatus === "ACTIVE") navigate(buildTenantPath("/dashboard", slug), { replace: true });
     else { toast.info("Your school portal is locked until approval. You can continue from onboarding."); navigate("/onboarding", { replace: true }); }
   };
 
@@ -118,7 +108,7 @@ export default function LoginPage() {
       setAccessToken(null);
       toast.success("Password updated. Sign in again with your new password.");
       const slug = firstLoginUser.schoolSlug || effectiveSchoolSlug || "school";
-      navigate(hostSlug ? "/login?role=student" : `/${slug}/login?role=student`, { replace: true });
+      navigate(buildTenantPath("/login", slug), { replace: true });
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Unable to update your password. Check your current password and try again.");
     } finally { setLoading(false); }
@@ -146,7 +136,6 @@ export default function LoginPage() {
         email: loginIdentifier,
         password,
         schoolSlug: effectiveSchoolSlug,
-        portalRole: activeRole,
       });
 
       if (res.data?.verificationRequired) {
@@ -162,72 +151,14 @@ export default function LoginPage() {
       if (data?.isSchoolOffline) {
         const slug = data.school?.slug || effectiveSchoolSlug || "school";
         toast.error(data.message || "This school is currently offline or suspended.");
-        navigate(hostSlug ? "/offline" : `/${slug}/offline`, { replace: true });
+        navigate(buildTenantPath("/offline", slug), { replace: true });
         return;
       }
-      toast.error(err.response?.data?.message || "Invalid Login ID or password. Please verify your credentials and selected portal role.");
+      toast.error(err.response?.data?.message || "Invalid Login ID or password. Please verify your credentials.");
     } finally {
       setLoading(false);
     }
   };
-
-  const roleConfigs = {
-    SCHOOL_ADMIN: {
-      badge: "School Admin",
-      badgeColor: "bg-cyan-50 text-cyan-700 border-cyan-200",
-      accentGradient: "from-cyan-500 to-blue-600",
-      btnGradient: "from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700",
-      btnShadow: "shadow-cyan-500/25",
-      icon: School,
-      title: "School Admin Portal",
-      subtitle: "Institutional administration, staff and academic governance",
-      placeholder: "Admin Login ID or registered email",
-      helpText: "School Admins: Use your assigned Admin Login ID or registered email address.",
-      btnText: "Sign In as School Admin",
-    },
-    TEACHER: {
-      badge: "Teacher Faculty",
-      badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200",
-      accentGradient: "from-emerald-500 to-teal-600",
-      btnGradient: "from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700",
-      btnShadow: "shadow-emerald-500/25",
-      icon: Users,
-      title: "Teacher Faculty Portal",
-      subtitle: "Classes, student records, marks entry, homework & attendance",
-      placeholder: "Teacher Login ID, Employee No or registered email",
-      helpText: "Teachers: Use your assigned Teacher Login ID, Employee Code, or registered email.",
-      btnText: "Sign In to Teacher Portal",
-    },
-    PARENT: {
-      badge: "Parent Portal",
-      badgeColor: "bg-violet-50 text-violet-700 border-violet-200",
-      accentGradient: "from-violet-500 to-purple-600",
-      btnGradient: "from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700",
-      btnShadow: "shadow-violet-500/25",
-      icon: Users,
-      title: "Parent Portal",
-      subtitle: "Track your children’s attendance, results, homework and fees",
-      placeholder: "Parent registered email or phone",
-      helpText: "Parents: Use the email address or phone login provided by your school.",
-      btnText: "Sign In to Parent Portal",
-    },
-    STUDENT: {
-      badge: "Student LMS",
-      badgeColor: "bg-indigo-50 text-indigo-700 border-indigo-200",
-      accentGradient: "from-indigo-500 via-purple-600 to-violet-600",
-      btnGradient: "from-indigo-500 via-purple-600 to-violet-600 hover:from-indigo-600 hover:to-violet-700",
-      btnShadow: "shadow-indigo-500/25",
-      icon: GraduationCap,
-      title: "Student LMS Portal",
-      subtitle: "View exam results, daily homework, attendance, fees & timetable",
-      placeholder: "Student Login ID, Admission No or registered email",
-      helpText: "Students: Use your Student Login ID, Admission No, or registered email.",
-      btnText: "Sign In to Student LMS",
-    },
-  };
-
-  const currentConfig = roleConfigs[activeRole];
-  const ConfigIcon = currentConfig.icon;
 
   return (
     <div className="relative min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 text-slate-900 selection:bg-cyan-500/20">
@@ -252,10 +183,10 @@ export default function LoginPage() {
           </span>
         </Link>
         <Link
-          to={`/school-login?role=${activeRole.toLowerCase()}`}
+          to={hostSlug ? "/" : "/school-login"}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
         >
-          <ArrowLeft size={15} /> Back to Schools
+          <ArrowLeft size={15} /> {hostSlug ? "Back to School Website" : "Back to Schools"}
         </Link>
       </header>
 
@@ -269,7 +200,7 @@ export default function LoginPage() {
         >
           {/* School Header Badge / Identity */}
           <div className="mb-6 text-center">
-            {urlSchoolSlug && (
+            {effectiveSchoolSlug && (
               <div className="mb-4 flex flex-col items-center justify-center gap-2.5">
                 {schoolStatus?.logoUrl ? (
                   <img
@@ -293,25 +224,15 @@ export default function LoginPage() {
               </div>
             )}
 
-            <div
-              className={`mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${currentConfig.accentGradient} text-2xl font-black text-white shadow-xl ${currentConfig.btnShadow}`}
-            >
-              <ConfigIcon size={26} className="text-white" />
-            </div>
-
-            <div
-              className={`mb-2.5 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-[11px] font-black uppercase tracking-[.18em] ${currentConfig.badgeColor}`}
-            >
-              <ShieldCheck size={13} /> {currentConfig.badge}
+            <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-cyan-200 bg-cyan-50 px-3.5 py-1 text-[11px] font-black uppercase tracking-[.18em] text-cyan-700">
+              <ShieldCheck size={13} /> Unified School Sign In
             </div>
 
             <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
-              {currentConfig.title}
+              Sign in to {schoolName}
             </h1>
             <p className="mt-1 text-xs text-slate-500">
-              {urlSchoolSlug
-                ? "Secure sign in to your school workspace"
-                : "Sign in to your SchoolOS workspace"}
+              One login for School Admin, Teachers, Students, Parents &amp; Staff
             </p>
           </div>
 
@@ -323,7 +244,7 @@ export default function LoginPage() {
                 <span className="truncate font-semibold">This school is currently offline by admin.</span>
               </div>
               <Link
-                to={`/${urlSchoolSlug}/offline`}
+                to={buildTenantPath("/offline", effectiveSchoolSlug)}
                 className="shrink-0 font-bold underline hover:text-amber-950"
               >
                 View Notice
@@ -331,72 +252,17 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Four portal selector tabs */}
-          <div className="mb-5 grid grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1.5 shadow-sm">
-            <button
-              type="button"
-              onClick={() => handleRoleChange("SCHOOL_ADMIN")}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all ${
-                activeRole === "SCHOOL_ADMIN"
-                  ? "bg-white text-cyan-700 border border-cyan-200 shadow-sm font-black"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-              }`}
-            >
-              <School size={14} />
-              <span>Admin</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleRoleChange("TEACHER")}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all ${
-                activeRole === "TEACHER"
-                  ? "bg-white text-emerald-700 border border-emerald-200 shadow-sm font-black"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-              }`}
-            >
-              <Users size={14} />
-              <span>Teacher</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleRoleChange("STUDENT")}
-              className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition-all ${
-                activeRole === "STUDENT"
-                  ? "bg-white text-indigo-700 border border-indigo-200 shadow-sm font-black"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-              }`}
-            >
-              <GraduationCap size={14} />
-              <span>Student LMS</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleRoleChange("PARENT")}
-              className={`flex items-center justify-center gap-1 rounded-xl py-2.5 text-[11px] font-bold transition-all ${
-                activeRole === "PARENT"
-                  ? "bg-white text-violet-700 border border-violet-200 shadow-sm font-black"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60"
-              }`}
-            >
-              <Users size={14} />
-              <span>Parent</span>
-            </button>
-          </div>
-
           {/* Main Login Card */}
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
-            {/* Role Header Banner */}
-            <div className={`bg-gradient-to-r ${currentConfig.accentGradient} px-6 py-4 text-white`}>
+            {/* Portal Header Banner */}
+            <div className="bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-4 text-white">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 shadow-inner">
-                  <ConfigIcon size={20} className="text-white" />
+                  <School size={20} className="text-white" />
                 </div>
                 <div>
-                  <p className="text-sm font-black text-white">{currentConfig.title}</p>
-                  <p className="text-[11px] text-white/80">{currentConfig.subtitle}</p>
+                  <p className="text-sm font-black text-white">SchoolOS Portal Login</p>
+                  <p className="text-[11px] text-white/80">Your role and workspace are detected automatically after sign in</p>
                 </div>
               </div>
             </div>
@@ -441,11 +307,7 @@ export default function LoginPage() {
                 <>
               <div className="space-y-2">
                 <label className="text-xs font-black uppercase tracking-[.14em] text-slate-700">
-                  {activeRole === "TEACHER"
-                    ? "Teacher Login ID / Employee No / Gmail"
-                    : activeRole === "STUDENT"
-                    ? "Student Admission No / B-Form / Login ID"
-                    : "School Admin Email"}
+                  Email, Login ID, Admission No, or Phone
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={17} />
@@ -455,11 +317,13 @@ export default function LoginPage() {
                     required
                     autoFocus
                     autoComplete="username"
-                    placeholder={currentConfig.placeholder}
+                    placeholder="Enter your email, Login ID, Admission No, or phone"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/80 py-3.5 pl-11 pr-4 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-cyan-500 focus:bg-white focus:ring-4 focus:ring-cyan-500/10"
                   />
                 </div>
-                <p className="text-[11px] leading-5 text-slate-500">{currentConfig.helpText}</p>
+                <p className="text-[11px] leading-5 text-slate-500">
+                  Use your registered school email, Login ID, Admission No, or parent phone number.
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -499,10 +363,10 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className={`flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r ${currentConfig.btnGradient} py-3.5 text-sm font-black text-white shadow-lg ${currentConfig.btnShadow} transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60`}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-600 hover:to-blue-700 py-3.5 text-sm font-black text-white shadow-lg shadow-cyan-500/25 transition hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading ? <Loader2 size={18} className="animate-spin" /> : <ArrowRight size={18} />}
-                {loading ? (otpStep ? "Verifying Code..." : "Checking Credentials...") : (otpStep ? "Verify & Sign In" : currentConfig.btnText)}
+                {loading ? (otpStep ? "Verifying Code..." : "Checking Credentials...") : (otpStep ? "Verify & Sign In" : "Sign In")}
               </button>
             </form>
             )}

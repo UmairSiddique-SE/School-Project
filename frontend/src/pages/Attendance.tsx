@@ -8,7 +8,7 @@ import {
   FileText, RotateCcw, X, ShieldCheck, RefreshCw, Printer, Sparkles,
   BookOpen, Plus
 } from 'lucide-react';
-import apiClient from '@/api/apiClient';
+import apiClient, { buildTenantPath } from '@/api/apiClient';
 import { toast } from 'sonner';
 import Modal from '@/component/ui/Modal';
 
@@ -599,7 +599,7 @@ export default function Attendance() {
             </select>
           ) : (
             <button
-              onClick={() => navigate(`/${schoolSlug}/classes`)}
+              onClick={() => navigate(buildTenantPath('/classes', schoolSlug))}
               className="px-3 py-1.5 rounded-xl border border-dashed border-primary text-primary text-xs font-bold flex items-center gap-1.5"
             >
               <Plus size={14} /> Create Section in Classes
@@ -682,7 +682,7 @@ export default function Attendance() {
             There are currently no students enrolled in {selectedClassData?.className} — {selectedClassData?.name}. Enroll students to record daily roll call.
           </p>
           <button
-            onClick={() => navigate(`/${schoolSlug}/students`)}
+            onClick={() => navigate(buildTenantPath('/students', schoolSlug))}
             className="mt-4 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold inline-flex items-center gap-1.5"
           >
             <Plus size={14} /> Enroll Students

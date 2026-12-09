@@ -31,7 +31,7 @@ export function buildSchoolPortalUrls(
   const isPlatformRoot = Boolean(normalizedRoot) &&
     (appHostname === normalizedRoot || appHostname === `www.${normalizedRoot}`);
   const schoolOrigin = isPlatformRoot ? `https://${slug}.${normalizedRoot}` : appUrl;
-  const loginPath = `/school-login/${slug}`;
+  const loginPath = isPlatformRoot ? '/login' : `/school-login/${slug}`;
 
   return {
     schoolUrl: isPlatformRoot ? schoolOrigin : `${appUrl}/school/${slug}`,

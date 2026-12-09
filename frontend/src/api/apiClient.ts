@@ -29,6 +29,14 @@ export const getHostTenantSlug = (): string | null => {
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reserved.has(hostSlug) ? hostSlug : null;
 };
 
+export const buildTenantPath = (path: string, schoolSlug?: string | null): string => {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  if (getHostTenantSlug()) return normalizedPath;
+  const slug = schoolSlug?.trim().toLowerCase();
+  if (!slug) return normalizedPath;
+  return `/${slug}${normalizedPath}`;
+};
+
 export const getCurrentTenantSlug = (): string | null => {
   if (typeof window === "undefined") return null;
 

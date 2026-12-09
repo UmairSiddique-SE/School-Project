@@ -104,7 +104,7 @@ export class AuthService {
     // Parent contact numbers live on the Parent profile rather than
     // necessarily on User.phone. Resolve them only inside an explicitly
     // selected school, and reject ambiguous matches instead of guessing.
-    if (!user && requestedRole === 'PARENT' && rawIdentifier && targetSchoolId) {
+    if (!user && (!requestedRole || requestedRole === 'PARENT') && rawIdentifier && targetSchoolId) {
       const parentPhoneDigits = rawIdentifier.replace(/\D/g, '');
       const parentPhoneCandidates = new Set<string>([rawIdentifier]);
       if (!rawIdentifier.includes('@') && parentPhoneDigits.length >= 10) {

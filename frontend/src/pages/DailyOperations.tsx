@@ -6,7 +6,7 @@ import {
   ArrowUpRight, Plus, Printer, RefreshCw, WalletCards, NotebookTabs,
   Phone, MapPin, X, LogOut, Ticket
 } from 'lucide-react';
-import apiClient from '@/api/apiClient';
+import apiClient, { buildTenantPath } from '@/api/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 
@@ -501,7 +501,7 @@ export default function DailyOperations() {
                   </p>
                 </div>
                 <button
-                  onClick={() => navigate(`/${schoolSlug}/attendance`)}
+                  onClick={() => navigate(buildTenantPath('/attendance', schoolSlug))}
                   className="inline-flex items-center gap-1 text-xs font-bold text-cyan-500 hover:underline"
                 >
                   Full Attendance Sheet <ArrowUpRight size={14} />
@@ -524,7 +524,7 @@ export default function DailyOperations() {
                     </div>
 
                     <button
-                      onClick={() => navigate(`/${schoolSlug}/attendance?sectionId=${sec.id}`)}
+                      onClick={() => navigate(buildTenantPath(`/attendance?sectionId=${sec.id}`, schoolSlug))}
                       className="px-3 py-1.5 rounded-xl text-[10px] font-bold bg-cyan-500/10 text-cyan-500 border border-cyan-500/20 hover:bg-cyan-500/20 transition"
                     >
                       Mark Sheet
@@ -541,7 +541,7 @@ export default function DailyOperations() {
                   <Bell size={16} className="text-amber-500" /> Today's Notices
                 </h3>
                 <button
-                  onClick={() => navigate(`/${schoolSlug}/academics/announcements`)}
+                  onClick={() => navigate(buildTenantPath('/notices', schoolSlug))}
                   className="text-xs font-bold text-amber-500 hover:underline"
                 >
                   Notice Board
@@ -584,7 +584,7 @@ export default function DailyOperations() {
                 <p className="text-xs text-slate-500 dark:text-muted-foreground">Live student tuition and admission collections</p>
               </div>
               <button
-                onClick={() => navigate(`/${schoolSlug}/finance`)}
+                onClick={() => navigate(buildTenantPath('/finance', schoolSlug))}
                 className="inline-flex items-center gap-1 text-xs font-bold text-cyan-500 hover:underline"
               >
                 Open Fee Management <ArrowUpRight size={14} />
@@ -758,7 +758,7 @@ export default function DailyOperations() {
               </p>
             </div>
             <button
-              onClick={() => navigate(`/${schoolSlug}/transport`)}
+              onClick={() => navigate(buildTenantPath('/transport', schoolSlug))}
               className="inline-flex items-center gap-2 rounded-2xl bg-purple-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-purple-500 shadow-md"
             >
               <Bus size={15} /> Transport Dashboard
