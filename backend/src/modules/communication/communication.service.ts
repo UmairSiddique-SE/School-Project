@@ -63,7 +63,7 @@ export class CommunicationService {
       where: { id: student.sectionId, teacherId: teacher.id, deletedAt: null, class: { schoolId, deletedAt: null } },
       select: { id: true },
     });
-    if (!assignedSection && user.role !== 'SCHOOL_ADMIN') {
+    if (!assignedSection) {
       throw new ForbiddenException('The selected teacher is not assigned to this student.');
     }
 
