@@ -86,7 +86,7 @@ export default function Parents() {
   const withChildren = parents.filter((p) => (p.students?.length || 0) > 0).length;
 
   const lookupParentByCnic = async () => {
-    if (!/^\\d{5}-?\\d{7}-?\\d$/.test(lookupCnic.replace(/\\s/g, ''))) {
+    if (!/^\d{5}-?\d{7}-?\d$/.test(lookupCnic.replace(/\s/g, ''))) {
       toast.error('Enter a valid 13-digit CNIC (with or without dashes).');
       return;
     }
