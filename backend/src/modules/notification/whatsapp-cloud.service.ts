@@ -63,8 +63,10 @@ export class WhatsAppCloudService {
     schoolId: string,
     cfg: { phoneNumberId?: string; accessToken?: string; isEnabled: boolean },
   ) {
+    if (typeof cfg.isEnabled !== 'boolean') throw new BadRequestException('WhatsApp enabled status must be a boolean.');
     const phoneNumberId = cfg.phoneNumberId?.trim();
     const accessToken = cfg.accessToken?.trim();
+    if (accessToken && (accessToken.length < 20 || accessToken.length > 4096)) throw new BadRequestException('WhatsApp access token length is invalid.');
     if (phoneNumberId && !/^\d{5,30}$/.test(phoneNumberId)) {
       throw new BadRequestException('WhatsApp Phone Number ID must contain digits only.');
     }
