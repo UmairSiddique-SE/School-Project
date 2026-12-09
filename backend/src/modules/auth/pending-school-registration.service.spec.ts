@@ -83,7 +83,7 @@ describe('PendingSchoolRegistrationService', () => {
 
     expect(prisma.pendingSchoolRegistration.findUnique).toHaveBeenCalledWith({
       where: { schoolSlug: 'green-valley' },
-      select: { id: true },
+      select: { id: true, adminEmail: true },
     });
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
