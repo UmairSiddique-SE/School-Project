@@ -225,11 +225,12 @@ export class AdminService {
   }
 
   async changePlan(id: string, planKey: string, _actor?: any) {
-    if (planKey !== 'PROFESSIONAL') {
-      throw new BadRequestException('SchoolOS offers one subscription plan: Professional.');
+    const allowedPlans = new Set(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM']);
+    if (!allowedPlans.has(planKey)) {
+      throw new BadRequestException('Please select an active SchoolOS subscription plan.');
     }
-    const plan = await this.prisma.platformPlan.findFirst({ where: { planKey: 'PROFESSIONAL', isActive: true } });
-    if (!plan) throw new NotFoundException('The Professional plan is currently unavailable');
+    const plan = await this.prisma.platformPlan.findFirst({ where: { planKey, isActive: true } });
+    if (!plan) throw new NotFoundException('The selected SchoolOS plan is currently unavailable');
     return this.prisma.subscription.update({ where: { schoolId: id }, data: { plan: plan.planKey, amount: plan.price, currency: plan.currency, status: 'ACTIVE' } });
   }
 
