@@ -840,6 +840,8 @@ export class PeopleService {
   }
 
   async getPayrolls(schoolId: string, month?: number, year?: number) {
+    if (month !== undefined && (!Number.isInteger(month) || month < 1 || month > 12)) throw new BadRequestException('Month must be between 1 and 12.');
+    if (year !== undefined && (!Number.isInteger(year) || year < 2000 || year > 2200)) throw new BadRequestException('Enter a valid payroll year.');
     return this.prisma.payroll.findMany({
       where: {
         schoolId,
@@ -984,7 +986,9 @@ export class PeopleService {
     }
     const startDate = new Date(dto.startDate);
     const endDate = new Date(dto.endDate);
-    if (!dto.type?.trim() || !dto.reason?.trim()) throw new BadRequestException('Leave type and reason are required.');
+    const leaveType = String(dto.type || '').trim().toUpperCase();
+    if (!['CASUAL', 'SICK', 'ANNUAL', 'EMERGENCY', 'MATERNITY', 'PATERNITY', 'OTHER'].includes(leaveType)) throw new BadRequestException('Select a valid leave type.');
+    if (!dto.reason?.trim() || dto.reason.trim().length > 2000) throw new BadRequestException('Leave reason is required and cannot exceed 2,000 characters.');
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
       throw new BadRequestException('Enter a valid leave date range.');
     }
@@ -997,7 +1001,7 @@ export class PeopleService {
       if (!teacher) throw new NotFoundException('Teacher not found in this school.');
     }
     return this.prisma.leaveRequest.create({
-      data: { schoolId, staffId: staffId || null, teacherId: teacherId || null, type: dto.type.trim(), startDate, endDate, reason: dto.reason.trim(), status: 'PENDING' },
+      data: { schoolId, staffId: staffId || null, teacherId: teacherId || null, type: leaveType, startDate, endDate, reason: dto.reason.trim(), status: 'PENDING' },
     });
   }
 
