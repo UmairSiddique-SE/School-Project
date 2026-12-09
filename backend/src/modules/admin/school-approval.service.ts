@@ -54,7 +54,7 @@ export class SchoolApprovalService {
     }
 
     if (action === 'REJECTED') {
-      return this.prisma.$transaction(async (tx) => {
+      const rejectedRequest = await this.prisma.$transaction(async (tx) => {
         const updated = await tx.schoolRequest.update({
           where: { id },
           data: { status: 'REJECTED', reviewNotes: reviewNotes || null, reviewedBy: reviewedBy || 'Super Admin', reviewedAt: new Date() },
@@ -70,6 +70,16 @@ export class SchoolApprovalService {
         }
         return updated;
       });
+      try {
+        await this.mailService.sendSchoolRegistrationRejected(
+          request.email,
+          request.schoolName,
+          reviewNotes,
+        );
+      } catch (error) {
+        this.logger.error(`School registration rejection email could not be sent: ${error instanceof Error ? error.message : 'Unknown mail error'}`);
+      }
+      return rejectedRequest;
     }
 
     if (!existingSchool) {
@@ -162,7 +172,7 @@ export class SchoolApprovalService {
       await this.mailService.sendSchoolApprovalEmail(
         request.email,
         existingSchool.name,
-        loginUrl,
+        schoolUrl,
       );
       approvalEmailSent = true;
     } catch (error) {

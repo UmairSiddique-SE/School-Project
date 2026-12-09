@@ -869,6 +869,32 @@ export class AuthService {
     } catch {
       // Payment remains safely recorded even if the email provider is temporarily unavailable.
     }
+    try {
+      const [superAdmins, schoolAdmin] = await Promise.all([
+        this.prisma.user.findMany({
+          where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null,  },
+          select: { email: true },
+        }),
+        this.prisma.user.findFirst({
+          where: { schoolId: dto.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null },
+          select: { email: true },
+        }),
+      ]);
+      const notifications = superAdmins
+        .filter((admin) => Boolean(admin.email))
+        .map((admin) => this.mailService.sendSuperAdminPaymentSubmitted(admin.email!, {
+          schoolName: school.name,
+          slug: school.slug,
+          adminEmail: schoolAdmin?.email || '',
+          amount: Number(plan.price),
+          plan: plan.name,
+          method,
+          reference: dto.reference?.trim() || null,
+        }));
+      await Promise.allSettled(notifications);
+    } catch {
+      // The submitted payment remains recorded even if admin notification delivery fails.
+    }
     return { ...payment, confirmationEmailSent };
   }
 

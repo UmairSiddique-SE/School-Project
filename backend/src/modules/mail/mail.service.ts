@@ -166,6 +166,96 @@ export class MailService {
     );
   }
 
+
+  async sendNewSchoolRegistrationAlert(
+    to: string,
+    details: { schoolName: string; slug: string; adminName: string; adminEmail: string; plan: string; city: string },
+  ): Promise<void> {
+    const safe = (value: string) => this.escapeHtml(value || "Not provided");
+    const schoolUrl = `https://${encodeURIComponent(details.slug)}.schoolos.click/`;
+    await this.sendMail(
+      to,
+      `SchoolOS — New school registration: ${details.schoolName}`,
+      `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0f172a"><h2>New school registration received</h2><p>A school has verified its email and completed the initial registration.</p><p><strong>School:</strong> ${safe(details.schoolName)}<br/><strong>School URL:</strong> <a href="${schoolUrl}">${schoolUrl}</a><br/><strong>Admin:</strong> ${safe(details.adminName)}<br/><strong>Admin email:</strong> ${safe(details.adminEmail)}<br/><strong>Plan:</strong> ${safe(details.plan)}<br/><strong>City:</strong> ${safe(details.city)}</p><p>Status: Waiting for payment (if paid plan) and Super Admin review.</p><p>Please open the Super Admin dashboard to review this registration.</p></div>`,
+      `New school registration: ${details.schoolName}\nURL: ${schoolUrl}\nAdmin: ${details.adminName} (${details.adminEmail})\nPlan: ${details.plan}\nCity: ${details.city}\nStatus: Pending review.`,
+    );
+  }
+
+  async sendSchoolRegistrationReceived(
+    to: string,
+    adminName: string,
+    schoolName: string,
+    slug: string,
+    plan: string,
+    requiresPayment: boolean,
+  ): Promise<void> {
+    const safeName = this.escapeHtml(adminName || "School Administrator");
+    const safeSchool = this.escapeHtml(schoolName);
+    const safePlan = this.escapeHtml(plan);
+    const schoolUrl = `https://${encodeURIComponent(slug)}.schoolos.click/`;
+    const nextStep = requiresPayment
+      ? "Your next step is to submit your plan payment and transaction reference or screenshot. Super Admin will review it after submission."
+      : "Your free registration is now waiting for Super Admin approval. We will email you when its status changes.";
+    await this.sendMail(
+      to,
+      `SchoolOS — ${schoolName} registration received`,
+      `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0f172a"><h2>Registration received</h2><p>Hello ${safeName},</p><p>We have received the verified registration for <strong>${safeSchool}</strong>.</p><p><strong>School website:</strong> <a href="${schoolUrl}">${schoolUrl}</a><br/><strong>Selected plan:</strong> ${safePlan}<br/><strong>Status:</strong> Waiting for next step / review.</p><p>${this.escapeHtml(nextStep)}</p><p>SchoolOS will email you when your registration or payment status changes.</p></div>`,
+      `Hello ${adminName}, we received the verified registration for ${schoolName}. Plan: ${plan}. URL: ${schoolUrl}. ${nextStep}`,
+    );
+  }
+
+
+  async sendSuperAdminPaymentSubmitted(
+    to: string,
+    details: { schoolName: string; slug: string; adminEmail: string; amount: number; plan: string; method: string; reference?: string | null },
+  ): Promise<void> {
+    const safe = (value: string) => this.escapeHtml(value || "Not provided");
+    const schoolUrl = `https://${encodeURIComponent(details.slug)}.schoolos.click/`;
+    const amount = new Intl.NumberFormat("en-PK").format(details.amount);
+    await this.sendMail(
+      to,
+      `SchoolOS — Payment submitted for review: ${details.schoolName}`,
+      `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0f172a"><h2>New school payment submitted</h2><p><strong>School:</strong> ${safe(details.schoolName)}<br/><strong>School URL:</strong> <a href="${schoolUrl}">${schoolUrl}</a><br/><strong>Admin email:</strong> ${safe(details.adminEmail)}<br/><strong>Plan:</strong> ${safe(details.plan)}<br/><strong>Amount:</strong> PKR ${amount}<br/><strong>Method:</strong> ${safe(details.method)}<br/><strong>Reference:</strong> ${safe(details.reference || "Screenshot submitted / no reference")}</p><p>Status: Waiting for Super Admin payment review.</p></div>`,
+      `Payment submitted for ${details.schoolName}. Admin: ${details.adminEmail}. Plan: ${details.plan}. Amount: PKR ${amount}. Method: ${details.method}. Reference: ${details.reference || "No reference"}.`,
+    );
+  }
+
+  async sendPaymentReviewUpdate(
+    to: string,
+    schoolName: string,
+    status: "APPROVED" | "REJECTED",
+    notes?: string | null,
+  ): Promise<void> {
+    const safeSchool = this.escapeHtml(schoolName);
+    const safeNotes = this.escapeHtml(notes?.trim() || "No additional notes were provided.");
+    const approved = status === "APPROVED";
+    const heading = approved ? "Payment verified" : "Payment needs attention";
+    const message = approved
+      ? "Your payment has been verified. Your school registration is still subject to final Super Admin approval."
+      : "Your payment was not approved. Please review the note below and submit a corrected payment proof.";
+    await this.sendMail(
+      to,
+      `SchoolOS — ${heading}: ${schoolName}`,
+      `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0f172a"><h2>${heading}</h2><p>School: <strong>${safeSchool}</strong></p><p>${message}</p><p><strong>Review note:</strong> ${safeNotes}</p></div>`,
+      `${heading}: ${schoolName}. ${message} Review note: ${notes || "No additional notes were provided."}`,
+    );
+  }
+
+  async sendSchoolRegistrationRejected(
+    to: string,
+    schoolName: string,
+    notes?: string | null,
+  ): Promise<void> {
+    const safeSchool = this.escapeHtml(schoolName);
+    const safeNotes = this.escapeHtml(notes?.trim() || "Please contact SchoolOS support for details.");
+    await this.sendMail(
+      to,
+      `SchoolOS — Registration update: ${schoolName}`,
+      `<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#0f172a"><h2>Registration not approved</h2><p>Your registration for <strong>${safeSchool}</strong> was not approved at this time.</p><p><strong>Review note:</strong> ${safeNotes}</p><p>Please contact SchoolOS support if you need clarification.</p></div>`,
+      `Your registration for ${schoolName} was not approved. Review note: ${notes || "Please contact SchoolOS support."}`,
+    );
+  }
+
   async sendSchoolApprovalEmail(to: string, schoolName: string, loginUrl: string): Promise<void> {
     const safeSchoolName = this.escapeHtml(schoolName);
     const safeLoginUrl = this.escapeHtml(loginUrl);

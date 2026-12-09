@@ -14,7 +14,7 @@ type CloudinaryUploadResponse = {
 
 @Injectable()
 export class MediaService {
-  private readonly allowedFormats = new Set(['image/jpeg', 'image/png']);
+  private readonly allowedFormats = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 
   constructor(private readonly config: ConfigService) {}
 
@@ -45,7 +45,7 @@ export class MediaService {
     if (!schoolId?.trim()) throw new BadRequestException('School ID is required');
 
     if (!this.allowedFormats.has(file.mimetype)) {
-      throw new BadRequestException('Only JPG and PNG images are allowed');
+      throw new BadRequestException('Only JPG, PNG, WEBP and AVIF images are allowed');
     }
 
     const safeCategory = String(category || 'general')
