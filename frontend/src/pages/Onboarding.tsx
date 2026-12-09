@@ -62,6 +62,7 @@ type OnboardingData = {
     isActive: boolean;
   } | null;
   supportWhatsapp?: string;
+  paymentDetails?: Record<string, string>;
 };
 
 function buildWhatsappUrl(rawNumber: string | undefined, message: string): string {
@@ -170,6 +171,9 @@ export default function Onboarding() {
 
   const paymentPending = data?.payment?.status === "PENDING";
   const paymentRejected = data?.payment?.status === "REJECTED";
+  const paymentPrefix = method === "JAZZCASH" ? "payment.jazzcash" : method === "EASYPAISA" ? "payment.easypaisa" : "payment.bank";
+  const paymentDetails = data?.paymentDetails || {};
+  const paymentQrUrl = paymentDetails[`${paymentPrefix}QrUrl`] || "";
   const isFreeTrial = Number(data?.plan?.price || 0) === 0;
   const active = data?.onboardingStatus === "ACTIVE";
   const waitingForActivation = Boolean(data && !active && (isFreeTrial || paymentPending));
@@ -451,6 +455,36 @@ export default function Onboarding() {
                         />
                       </label>
                     </div>
+
+                    <section className="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-black text-[#102b73] dark:text-white">Pay via {method === "JAZZCASH" ? "JazzCash" : method === "EASYPAISA" ? "Easypaisa" : "Bank Transfer"}</h3>
+                        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold text-cyan-700 dark:bg-white/10 dark:text-cyan-300">Official SchoolOS payment details</span>
+                      </div>
+                      {paymentQrUrl ? (
+                        <a href={paymentQrUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex max-w-full justify-center rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10">
+                          <img src={paymentQrUrl} alt={`${method} payment QR code`} className="max-h-64 max-w-full object-contain" />
+                        </a>
+                      ) : (
+                        <p className="mt-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+                          QR code has not been configured yet. Please contact SchoolOS support before making a payment.
+                        </p>
+                      )}
+                      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                        {(method === "JAZZCASH" || method === "EASYPAISA") ? (
+                          <>
+                            <div><p className="text-slate-500 dark:text-slate-400">Account name</p><p className="mt-0.5 break-words font-bold text-[#102b73] dark:text-white">{paymentDetails[`${paymentPrefix}AccountName`] || "Not configured"}</p></div>
+                            <div><p className="text-slate-500 dark:text-slate-400">Wallet number</p><p className="mt-0.5 break-all font-bold text-[#102b73] dark:text-white">{paymentDetails[`${paymentPrefix}AccountNumber`] || "Not configured"}</p></div>
+                          </>
+                        ) : (
+                          <>
+                            <div><p className="text-slate-500 dark:text-slate-400">Bank</p><p className="mt-0.5 break-words font-bold text-[#102b73] dark:text-white">{paymentDetails["payment.bankName"] || "Not configured"}</p></div>
+                            <div><p className="text-slate-500 dark:text-slate-400">Account title</p><p className="mt-0.5 break-words font-bold text-[#102b73] dark:text-white">{paymentDetails["payment.bankAccountTitle"] || "Not configured"}</p></div>
+                            <div className="sm:col-span-2"><p className="text-slate-500 dark:text-slate-400">Account number / IBAN</p><p className="mt-0.5 break-all font-bold text-[#102b73] dark:text-white">{paymentDetails["payment.bankAccountNumber"] || "Not configured"}</p></div>
+                          </>
+                        )}
+                      </div>
+                    </section>
 
                     <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-6 text-center transition hover:border-cyan-400 dark:border-white/15 dark:bg-black/20 dark:hover:border-cyan-400/50">
                       <Upload className="mx-auto text-cyan-600 dark:text-cyan-400" size={24} />
