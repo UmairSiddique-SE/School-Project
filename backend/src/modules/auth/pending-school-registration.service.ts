@@ -50,9 +50,11 @@ export class PendingSchoolRegistrationService {
 
   private endDate(start: Date, period: string) {
     const normalized = (period || '').trim().toLowerCase();
-    if (normalized.includes('trial')) {
-      return new Date(start.getTime() + 3 * DAY_MS);
+    if (normalized.includes('trial') && !/\d+\s*days?/.test(normalized)) {
+      return new Date(start.getTime() + DAY_MS);
     }
+    const days = normalized.match(/(\d+)\s*days?/);
+    if (days) return new Date(start.getTime() + Number(days[1]) * DAY_MS);
     if (normalized.includes('forever') || normalized.includes('unlimited')) {
       return new Date(FOREVER_DATE);
     }
@@ -90,9 +92,13 @@ export class PendingSchoolRegistrationService {
       throw new BadRequestException('This school URL is reserved by SchoolOS. Please choose a different subdomain.');
     }
     const adminEmail = dto.adminEmail.trim().toLowerCase();
-    // Never trust the client-selected plan for public registration.
-    // SchoolOS currently exposes Professional as the single public subscription.
-    const planKey = 'PROFESSIONAL';
+    // Only the three platform-managed public plans may be selected by applicants.
+    const allowedPlanKeys = new Set(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM']);
+    const requestedPlan = String(dto.requestedPlan || 'PROFESSIONAL').trim().toUpperCase();
+    if (!allowedPlanKeys.has(requestedPlan)) {
+      throw new BadRequestException('Please choose one of the available SchoolOS plans.');
+    }
+    const planKey = requestedPlan;
 
     const plan = await this.prisma.platformPlan.findUnique({
       where: { planKey },
