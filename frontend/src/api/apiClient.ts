@@ -62,7 +62,7 @@ export const normalizePublicPlans = (data: unknown) => {
         ...plan,
         planKey,
         name: fallbackNames[planKey],
-        price: Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : fallbackPrices[planKey],
+        price: plan?.price !== null && plan?.price !== undefined && String(plan.price).trim() !== "" && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : fallbackPrices[planKey],
         period: String(plan?.period || "").trim() || fallbackPeriods[planKey],
       };
     })
