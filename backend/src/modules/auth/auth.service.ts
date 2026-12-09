@@ -778,6 +778,16 @@ export class AuthService {
         'Payment screenshot must be 2 MB or smaller',
       );
     const payment = await this.prisma.$transaction(async (tx) => {
+      // Serialize onboarding payment submissions for this school. Without a
+      // row lock, two concurrent transactions can both observe no pending
+      // payment and create duplicate review records.
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "School"
+        WHERE "id" = ${dto.schoolId}
+        FOR UPDATE
+      `;
+
       const pendingPayment = await tx.onboardingPayment.findFirst({
         where: { schoolId: dto.schoolId, status: 'PENDING' },
         select: { id: true },
