@@ -14,7 +14,7 @@ type CloudinaryUploadResponse = {
 
 @Injectable()
 export class MediaService {
-  private readonly allowedFormats = new Set(['image/jpeg', 'image/png']);
+  private readonly allowedFormats = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/avif']);
 
   constructor(private readonly config: ConfigService) {}
 
