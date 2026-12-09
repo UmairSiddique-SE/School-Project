@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Activity, Award, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText } from 'lucide-react';
+import { Activity, Award, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import apiClient from '@/api/apiClient';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -39,6 +39,7 @@ const NAV: NavGroup[] = [
     { label: 'Attendance', path: '/attendance', icon: NotebookTabs, roles: ['SCHOOL_ADMIN', 'TEACHER', 'HR_MANAGER'] },
     { label: 'Leave Management', path: '/leave-management', icon: CalendarDays, roles: ['SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'ACCOUNTANT', 'IT_ADMIN', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Payroll', path: '/payroll', icon: WalletCards, roles: ['SCHOOL_ADMIN', 'HR_MANAGER', 'ACCOUNTANT'] },
+    { label: 'Messages', path: '/communication', icon: MessageCircle, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Fees & Finance', path: '/finance', icon: WalletCards, roles: ['SCHOOL_ADMIN', 'ACCOUNTANT'] },
     { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Transport', path: '/transport', icon: Bus, roles: ['SCHOOL_ADMIN', 'TEACHER', 'RECEPTIONIST'] },
