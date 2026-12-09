@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { clearAccessToken, getAccessToken, normalizePublicPlans, setAccessToken } from "./apiClient";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { clearAccessToken, getAccessToken, getCurrentTenantSlug, normalizePublicPlans, setAccessToken } from "./apiClient";
 
 afterEach(() => {
   clearAccessToken();
@@ -42,5 +42,53 @@ describe("public subscription plan normalization", () => {
       expect.objectContaining({ planKey: "FREE_TRIAL", price: 0, period: "1 day" }),
       expect.objectContaining({ planKey: "PREMIUM", price: 5000, period: "per month" }),
     ]);
+  });
+});
+
+describe("tenant slug detection", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const setPath = (pathname: string, hostname = "schoolos.click") => {
+    vi.stubGlobal("window", {
+      location: { hostname, pathname },
+      sessionStorage: { getItem: () => null },
+    });
+  };
+
+  it.each([
+    "/dashboard",
+    "/students",
+    "/teachers",
+    "/parents",
+    "/finance",
+    "/attendance",
+    "/notices",
+    "/settings",
+    "/reports",
+  ])("does not mistake root compatibility route %s for a tenant", (pathname) => {
+    setPath(pathname);
+    expect(getCurrentTenantSlug()).toBeNull();
+  });
+
+  it("resolves a real school slug from its nested portal path", () => {
+    setPath("/umair-high-school/dashboard");
+    expect(getCurrentTenantSlug()).toBe("umair-high-school");
+  });
+
+  it("resolves a school slug from the public school path", () => {
+    setPath("/school/umair-high-school");
+    expect(getCurrentTenantSlug()).toBe("umair-high-school");
+  });
+
+  it("resolves a school slug from the school login path", () => {
+    setPath("/school-login/umair-high-school");
+    expect(getCurrentTenantSlug()).toBe("umair-high-school");
+  });
+
+  it("prefers the tenant subdomain over the current path", () => {
+    setPath("/dashboard", "umair-high-school.schoolos.click");
+    expect(getCurrentTenantSlug()).toBe("umair-high-school");
   });
 });

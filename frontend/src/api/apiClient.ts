@@ -18,7 +18,7 @@ export const clearAccessToken = () => {
 
 export const getAccessToken = () => accessToken;
 
-const getCurrentTenantSlug = (): string | null => {
+export const getCurrentTenantSlug = (): string | null => {
   if (typeof window === "undefined") return null;
 
   const hostname = window.location.hostname.toLowerCase();
@@ -30,7 +30,16 @@ const getCurrentTenantSlug = (): string | null => {
   }
 
   const segments = window.location.pathname.split("/").filter(Boolean);
-  const reservedPaths = new Set(["portal", "login", "register-school", "admin-login", "admin", "onboarding", "super-admin", "404", "school-offline"]);
+  // Root-level compatibility routes redirect into a school portal; they are not tenant slugs.
+  // Sending e.g. "dashboard" as X-SchoolOS-Tenant causes the backend to correctly reject the request.
+  const reservedPaths = new Set([
+    "www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin",
+    "school-login", "register-school", "register", "admin-login", "onboarding", "404", "school-offline",
+    "dashboard", "daily-operations", "students", "parents", "teachers", "staff", "homework", "exams",
+    "timetable", "notices", "transport", "reports", "subscription", "attendance", "notifications",
+    "finance", "settings", "buildings", "student-portal", "parent-portal", "google-classroom",
+    "privacy-policy", "terms-of-service", "forgot-password", "reset-password", "unauthorized",
+  ]);
   const pathSlug = segments[0] === "school-login" || segments[0] === "school" ? segments[1] : segments[0];
   if (!pathSlug || reservedPaths.has(pathSlug)) return null;
   return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(pathSlug) ? pathSlug : null;
