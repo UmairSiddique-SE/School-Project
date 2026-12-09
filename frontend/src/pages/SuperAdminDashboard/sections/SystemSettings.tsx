@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Settings, Shield, Globe, Server, Mail, Bell, Loader2, Check, AlertTriangle } from 'lucide-react';
+import { Settings, Shield, Globe, Server, Mail, Bell, Loader2, Check, AlertTriangle, WalletCards } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 
@@ -22,6 +22,7 @@ const categoryMeta: Record<string, { title: string; icon: React.ComponentType<an
   email: { title: 'Email / SMTP', icon: Mail, iconColor: 'text-emerald-400' },
   notifications: { title: 'Notifications', icon: Bell, iconColor: 'text-amber-400' },
   server: { title: 'Server & Security', icon: Server, iconColor: 'text-red-400' },
+  payment: { title: 'School Registration Payment QR', icon: WalletCards, iconColor: 'text-emerald-400' },
 };
 
 const dangerKeys = ['platform.maintenance', 'server.ipWhitelist'];
@@ -92,7 +93,7 @@ export default function SystemSettings() {
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h2 className="text-2xl font-black text-foreground">System Settings</h2>
-          <p className="text-muted-foreground text-sm mt-1">Configure platform-wide behaviour, email, and security</p>
+          <p className="text-muted-foreground text-sm mt-1">Configure platform-wide behaviour, payment QR codes, email, and security</p>
           {Object.keys(pending).length > 0 && (
             <p className="text-xs text-amber-400 mt-1">{Object.keys(pending).length} unsaved change(s)</p>
           )}
