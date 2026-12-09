@@ -87,6 +87,7 @@ describe('AuthService refresh token validation', () => {
 
 describe('AuthService new-device login OTP', () => {
   const prisma = {
+    $queryRaw: jest.fn().mockResolvedValue([{ attempts: 1 }]),
     loginOtpChallenge: {
       findUnique: jest.fn(),
       update: jest.fn().mockResolvedValue({}),
@@ -237,6 +238,7 @@ describe('AuthService new-device login OTP', () => {
   });
 
   it('accepts a correct OTP on the fifth and final allowed attempt', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{ attempts: 5 }]);
     prisma.loginOtpChallenge.findUnique.mockResolvedValue({
       id: 'challenge-final-attempt',
       userId: 'user-1',
@@ -257,6 +259,34 @@ describe('AuthService new-device login OTP', () => {
     expect(result.accessToken).toBe('access-token');
     expect(prisma.trustedDevice.create).toHaveBeenCalled();
     expect(prisma.refreshToken.create).toHaveBeenCalled();
+  });
+
+
+  it('atomically rejects a sixth login OTP attempt without issuing tokens', async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+    prisma.loginOtpChallenge.findUnique.mockResolvedValue({
+      id: 'challenge-sixth-attempt',
+      userId: 'user-1',
+      otpHash: await bcrypt.hash('123456', 4),
+      attempts: 5,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: null,
+      user: {
+        id: 'user-1', name: 'School Admin', email: 'admin@schoolos.click',
+        role: 'SCHOOL_ADMIN', schoolId: null, loginId: null, phone: null,
+        isActive: true, emailVerified: true, school: null,
+      },
+    });
+
+    await expect(service.verifyLoginOtp('challenge-sixth-attempt', '123456'))
+      .rejects.toBeInstanceOf(UnauthorizedException);
+
+    const attemptSql = prisma.$queryRaw.mock.calls[0][0].join('');
+    expect(attemptSql).toContain('UPDATE "LoginOtpChallenge"');
+    expect(attemptSql).toContain('"attempts" < 5');
+    expect(attemptSql).toContain('RETURNING "attempts"');
+    expect(prisma.trustedDevice.create).not.toHaveBeenCalled();
+    expect(prisma.refreshToken.create).not.toHaveBeenCalled();
   });
 
   it('rejects an incorrect code and never trusts the device', async () => {
@@ -370,6 +400,7 @@ describe('AuthService forced first-login password change', () => {
 describe('AuthService parent first-login email verification', () => {
   it('verifies an unverified parent email after a correct login OTP', async () => {
     const prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([{ attempts: 1 }]),
       loginOtpChallenge: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'parent-challenge',
