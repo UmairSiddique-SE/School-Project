@@ -25,6 +25,6 @@ export class QrAttendanceController {
   @Post('scan')
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'RECEPTIONIST')
   recordScan(@CurrentUser() user: any, @Body() dto: { qrToken: string; mode?: 'GATE' | 'CLASSROOM' }) {
-    return this.qrAttendanceService.recordScan(user.schoolId, user.id, dto);
+    return this.qrAttendanceService.recordScan(user.schoolId, user, dto);
   }
 }
