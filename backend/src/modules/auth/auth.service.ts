@@ -831,13 +831,17 @@ export class AuthService {
       }
       return payment;
     });
+    let confirmationEmailSent = false;
     try {
       const admin = await this.prisma.user.findFirst({ where: { schoolId: dto.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null }, select: { email: true, name: true } });
-      if (admin?.email) await this.mailService.sendPaymentSubmitted(admin.email, admin.name, school.name, Number(plan.price), plan.name);
+      if (admin?.email) {
+        await this.mailService.sendPaymentSubmitted(admin.email, admin.name, school.name, Number(plan.price), plan.name);
+        confirmationEmailSent = true;
+      }
     } catch {
       // Payment remains safely recorded even if the email provider is temporarily unavailable.
     }
-    return payment;
+    return { ...payment, confirmationEmailSent };
   }
 
   async getCurrentUser(userId: string) {
