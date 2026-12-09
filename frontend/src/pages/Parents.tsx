@@ -146,7 +146,9 @@ export default function Parents() {
       const accountPhone = form.fatherStatus === 'DECEASED' && form.guardianPhone ? form.guardianPhone : form.phone;
       const accountRelation = form.fatherStatus === 'DECEASED' ? `GUARDIAN (${form.guardianRelation})` : 'FATHER';
 
-      const generatedPassword = form.password || `${accountName.replace(/\s+/g, '').slice(0, 5)}${Math.random().toString(36).slice(2, 8)}!9a`;
+      const passwordBytes = new Uint8Array(12);
+      window.crypto.getRandomValues(passwordBytes);
+      const generatedPassword = form.password || `P${Array.from(passwordBytes, (value) => value.toString(36).padStart(2, '0')).join('')}!9a`;
       const loginEmail = form.email.trim().toLowerCase();
       const response = await apiClient.post('/people/parents', {
         name: accountName,
