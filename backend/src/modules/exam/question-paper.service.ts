@@ -146,10 +146,14 @@ export class QuestionPaperService {
       where: { id: paperId, schoolId, isArchived: false, ...(role === 'STUDENT' ? { isPublished: true } : {}) },
     });
     if (!paper) throw new NotFoundException('Question paper not found or not published.');
-    const questions = await this.prisma.questionBankItem.findMany({
+    const foundQuestions = await this.prisma.questionBankItem.findMany({
       where: { schoolId, id: { in: paper.questionIds } },
-      orderBy: { createdAt: 'asc' },
     });
+    if (foundQuestions.length !== paper.questionIds.length) {
+      throw new NotFoundException('One or more questions in this paper are no longer available.');
+    }
+    const questionById = new Map(foundQuestions.map((question) => [question.id, question]));
+    const questions = paper.questionIds.map((id) => questionById.get(id)).filter((question): question is NonNullable<typeof question> => Boolean(question));
     return {
       paper,
       questions: questions.map(({ answerKey: _answerKey, ...question }) => question),
