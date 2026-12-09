@@ -23,15 +23,16 @@ export const getCurrentTenantSlug = (): string | null => {
 
   const hostname = window.location.hostname.toLowerCase();
   const rootDomain = "schoolos.click";
-  if (hostname.endsWith("." + rootDomain)) {
-    const hostSlug = hostname.slice(0, -(rootDomain.length + 1));
-    const reserved = new Set(["www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin"]);
-    if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(hostSlug) && !reserved.has(hostSlug)) return hostSlug;
-  }
+  const reserved = new Set([
+    "www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin",
+  ]);
+  const isValidSlug = (value: string) =>
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(value);
 
+  // A path-based school portal is authoritative when present. This also
+  // supports a school using an alias/custom subdomain while its canonical
+  // tenant slug remains in the portal path.
   const segments = window.location.pathname.split("/").filter(Boolean);
-  // Root-level compatibility routes redirect into a school portal; they are not tenant slugs.
-  // Sending e.g. "dashboard" as X-SchoolOS-Tenant causes the backend to correctly reject the request.
   const reservedPaths = new Set([
     "www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin",
     "school-login", "register-school", "register", "admin-login", "onboarding", "404", "school-offline",
@@ -41,8 +42,15 @@ export const getCurrentTenantSlug = (): string | null => {
     "privacy-policy", "terms-of-service", "forgot-password", "reset-password", "unauthorized",
   ]);
   const pathSlug = segments[0] === "school-login" || segments[0] === "school" ? segments[1] : segments[0];
-  if (!pathSlug || reservedPaths.has(pathSlug)) return null;
-  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(pathSlug) ? pathSlug : null;
+  if (pathSlug && !reservedPaths.has(pathSlug) && isValidSlug(pathSlug)) return pathSlug;
+
+  // Fall back to the subdomain for canonical tenant subdomain URLs.
+  if (hostname.endsWith("." + rootDomain)) {
+    const hostSlug = hostname.slice(0, -(rootDomain.length + 1));
+    if (isValidSlug(hostSlug) && !reserved.has(hostSlug)) return hostSlug;
+  }
+
+  return null;
 };
 
 export const normalizePublicPlans = (data: unknown) => {
