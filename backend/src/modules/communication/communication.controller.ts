@@ -10,6 +10,12 @@ import { CommunicationService } from './communication.service';
 export class CommunicationController {
   constructor(private readonly communicationService: CommunicationService) {}
 
+  @Get('students')
+  @Roles('SCHOOL_ADMIN', 'TEACHER', 'PARENT')
+  listStudents(@CurrentUser() user: any) {
+    return this.communicationService.listStudents(user.schoolId, user);
+  }
+
   @Get('threads')
   @Roles('SCHOOL_ADMIN', 'TEACHER', 'PARENT')
   listThreads(@CurrentUser() user: any) {
