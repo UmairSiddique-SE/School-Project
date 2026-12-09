@@ -39,7 +39,6 @@ const SuperAdminDashboard = lazy(() => import("@/pages/SuperAdminDashboard"));
 const SchoolLogin = lazy(() => import("@/pages/SchoolLogin"));
 const SchoolOfflinePage = lazy(() => import("@/pages/SchoolOfflinePage"));
 const RegisterSchool = lazy(() => import("@/pages/RegisterSchoolPremium"));
-const SchoolPlanSelection = lazy(() => import("@/pages/SchoolPlanSelection"));
 const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
 const Onboarding = lazy(() => import("@/pages/Onboarding"));
 const SchoolPublicLanding = lazy(() => import("@/pages/SchoolPublicLanding"));
@@ -99,8 +98,8 @@ export default function App() {
                 <Route path="/:schoolSlug/offline" element={<SchoolOfflinePage />} />
                 <Route path="/school-offline/:schoolSlug" element={<SchoolOfflinePage />} />
                 <Route path="/register-school" element={<RegisterSchool />} />
-                <Route path="/register-school/plans" element={<SchoolPlanSelection />} />
-                <Route path="/register-school/form" element={<RegisterSchool />} />
+                <Route path="/register-school/plans" element={<Navigate to="/register-school" replace />} />
+                <Route path="/register-school/form" element={<Navigate to="/register-school" replace />} />
                 <Route path="/admin-login" element={<AdminLogin />} />
                 <Route path="/admin" element={<AdminLogin />} />
                 <Route path="/admin/login" element={<AdminLogin />} />

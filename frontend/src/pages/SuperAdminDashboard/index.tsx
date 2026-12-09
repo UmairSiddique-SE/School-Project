@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState, Component } from "react";
+import React, { useEffect, useMemo, useRef, useState, Component } from "react";
+import { toast } from "sonner";
 import type { ErrorInfo, ReactNode } from "react";
 
 // Error Boundary to prevent white screen crashes
@@ -95,16 +96,33 @@ export default function SuperAdminDashboard() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [manualPaymentOpen, setManualPaymentOpen] = useState(false);
   const [badgeCounts, setBadgeCounts] = useState({ pendingSchoolRequests: 0, pendingPayments: 0 });
+  const prevPendingRequestsRef = useRef<number | null>(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
-    apiClient.get("/admin/overview").then((response) => {
-      if (!cancelled) setBadgeCounts({ pendingSchoolRequests: Number(response.data?.pendingSchoolRequests ?? 0), pendingPayments: Number(response.data?.pendingPayments ?? 0) });
-    }).catch(() => { if (!cancelled) setBadgeCounts({ pendingSchoolRequests: 0, pendingPayments: 0 }); });
-    return () => { cancelled = true; };
-  }, []);
+    const loadCounts = () => {
+      apiClient.get("/admin/overview").then((response) => {
+        if (cancelled) return;
+        const nextRequests = Number(response.data?.pendingSchoolRequests ?? 0);
+        const nextPayments = Number(response.data?.pendingPayments ?? 0);
+        if (prevPendingRequestsRef.current !== null && nextRequests > prevPendingRequestsRef.current) {
+          toast.info("New school registered — waiting for approval!", {
+            description: "Open School Requests to review and activate the school.",
+          });
+        }
+        prevPendingRequestsRef.current = nextRequests;
+        setBadgeCounts({ pendingSchoolRequests: nextRequests, pendingPayments: nextPayments });
+      }).catch(() => { if (!cancelled) setBadgeCounts({ pendingSchoolRequests: 0, pendingPayments: 0 }); });
+    };
+    loadCounts();
+    const timer = window.setInterval(loadCounts, 20_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [activeSection]);
 
   const ActiveComponent = sectionComponents[activeSection];
   const activeItem = allNavItems.find((item) => item.id === activeSection);

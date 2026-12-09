@@ -7,10 +7,13 @@ import {
   ShieldCheck, Sparkles, UserRound,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 import { compressImageToDataUrl } from '@/api/media';
 import { useAuth } from '@/context/AuthContext';
+import ThemeToggle from '@/components/ThemeToggle';
+import { SchoolOnboardingStepper } from '@/components/SchoolOnboardingStepper';
 import {
   clearPendingSchoolRegistrationStorage,
   clearRegistrationDraftStorage,
@@ -401,7 +404,8 @@ export default function RegisterSchoolPremium() {
                 <span className="mt-1 block text-[9px] font-black uppercase tracking-[.34em] text-slate-500 dark:text-slate-400">School ERP</span>
               </span>
             </Link>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
+              <ThemeToggle />
               <Link to="/school-login" className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/85 px-5 py-2.5 text-sm font-black text-[#12347f] shadow-[0_10px_30px_rgba(30,64,175,.12)] backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/[.08] dark:text-white">
                 <LockKeyhole size={15} /> School Login
               </Link>
@@ -446,43 +450,74 @@ export default function RegisterSchoolPremium() {
             </div>
 
             <div className="school-reg-workspace relative z-20 w-full lg:sticky lg:top-6">
-            <div className="school-reg-card overflow-hidden rounded-[28px] border bg-white/95 shadow-[0_30px_80px_rgba(30,64,175,.16)] backdrop-blur-xl dark:bg-slate-950/90">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+              className="school-reg-card overflow-hidden rounded-[28px] border bg-white/95 shadow-[0_30px_80px_rgba(30,64,175,.16)] backdrop-blur-xl dark:bg-slate-950/90"
+            >
               <div className="school-reg-card-header flex items-center justify-between border-b px-5 py-5 sm:px-8">
                 <div className="flex items-center gap-3">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/25"><Building2 size={22} /></div>
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25"><Building2 size={22} /></div>
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">Create Workspace</p>
-                    <h2 className="mt-0.5 text-xl font-black text-[#102b73] dark:text-white sm:text-2xl">Start your SchoolOS journey in just a few steps.</h2>
+                    <p className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">
+                      {step === 'details' ? 'Create Workspace' : 'Verify Email'}
+                    </p>
+                    <h2 className="mt-0.5 text-xl font-black text-[#102b73] dark:text-white sm:text-2xl">
+                      {step === 'details'
+                        ? 'Start your SchoolOS journey in just a few steps.'
+                        : 'Confirm your email address to continue.'}
+                    </h2>
                   </div>
                 </div>
-                <div className="hidden text-right sm:block">
-                  <p className="text-[10px] font-black text-slate-500">STEP {step === 'details' ? '01' : '02'} / 02</p>
-                  <div className="mt-2 h-2 w-32 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                    <div className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 transition-all duration-500" style={{ width: step === 'details' ? '50%' : '100%' }} />
-                  </div>
-                </div>
-              </div>
-              <div className="school-reg-card-body px-5 py-5 sm:px-8 sm:py-7">
-                {step === 'details' ? (
-                  <DetailsForm
-                    form={form}
-                    update={update}
-                    selectedPlan={selectedPlan}
-                    saving={saving}
-                    logoBusy={logoBusy}
-                    showPassword={showPassword}
-                    passwordHint={passwordHint}
-                    hasDraft={Boolean(editingVerificationUserId || form.schoolName || form.adminEmail || form.address)}
-                    onLogoChange={handleLogo}
-                    onTogglePassword={() => setShowPassword(v => !v)}
-                    onReset={handleResetForm}
-                    onSubmit={submitRegistration}
-                  />
-                ) : (
-                  <OtpForm email={form.adminEmail} schoolSlug={form.schoolSlug} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={handleBackToEdit} />
+                {step === 'details' && (Boolean(editingVerificationUserId || form.schoolName || form.adminEmail || form.address)) && (
+                  <button
+                    type="button"
+                    onClick={handleResetForm}
+                    className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/[.06] dark:text-slate-300 dark:hover:bg-white/[.12]"
+                  >
+                    Reset form
+                  </button>
                 )}
               </div>
-            </div>
+              <div className="school-reg-card-body px-5 py-5 sm:px-8 sm:py-7">
+                <SchoolOnboardingStepper currentStep={step === 'details' ? 1 : 2} />
+                <AnimatePresence mode="wait">
+                  {step === 'details' ? (
+                    <motion.div
+                      key="step-details"
+                      initial={{ opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: 12 }}
+                      transition={{ duration: 0.22, ease: 'easeOut' }}
+                    >
+                      <DetailsForm
+                        form={form}
+                        update={update}
+                        selectedPlan={selectedPlan}
+                        saving={saving}
+                        logoBusy={logoBusy}
+                        showPassword={showPassword}
+                        passwordHint={passwordHint}
+                        onLogoChange={handleLogo}
+                        onTogglePassword={() => setShowPassword(v => !v)}
+                        onSubmit={submitRegistration}
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="step-otp"
+                      initial={{ opacity: 0, x: 12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -12 }}
+                      transition={{ duration: 0.22, ease: 'easeOut' }}
+                    >
+                      <OtpForm email={form.adminEmail} schoolSlug={form.schoolSlug} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={handleBackToEdit} />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </motion.div>
             </div>
           </div>
         </section>
@@ -509,45 +544,30 @@ export default function RegisterSchoolPremium() {
 ═══════════════════════════════════════════════════════════════════════════ */
 function DetailsForm({
   form, update, selectedPlan,
-  saving, logoBusy, showPassword, passwordHint, hasDraft,
-  onLogoChange, onTogglePassword, onReset, onSubmit,
+  saving, logoBusy, showPassword, passwordHint,
+  onLogoChange, onTogglePassword, onSubmit,
 }: {
   form: FormState;
   update: (k: keyof FormState, v: string) => void;
   selectedPlan?: { price: number; currency?: string; period: string };
-  saving: boolean; logoBusy: boolean; showPassword: boolean; passwordHint: string; hasDraft: boolean;
+  saving: boolean; logoBusy: boolean; showPassword: boolean; passwordHint: string;
   onLogoChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onTogglePassword: () => void;
-  onReset: () => void;
   onSubmit: (e: FormEvent) => void;
 }) {
   return (
     <form onSubmit={onSubmit} autoComplete="off" className="space-y-5">
 
-      {/* Plan badge */}
-      <div className="flex items-center justify-between rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3.5 dark:border-cyan-400/15 dark:bg-cyan-400/[.06]">
-        <div>
-          <p className="text-[10px] font-black uppercase tracking-widest text-cyan-600 dark:text-cyan-400">Selected Plan</p>
-          <p className="mt-0.5 font-black text-slate-800 dark:text-white">Professional</p>
-          <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">
-            {selectedPlan ? `${selectedPlan.currency || 'PKR'} ${selectedPlan.price.toLocaleString()}` : 'PKR 3,000'}
-            <span className="ml-1 text-sm font-semibold text-slate-400">/ month</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {hasDraft && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/[.06] dark:text-slate-300 dark:hover:bg-white/[.12]"
-            >
-              Reset form
-            </button>
-          )}
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-100 text-cyan-600 dark:bg-cyan-400/15 dark:text-cyan-300">
-            <BadgeCheck size={22} />
-          </div>
-        </div>
+      {/* Compact Plan Pill (avoids duplicate plan page feel) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-200/80 bg-cyan-50/70 px-4 py-2.5 text-xs dark:border-cyan-400/20 dark:bg-cyan-400/[.06]">
+        <span className="inline-flex items-center gap-2 font-bold text-[#12347f] dark:text-slate-200">
+          <BadgeCheck size={16} className="text-cyan-600 dark:text-cyan-400" />
+          Professional Plan
+        </span>
+        <span className="font-black text-blue-600 dark:text-cyan-300">
+          {selectedPlan ? `${selectedPlan.currency || 'PKR'} ${selectedPlan.price.toLocaleString()}` : 'PKR 3,000'}
+          <span className="ml-1 font-semibold text-slate-500 dark:text-slate-400">/ month</span>
+        </span>
       </div>
 
       {/* School identity */}

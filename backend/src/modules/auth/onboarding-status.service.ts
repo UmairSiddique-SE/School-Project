@@ -50,6 +50,14 @@ export class OnboardingStatusService {
         ? 'APPROVAL_PENDING'
         : 'PAYMENT_REQUIRED';
 
-    return { onboardingStatus, school, request: schoolRequest, payment: latestPayment, plan };
+    const whatsappSetting = this.prisma.platformSetting?.findUnique
+      ? await this.prisma.platformSetting.findUnique({
+          where: { key: 'platform.whatsappNumber' },
+          select: { value: true },
+        }).catch(() => null)
+      : null;
+    const supportWhatsapp = (whatsappSetting?.value || process.env.SUPER_ADMIN_WHATSAPP || '').trim();
+
+    return { onboardingStatus, school, request: schoolRequest, payment: latestPayment, plan, supportWhatsapp };
   }
 }

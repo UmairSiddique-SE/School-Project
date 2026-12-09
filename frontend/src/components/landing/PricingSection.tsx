@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Check, Star, ArrowRight, Loader2, RefreshCw } from "lucide-react";
@@ -50,8 +50,9 @@ export const PricingSection: React.FC = () => {
   }, []);
 
   const choosePlan = (planKey: string) => {
+    sessionStorage.setItem("schoolos_registration_plan", planKey);
     sessionStorage.setItem("edusphere_registration_plan", planKey);
-    navigate(`/register-school/form?plan=${encodeURIComponent(planKey)}`);
+    navigate("/register-school");
   };
 
   return (

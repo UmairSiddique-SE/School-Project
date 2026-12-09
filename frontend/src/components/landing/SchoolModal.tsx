@@ -11,6 +11,7 @@ interface SchoolModalProps {
 }
 
 const isLoginModal = (value: ModalType): boolean => value === "login";
+const isRegisterModal = (value: ModalType): boolean => value === "register";
 
 export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
   const navigate = useNavigate();
@@ -26,12 +27,15 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
     if (isLoginModal(type)) {
       onClose();
       navigate("/school-login");
+    } else if (isRegisterModal(type)) {
+      onClose();
+      navigate("/register-school");
     }
   }, [type, navigate, onClose]);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    if (type && type !== "login") window.addEventListener("keydown", onKey);
+    if (type && type !== "login" && type !== "register") window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [type, onClose]);
 
@@ -40,7 +44,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
     setSubmitted(true);
   };
 
-  if (isLoginModal(type)) return null;
+  if (isLoginModal(type) || isRegisterModal(type)) return null;
 
   const inputStyle = {
     borderColor: "var(--so-line)",

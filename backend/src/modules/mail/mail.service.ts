@@ -42,12 +42,19 @@ export class MailService {
   }
 
   private getSender(): string {
-    return (
+    const configuredSender =
       this.configService.get<string>('SMTP_FROM') ||
       this.configService.get<string>('SMTP_FROM_EMAIL') ||
       this.configService.get<string>('SMTP_USER') ||
-      'noreply@schoolos.click'
-    );
+      'noreply@schoolos.click';
+    const senderName = (this.configService.get<string>('SMTP_FROM_NAME') || '')
+      .replace(/[\r\n"<>]/g, '')
+      .trim();
+
+    if (!senderName) return configuredSender;
+    const addressMatch = configuredSender.match(/<\s*([^<>]+?)\s*>/);
+    const address = (addressMatch?.[1] || configuredSender).trim();
+    return `${senderName} <${address}>`;
   }
 
   async sendMail(to: string, subject: string, html: string, text?: string): Promise<void> {
@@ -139,6 +146,19 @@ export class MailService {
       'Verify your SchoolOS email',
       `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto"><h2>Welcome to SchoolOS</h2><p>Hello ${safeName},</p><p><a href="${safeUrl}">Verify Email</a></p></div>`,
       `Hello ${name}, verify your SchoolOS email: ${verificationUrl}`,
+    );
+  }
+
+  async sendPaymentSubmitted(to: string, adminName: string, schoolName: string, amount: number, planName: string): Promise<void> {
+    const safeAdmin = this.escapeHtml(adminName || 'School Administrator');
+    const safeSchool = this.escapeHtml(schoolName);
+    const safePlan = this.escapeHtml(planName);
+    const formattedAmount = new Intl.NumberFormat('en-PK').format(amount);
+    await this.sendMail(
+      to,
+      'SchoolOS — Payment submitted successfully',
+      `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f172a"><h2>Payment submitted successfully</h2><p>Hello ${safeAdmin},</p><p>Your payment details for <strong>${safeSchool}</strong> have been received by SchoolOS.</p><p><strong>Plan:</strong> ${safePlan}<br/><strong>Amount:</strong> PKR ${formattedAmount}</p><p><strong>Status:</strong> Waiting for Super Admin verification and school approval.</p><p>We will email you again when your school is approved.</p></div>`,
+      `Hello ${adminName}, your SchoolOS payment details for ${schoolName} (PKR ${formattedAmount}, ${planName}) were submitted successfully. Status: Waiting for Super Admin verification and school approval.`,
     );
   }
 

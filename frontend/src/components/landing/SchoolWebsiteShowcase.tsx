@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import { Globe, ExternalLink, CheckCircle2 } from "lucide-react";
 
@@ -47,7 +47,7 @@ export const SchoolWebsiteShowcase: React.FC = () => {
                 </Link>
 
                 <Link
-                  to="/register-school/plans"
+                  to="/register-school"
                   className="px-6 py-3.5 rounded-2xl border border-white/10 hover:bg-white/5 text-white font-semibold text-xs transition"
                 >
                   Register your school

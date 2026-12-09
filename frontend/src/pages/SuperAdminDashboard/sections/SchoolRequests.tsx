@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Check, X, Eye, Clock, MapPin, Mail, Phone, Loader2, RefreshCw, Plus, ShieldCheck, CreditCard, Building2, UserRound, ExternalLink, Copy, AlertTriangle, CheckCircle2, Image as ImageIcon, Globe2 } from 'lucide-react';
+import { Check, X, Eye, Clock, MapPin, Mail, Phone, Loader2, RefreshCw, Plus, ShieldCheck, CreditCard, Building2, UserRound, ExternalLink, Copy, AlertTriangle, CheckCircle2, Image as ImageIcon, Globe2, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 
@@ -248,10 +248,26 @@ export default function SchoolRequests() {
                   </div>
                 </div>
               </div>
-              {req.status === 'PENDING' && <div className="flex gap-2 mt-4 pt-4 border-t border-border">
+              {req.status === 'PENDING' && <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-border">
                 <button onClick={() => openDetails(req)} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-muted text-muted-foreground hover:bg-accent text-xs font-bold"><Eye size={13} /> Full Verification</button>
                 <button onClick={() => handleAction(req.id, 'APPROVED')} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs font-bold"><Check size={13} /> Approve</button>
                 <button onClick={() => handleAction(req.id, 'REJECTED')} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-bold"><X size={13} /> Reject</button>
+                {req.phone && (() => {
+                  const digits = req.phone.replace(/\D/g, '');
+                  const waDigits = digits.startsWith('0') && digits.length >= 10 ? `92${digits.slice(1)}` : digits;
+                  if (!waDigits) return null;
+                  const msg = `Assalam-o-Alaikum ${req.ownerName || 'Admin'}, your school "${req.schoolName}" registration on SchoolOS is received and currently under review for approval.`;
+                  return (
+                    <a
+                      href={`https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600/15 text-emerald-500 hover:bg-emerald-600/25 text-xs font-bold"
+                    >
+                      <MessageCircle size={13} /> WhatsApp Owner
+                    </a>
+                  );
+                })()}
               </div>}
             </motion.div>
           ))}

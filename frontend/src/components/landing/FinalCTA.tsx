@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, School } from "lucide-react";
 
@@ -22,7 +22,7 @@ export const FinalCTA: React.FC = () => {
 
           <div className="mt-9 flex flex-wrap justify-center gap-4">
             <Link
-              to="/register-school/plans"
+              to="/register-school"
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-[#5577F5] via-[#49D6E8] to-[#8B7CF6] text-white font-bold text-sm shadow-xl shadow-[#5577F5]/25 hover:brightness-110 transition cursor-pointer"
             >
               <span>Register Your School</span>

@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS = [
   { key: 'platform.maintenance', value: 'false', type: 'toggle', label: 'Maintenance Mode', description: 'Put the platform in maintenance mode.', category: 'platform' },
   { key: 'platform.name', value: 'SchoolOS ERP', type: 'text', label: 'Platform Name', description: 'Platform display name.', category: 'platform' },
   { key: 'platform.supportEmail', value: 'support@schoolos.click', type: 'text', label: 'Support Email', description: 'Support email address.', category: 'platform' },
+  { key: 'platform.whatsappNumber', value: '', type: 'text', label: 'Super Admin WhatsApp', description: 'WhatsApp number (e.g. 923001234567) for new school registration & approval alerts.', category: 'platform' },
   { key: 'subscription.defaultPlan', value: 'PROFESSIONAL', type: 'select', label: 'Default Plan', description: 'Default registration plan.', category: 'subscription' },
   { key: 'subscription.expiryWarningDays', value: '7', type: 'number', label: 'Expiry Warning (days before)', description: 'Expiry warning window.', category: 'subscription' },
   { key: 'subscription.autoSuspend', value: 'false', type: 'toggle', label: 'Auto-Suspend on Expiry', description: 'Suspend schools after expiry.', category: 'subscription' },
@@ -163,8 +164,9 @@ export class AdminService {
     try {
       await this.mailService.sendTemplateTest(to, template.subject, template.body);
       return { success: true, template: template.name, sentTo: to };
-    } catch {
-      throw new ServiceUnavailableException('The email provider connection is available, but the test message could not be sent. Check the sender domain and provider delivery logs.');
+    } catch (error: unknown) {
+      const detail = error instanceof Error ? error.message : 'Unknown SMTP error';
+      throw new ServiceUnavailableException(`The email provider connection is available, but the test message could not be sent: ${detail}`);
     }
   }
 

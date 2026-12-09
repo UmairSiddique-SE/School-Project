@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -49,7 +49,7 @@ export const HeroSection: React.FC = () => {
 
           <div className="mt-8 flex flex-wrap gap-4 items-center">
             <Link
-              to="/register-school/plans"
+              to="/register-school"
               className="inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#5577F5] via-[#49D6E8] to-[#8B7CF6] px-7 py-4 text-sm font-bold text-white shadow-xl shadow-[#5577F5]/25 hover:brightness-110 transition cursor-pointer"
             >
               <span>Explore School Registration</span>

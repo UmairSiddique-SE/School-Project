@@ -128,7 +128,7 @@ export default function SchoolSearchModal({ isOpen, onClose }: SchoolSearchModal
         {/* Footer */}
         <div className="p-4 border-t border-white/10 flex items-center justify-between">
           <span className="text-xs text-slate-500">{filtered.length} campus{filtered.length !== 1 ? 'es' : ''} found</span>
-          <Link to="/register-school/plans" onClick={onClose} className="text-xs font-bold text-cyan-400 hover:underline flex items-center gap-1">
+          <Link to="/register-school" onClick={onClose} className="text-xs font-bold text-cyan-400 hover:underline flex items-center gap-1">
             <School size={12} /> Register your school
           </Link>
         </div>
