@@ -172,7 +172,7 @@ export class PaymentLifecycleService {
         where: { schoolId: result?.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null },
         select: { email: true },
       });
-      if (schoolAdmin?.email && result?.school?.name) {
+      if (result && schoolAdmin?.email && result.school?.name) {
         await this.mailService.sendPaymentReviewUpdate(schoolAdmin.email, result.school.name, 'REJECTED');
       }
     } catch {
