@@ -117,7 +117,7 @@ export default function Onboarding() {
           <div>
             <p className="text-sm font-semibold text-cyan-300">SchoolOS onboarding</p>
             <h1 className="mt-1 text-3xl font-black tracking-tight">{data.school.name}</h1>
-            <a href={`/school-login/${encodeURIComponent(data.school.slug)}`} className="mt-1 inline-block text-sm text-cyan-300 underline-offset-4 hover:underline">https://schoolos.click/school-login/{data.school.slug}</a>
+            <a href={`https://${data.school.slug}.schoolos.click/`} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-cyan-300 underline-offset-4 hover:underline">https://{data.school.slug}.schoolos.click</a>
           </div>
           <button onClick={logout} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold hover:bg-white/10"><LogOut size={16} /> Sign out</button>
         </div>
@@ -183,7 +183,28 @@ export default function Onboarding() {
                 {paymentRejected && <p className="mt-3 flex items-center gap-2 text-sm text-red-300"><XCircle size={16} /> Previous payment was rejected. You can submit a new proof.</p>}
               </div>
 
-              <div className="mb-5 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4"><p className="text-sm font-bold text-cyan-200">Payment instructions</p><p className="mt-1 text-xs leading-5 text-slate-300">Select JazzCash, Easypaisa or Bank Transfer, then enter the real transaction ID or upload your receipt screenshot. The official receiving account and QR are not configured yet—do not transfer until verified account details are displayed here.</p></div>
+              <div className="mb-5 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-5">
+                <p className="text-sm font-bold text-cyan-200">Pay with JazzCash / Raast</p>
+                <div className="mt-4 grid gap-5 sm:grid-cols-[220px_1fr] sm:items-center">
+                  <div className="rounded-2xl bg-white p-3">
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=12&data=${encodeURIComponent("000201010211260600020528760032188c5c2da674417ab1aced94a255188e0108WMBLPKKA0224PK37JCMA0010101016767262520450455802PK5910HAFIZ Shop6007Sahiwal530358662460214+92-101676726206110301676726207099844373286304E19D")}`}
+                      alt="JazzCash Raast payment QR for HAFIZ Shop"
+                      className="mx-auto aspect-square w-full max-w-[196px] object-contain"
+                      loading="eager"
+                    />
+                  </div>
+                  <div className="space-y-2 text-sm text-slate-200">
+                    <p className="font-bold text-white">HAFIZ Shop · JazzCash / Raast</p>
+                    <p className="text-xs text-slate-400">Scan this QR using your JazzCash or Raast-enabled banking app.</p>
+                    <div className="rounded-xl border border-white/10 bg-black/20 px-4 py-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Till ID</p>
+                      <p className="mt-1 text-2xl font-black tracking-[0.18em] text-cyan-200">984437328</p>
+                    </div>
+                    <p className="text-xs leading-5 text-amber-200">Confirm the recipient name and amount in your payment app before sending. Enter your transaction reference below after payment.</p>
+                  </div>
+                </div>
+              </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none">{SCHOOL_PAYMENT_METHODS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
