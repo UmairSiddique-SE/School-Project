@@ -279,6 +279,7 @@ describe('AuthService new-device login OTP', () => {
 
 describe('AuthService onboarding renewal payment', () => {
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'school-1' }]),
     onboardingPayment: {
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue({ id: 'payment-1', status: 'PENDING' }),
