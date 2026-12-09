@@ -34,10 +34,8 @@ export default function SchoolPlanSelection() {
     apiClient.get<PublicPlan[]>("/public/plans")
       .then(({ data }) => {
         if (Array.isArray(data) && data.length) {
-          const ordered = ["FREE_TRIAL", "PROFESSIONAL", "PREMIUM"]
-            .map((key) => data.find((item) => item.planKey === key))
-            .filter((item): item is PublicPlan => Boolean(item));
-          if (ordered.length) setPlans(ordered);
+          const ordered = FALLBACK_PLANS.map((fallback) => data.find((item) => item.planKey === fallback.planKey) || fallback);
+          setPlans(ordered);
         }
       })
       .catch(() => undefined)
