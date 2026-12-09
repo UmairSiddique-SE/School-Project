@@ -273,7 +273,7 @@ export default function Onboarding() {
                   href={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                   className="mt-1 inline-block text-xs font-bold text-blue-600 underline-offset-4 hover:underline dark:text-cyan-300"
                 >
-                  https://{data.school.slug}.schoolos.click/login
+                  {`https://${data.school.slug}.schoolos.click/login`}
                 </a>
               </div>
 
@@ -353,7 +353,7 @@ export default function Onboarding() {
                       autoRefreshNote="Auto-refreshing every 15 seconds"
                       onRefresh={() => void load(true)}
                       refreshing={refreshingStatus}
-                      loginHref={`/school-login/${encodeURIComponent(data.school.slug)}`}
+                      loginHref={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                       loginLabel="School login link"
                       whatsappHref={whatsappApprovalUrl}
                       whatsappLabel="Notify on WhatsApp"
@@ -376,7 +376,7 @@ export default function Onboarding() {
                       autoRefreshNote="Auto-refreshing every 15 seconds"
                       onRefresh={() => void load(true)}
                       refreshing={refreshingStatus}
-                      loginHref={`/school-login/${encodeURIComponent(data.school.slug)}`}
+                      loginHref={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                       loginLabel="School login link"
                       whatsappHref={whatsappApprovalUrl}
                       whatsappLabel="Send on WhatsApp"
