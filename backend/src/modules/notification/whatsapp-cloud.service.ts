@@ -130,7 +130,8 @@ export class WhatsAppCloudService {
     if (!/^\d{10,15}$/.test(recipientPhone)) throw new BadRequestException('Recipient phone must contain 10 to 15 digits.');
     if (!allowedEvents.has(params.eventType)) throw new BadRequestException('Unsupported WhatsApp event type.');
     if (!/^[a-z0-9_]{2,512}$/.test(templateName)) throw new BadRequestException('Invalid WhatsApp template name.');
-    if (!Array.isArray(params.variables) || params.variables.length > 20 || params.variables.some((value) => String(value).length > 1024)) {
+    const variables = params.variables === undefined ? [] : params.variables;
+    if (!Array.isArray(variables) || variables.length > 20 || variables.some((value) => String(value).length > 1024)) {
       throw new BadRequestException('WhatsApp template variables are invalid.');
     }
 
@@ -167,9 +168,9 @@ export class WhatsAppCloudService {
           template: {
             name: templateName,
             language: { code: 'en' },
-            ...(params.variables.length ? { components: [{
+            ...(variables.length ? { components: [{
               type: 'body',
-              parameters: params.variables.map((value) => ({ type: 'text', text: String(value) })),
+              parameters: variables.map((value) => ({ type: 'text', text: String(value) })),
             }] } : {}),
           },
         }),
