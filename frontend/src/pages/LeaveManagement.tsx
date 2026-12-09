@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, CheckCircle2, Clock3, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
