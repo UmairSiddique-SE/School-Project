@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../database/prisma.service';
 import { MailService } from '../mail/mail.service';
+import * as bcrypt from 'bcryptjs';
 import { PendingSchoolRegistrationService } from './pending-school-registration.service';
 
 describe('PendingSchoolRegistrationService', () => {
@@ -235,6 +236,47 @@ describe('PendingSchoolRegistrationService', () => {
     } as any)).rejects.toThrow('reserved by SchoolOS');
 
     expect(prisma.platformPlan.findUnique).not.toHaveBeenCalled();
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+
+  it('atomically blocks a sixth OTP verification attempt even when requests race', async () => {
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{
+        id: 'registration-1',
+        schoolName: 'Green Valley School',
+        schoolSlug: 'green-valley',
+        schoolCode: 'GREEN',
+        schoolType: 'SCHOOL',
+        logoUrl: 'logo',
+        schoolAddress: 'Main Road',
+        schoolPhone: '03001234567',
+        country: 'Pakistan',
+        city: 'Lahore',
+        adminName: 'School Owner',
+        adminEmail: 'owner@example.com',
+        adminPhone: '03001234567',
+        passwordHash: 'password-hash',
+        requestedPlan: 'PROFESSIONAL',
+        otp: await bcrypt.hash('123456', 4),
+        otpExpiresAt: new Date(Date.now() + 60_000),
+        otpLastSentAt: new Date(),
+        verifiedAt: null,
+        otpAttempts: 5,
+        updatedAt: new Date(),
+      }])
+      .mockResolvedValueOnce([]);
+
+    await expect(service.verify('registration-1', '123456')).rejects.toThrow(
+      'Too many incorrect OTP attempts. Please resend a new code.',
+    );
+
+    const attemptStatement = prisma.$queryRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('UPDATE "PendingSchoolRegistration"') && query.includes('otpAttempts'));
+    expect(attemptStatement).toContain('"otpAttempts" = "otpAttempts" + 1');
+    expect(attemptStatement).toContain('"otpAttempts" < 5');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 

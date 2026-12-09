@@ -268,35 +268,33 @@ export class PendingSchoolRegistrationService {
       throw new BadRequestException('OTP must be a 6-digit code.');
     }
 
-    // Brute-force guard: max 5 attempts per OTP session
-    const attempts = (pending.otpAttempts || 0) + 1;
-    if (attempts > 5) {
-      // Invalidate this OTP session so attacker cannot keep trying
-      await this.prisma.$executeRaw`
-        UPDATE "PendingSchoolRegistration"
-        SET "otp" = '', "otpExpiresAt" = NOW(), "updatedAt" = CURRENT_TIMESTAMP,
-            "verifiedAt" = NULL
-        WHERE "id" = ${id}
-      `;
+    if (pending.otpExpiresAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'OTP has expired. Please resend a new verification code.',
+      );
+    }
+
+    // Increment attempts in a single conditional UPDATE. This makes the
+    // five-attempt ceiling safe under concurrent requests: only one request
+    // can claim each remaining attempt, and the sixth receives no returned row.
+    const attemptRows = await this.prisma.$queryRaw<Array<{ otpAttempts: number }>>`
+      UPDATE "PendingSchoolRegistration"
+      SET "otpAttempts" = "otpAttempts" + 1,
+          "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${id}
+        AND "verifiedAt" IS NULL
+        AND "otpAttempts" < 5
+      RETURNING "otpAttempts"
+    `;
+    if (!attemptRows.length) {
       throw new BadRequestException(
         'Too many incorrect OTP attempts. Please resend a new code.',
       );
     }
-    await this.prisma.$executeRaw`
-      UPDATE "PendingSchoolRegistration"
-      SET "otpAttempts" = ${attempts}, "updatedAt" = CURRENT_TIMESTAMP
-      WHERE "id" = ${id}
-    `;
 
     if (!(await bcrypt.compare(submittedOtp, pending.otp))) {
       throw new BadRequestException(
         'Invalid OTP. Please enter the latest 6-digit code sent to your email.',
-      );
-    }
-
-    if (pending.otpExpiresAt.getTime() <= Date.now()) {
-      throw new BadRequestException(
-        'OTP has expired. Please resend a new verification code.',
       );
     }
 
