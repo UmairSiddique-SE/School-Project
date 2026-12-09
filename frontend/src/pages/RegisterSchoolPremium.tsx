@@ -342,7 +342,7 @@ export default function RegisterSchoolPremium() {
                 <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-white shadow-lg shadow-amber-400/25"><BadgeCheck size={22} /></div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-slate-500 dark:text-slate-400">Active Plan</p>
-                  <p className="mt-0.5 text-base font-black text-[#12347f] dark:text-white">{selectedPlan?.name || 'Professional'} <span className="mx-2 text-slate-300">|</span><span className="text-blue-600 dark:text-cyan-300">{Number(selectedPlan?.price || 0) === 0 ? 'Free' : `${selectedPlan?.currency || 'PKR'} ${Number(selectedPlan?.price || 3000).toLocaleString()}`}<span className="text-xs font-bold text-slate-400">{Number(selectedPlan?.price || 0) === 0 ? ' / 1 day' : ' / month'}</span></span></p>
+                  <p className="mt-0.5 text-base font-black text-[#12347f] dark:text-white">{selectedPlan?.name || 'Professional'} <span className="mx-2 text-slate-300">|</span><span className="text-blue-600 dark:text-cyan-300">{selectedPlan && Number(selectedPlan.price) === 0 ? 'Free' : `${selectedPlan?.currency || 'PKR'} ${Number(selectedPlan?.price || 3000).toLocaleString()}`}<span className="text-xs font-bold text-slate-400">{selectedPlan && Number(selectedPlan.price) === 0 ? ' / 1 day' : ' / month'}</span></span></p>
                 </div>
               </div>
             </div>
@@ -419,7 +419,7 @@ function DetailsForm({
           <p className="mt-0.5 font-black text-slate-800 dark:text-white">{selectedPlan?.name || 'Professional'}</p>
           <p className="mt-0.5 text-xl font-black text-slate-900 dark:text-white">
             {selectedPlan && Number(selectedPlan.price) === 0 ? 'Free' : selectedPlan ? `${selectedPlan.currency || 'PKR'} ${selectedPlan.price.toLocaleString()}` : 'PKR 3,000'}
-            <span className="ml-1 text-sm font-semibold text-slate-400">{Number(selectedPlan?.price || 0) === 0 ? '/ 1 day' : '/ month'}</span>
+            <span className="ml-1 text-sm font-semibold text-slate-400">{selectedPlan && Number(selectedPlan.price) === 0 ? '/ 1 day' : '/ month'}</span>
           </p>
         </div>
         <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-100 text-cyan-600 dark:bg-cyan-400/15 dark:text-cyan-300">
