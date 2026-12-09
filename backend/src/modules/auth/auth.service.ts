@@ -752,14 +752,14 @@ export class AuthService {
       include: { subscription: true },
     });
     if (!school) throw new BadRequestException('School account not found');
-    const publicPlanKey = 'PROFESSIONAL';
-    const plan = await this.prisma.platformPlan.findUnique({
-      where: { planKey: publicPlanKey },
-    });
+    const publicPlanKey = String(dto.plan || 'PROFESSIONAL').trim().toUpperCase();
+    if (!['PROFESSIONAL', 'PREMIUM'].includes(publicPlanKey))
+      throw new BadRequestException('Choose a paid SchoolOS plan before submitting payment.');
+    const plan = await this.prisma.platformPlan.findUnique({ where: { planKey: publicPlanKey } });
     if (!plan || !plan.isActive)
-      throw new BadRequestException(
-        'The Professional subscription plan is unavailable',
-      );
+      throw new BadRequestException('The selected subscription plan is unavailable');
+    if (school.subscription?.plan !== plan.planKey)
+      throw new BadRequestException('The selected plan does not match your school registration. Please contact SchoolOS support.');
     if (Number(plan.price) <= 0)
       throw new BadRequestException(
         'This plan does not require a payment submission',
@@ -777,7 +777,7 @@ export class AuthService {
       throw new BadRequestException(
         'Payment screenshot must be 2 MB or smaller',
       );
-    return this.prisma.$transaction(async (tx) => {
+    const payment = await this.prisma.$transaction(async (tx) => {
       const pendingPayment = await tx.onboardingPayment.findFirst({
         where: { schoolId: dto.schoolId, status: 'PENDING' },
         select: { id: true },
@@ -831,6 +831,13 @@ export class AuthService {
       }
       return payment;
     });
+    try {
+      const admin = await this.prisma.user.findFirst({ where: { schoolId: dto.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null }, select: { email: true, name: true } });
+      if (admin?.email) await this.mailService.sendPaymentSubmitted(admin.email, admin.name, school.name, Number(plan.price), plan.name);
+    } catch {
+      // Payment remains safely recorded even if the email provider is temporarily unavailable.
+    }
+    return payment;
   }
 
   async getCurrentUser(userId: string) {
