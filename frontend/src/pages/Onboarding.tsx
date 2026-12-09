@@ -82,7 +82,7 @@ export default function Onboarding() {
     }
     setSubmitting(true);
     try {
-      await apiClient.post("/auth/onboarding-payment", {
+      const submission = await apiClient.post("/auth/onboarding-payment", {
         schoolId: data.school.id,
         plan: data.plan.planKey,
         amount: data.plan.price,
@@ -90,7 +90,7 @@ export default function Onboarding() {
         reference: reference.trim(),
         screenshotUrl: proof || undefined,
       });
-      toast.success("Payment submitted successfully. Confirmation email has been sent; your school is waiting for Super Admin approval.");
+      toast.success(submission.data?.confirmationEmailSent ? "Payment submitted successfully. Confirmation email sent; waiting for Super Admin approval." : "Payment submitted successfully. Waiting for Super Admin approval. Email confirmation could not be sent right now.");
       await load();
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Unable to submit payment proof.");
