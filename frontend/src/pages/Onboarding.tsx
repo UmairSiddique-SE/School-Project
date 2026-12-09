@@ -183,7 +183,7 @@ export default function Onboarding() {
                 {paymentRejected && <p className="mt-3 flex items-center gap-2 text-sm text-red-300"><XCircle size={16} /> Previous payment was rejected. You can submit a new proof.</p>}
               </div>
 
-              <div className="mb-5 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4"><p className="text-sm font-bold text-cyan-200">Payment instructions</p><p className="mt-1 text-xs leading-5 text-slate-300">Select JazzCash, Easypaisa or Bank Transfer, then enter the real transaction ID or upload your receipt screenshot. The official SchoolOS receiving account and QR code will be displayed here after Super Admin configures them.</p></div>
+              <div className="mb-5 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4"><p className="text-sm font-bold text-cyan-200">Payment instructions</p><p className="mt-1 text-xs leading-5 text-slate-300">Select JazzCash, Easypaisa or Bank Transfer, then enter the real transaction ID or upload your receipt screenshot. The official receiving account and QR are not configured yet—do not transfer until verified account details are displayed here.</p></div>
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <label className="text-sm font-semibold">Payment method<select value={method} onChange={(e) => setMethod(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-3 text-white outline-none">{SCHOOL_PAYMENT_METHODS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
