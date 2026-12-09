@@ -105,3 +105,27 @@ describe('AdminService email connection status', () => {
     expect(mailService.getConnectionStatus).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('AdminService school contact profile updates', () => {
+  it('persists a normalized contact email separately from the physical address', async () => {
+    const updated = { id: 'school-1', email: 'office@example.com', address: 'Main Road' };
+    const prisma = {
+      school: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'school-1' }),
+        update: jest.fn().mockResolvedValue(updated),
+      },
+    } as unknown as PrismaService;
+    const service = new AdminService(prisma, {} as any);
+
+    await expect(service.updateSchool('school-1', {
+      email: ' Office@Example.com ',
+      address: 'Main Road',
+    })).resolves.toEqual(updated);
+
+    expect((prisma.school as any).update).toHaveBeenCalledWith({
+      where: { id: 'school-1' },
+      data: { email: 'office@example.com', address: 'Main Road' },
+    });
+  });
+});
