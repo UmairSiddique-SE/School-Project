@@ -238,4 +238,96 @@ describe('PendingSchoolRegistrationService', () => {
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
+  it('rejects an email address accidentally submitted in schoolAddress', async () => {
+    await expect(service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: 'owner@gmail.com',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'owner@gmail.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+    })).rejects.toThrow('School address cannot be an email address');
+
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('updates an existing unverified pending session when editing email or address with verificationUserId', async () => {
+    prisma.pendingSchoolRegistration.findUnique.mockResolvedValue({ id: 'registration-1' });
+    prisma.$queryRaw.mockResolvedValueOnce([{
+      id: 'registration-1',
+      schoolSlug: 'green-valley',
+      adminEmail: 'old@gmail.com',
+      verifiedAt: null,
+    }]);
+
+    const result = await service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: '12 Main Road, Lahore',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'updated@gmail.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+      verificationUserId: 'registration-1',
+    });
+
+    expect(mailService.sendEmailVerification).toHaveBeenCalledWith(
+      'updated@gmail.com',
+      expect.stringMatching(/^\d{6}$/),
+    );
+    const updateStatement = prisma.$executeRaw.mock.calls
+      .map(([query]) => query.join(''))
+      .find((query) => query.includes('UPDATE "PendingSchoolRegistration"'));
+    expect(updateStatement).toBeDefined();
+    expect(result).toMatchObject({
+      verificationRequired: true,
+      verificationUserId: 'registration-1',
+      schoolSlug: 'green-valley',
+      email: 'updated@gmail.com',
+    });
+  });
+
+  it('preserves the existing pending session when editing email fails to send verification OTP', async () => {
+    prisma.pendingSchoolRegistration.findUnique.mockResolvedValue({ id: 'registration-1' });
+    prisma.$queryRaw.mockResolvedValueOnce([{
+      id: 'registration-1',
+      schoolSlug: 'green-valley',
+      adminEmail: 'old@gmail.com',
+      verifiedAt: null,
+    }]);
+    mailService.sendEmailVerification.mockResolvedValue(false);
+
+    await expect(service.register({
+      schoolName: 'Green Valley School',
+      schoolSlug: 'green-valley',
+      schoolType: 'SCHOOL',
+      logoUrl: 'data:image/jpeg;base64,abc',
+      schoolAddress: '12 Main Road, Lahore',
+      schoolPhone: '03001234567',
+      country: 'Pakistan',
+      city: 'Lahore',
+      adminName: 'School Owner',
+      adminEmail: 'updated@gmail.com',
+      adminPhone: '03001234567',
+      adminPassword: 'a-secure-password',
+      requestedPlan: 'PROFESSIONAL',
+      verificationUserId: 'registration-1',
+    })).rejects.toThrow('We could not send the verification email');
+
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
 });

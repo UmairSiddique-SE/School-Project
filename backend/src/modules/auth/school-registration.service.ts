@@ -33,15 +33,25 @@ export class SchoolRegistrationService {
       throw new BadRequestException('This school URL is reserved by SchoolOS. Please choose a different subdomain.');
     }
     const email = dto.adminEmail.trim().toLowerCase();
+    const editingSessionId = dto.verificationUserId?.trim() || undefined;
     const existingUser = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (existingUser) throw new ConflictException('Email already registered');
 
     const school = await this.prisma.school.findUnique({ where: { slug: requestedSlug }, select: { id: true } });
     const pending = await this.prisma.$queryRaw<Array<{ id: string; adminEmail: string }>>`SELECT "id", "adminEmail" FROM "PendingSchoolRegistration" WHERE "schoolSlug" = ${requestedSlug} LIMIT 1`;
-    const slug = school || (pending.length > 0 && pending[0].adminEmail !== email)
+    const isOwnedPending = pending.length > 0 && (
+      pending[0].adminEmail === email ||
+      (Boolean(editingSessionId) && pending[0].id === editingSessionId)
+    );
+    const slug = school || (pending.length > 0 && !isOwnedPending)
       ? await this.nextAvailableSlug(requestedSlug)
       : requestedSlug;
 
-    return this.pending.register({ ...dto, schoolSlug: slug, adminEmail: email });
+    return this.pending.register({
+      ...dto,
+      schoolSlug: slug,
+      adminEmail: email,
+      verificationUserId: editingSessionId,
+    });
   }
 }

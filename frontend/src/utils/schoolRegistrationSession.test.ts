@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isEmailLikeAddress,
   parsePendingSchoolRegistration,
+  sanitizeRegistrationForm,
   serializePendingSchoolRegistration,
 } from './schoolRegistrationSession';
 
@@ -26,6 +28,23 @@ describe('school registration session', () => {
 
     expect(raw).not.toContain('secret123');
     expect(JSON.parse(raw).form).toEqual({ schoolName: 'Green Valley' });
+  });
+
+  it('strips autofilled email addresses from the school address field', () => {
+    expect(isEmailLikeAddress('owner@gmail.com')).toBe(true);
+    expect(isEmailLikeAddress('12 Main Boulevard, Gulberg')).toBe(false);
+
+    const cleaned = sanitizeRegistrationForm({
+      schoolName: 'Green Valley',
+      address: 'owner@gmail.com',
+      adminEmail: 'owner@gmail.com',
+    });
+
+    expect(cleaned).toEqual({
+      schoolName: 'Green Valley',
+      address: '',
+      adminEmail: 'owner@gmail.com',
+    });
   });
 
   it('rejects malformed or incomplete pending sessions', () => {

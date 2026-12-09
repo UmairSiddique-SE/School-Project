@@ -89,7 +89,12 @@ export class PendingSchoolRegistrationService {
     if (isReservedSchoolSubdomain(requestedSchoolSlug)) {
       throw new BadRequestException('This school URL is reserved by SchoolOS. Please choose a different subdomain.');
     }
+    const schoolAddress = dto.schoolAddress.trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(schoolAddress)) {
+      throw new BadRequestException('School address cannot be an email address. Please enter the physical campus address.');
+    }
     const adminEmail = dto.adminEmail.trim().toLowerCase();
+    const editingSessionId = dto.verificationUserId?.trim() || undefined;
     // Never trust the client-selected plan for public registration.
     // SchoolOS currently exposes Professional as the single public subscription.
     const planKey = 'PROFESSIONAL';
@@ -109,7 +114,6 @@ export class PendingSchoolRegistrationService {
       throw new ConflictException('Email already registered');
     }
 
-
     // A requested tenant URL must be explicit and predictable. Never silently
     // assign a different URL: the applicant may have already shared the chosen
     // address, and suffixing it can create a tenant they did not request.
@@ -123,19 +127,77 @@ export class PendingSchoolRegistrationService {
         select: { id: true },
       }),
     ]);
-    if (existingSchool || existingPending) {
+    if (existingSchool || (existingPending && existingPending.id !== editingSessionId)) {
       throw new ConflictException(
         'This school URL is already in use. Please choose a different subdomain.',
       );
     }
     const schoolSlug = requestedSchoolSlug;
+    const schoolCode = dto.schoolCode?.trim().toUpperCase() || generateSchoolCode(dto.schoolName);
 
     const passwordHash = await bcrypt.hash(dto.adminPassword, 12);
     const otp = String(randomInt(100000, 1000000));
     const otpHash = await bcrypt.hash(otp, 10);
-    const id = uuidv4();
     const now = new Date();
     const otpExpiresAt = new Date(now.getTime() + OTP_TTL_MS);
+
+    if (editingSessionId) {
+      const ownedSession = await this.findPending(editingSessionId);
+      if (ownedSession && !ownedSession.verifiedAt) {
+        const emailSent = await this.mailService.sendEmailVerification(adminEmail, otp);
+        if (!emailSent) {
+          throw new BadRequestException(
+            'We could not send the verification email. Please check the mail configuration and try again.',
+          );
+        }
+
+        // Remove any other unfinished pending row holding the target email before updating.
+        await this.prisma.$executeRaw`
+          DELETE FROM "PendingSchoolRegistration"
+          WHERE "adminEmail" = ${adminEmail} AND "id" <> ${editingSessionId}
+        `;
+
+        await this.prisma.$executeRaw`
+          UPDATE "PendingSchoolRegistration"
+          SET "schoolName" = ${dto.schoolName.trim()},
+              "schoolSlug" = ${schoolSlug},
+              "schoolCode" = ${schoolCode},
+              "schoolType" = ${dto.schoolType},
+              "logoUrl" = ${dto.logoUrl},
+              "schoolAddress" = ${schoolAddress},
+              "schoolPhone" = ${dto.schoolPhone},
+              "country" = ${dto.country},
+              "city" = ${dto.city},
+              "adminName" = ${dto.adminName.trim()},
+              "adminEmail" = ${adminEmail},
+              "adminPhone" = ${dto.adminPhone},
+              "passwordHash" = ${passwordHash},
+              "requestedPlan" = ${planKey},
+              "otp" = ${otpHash},
+              "otpExpiresAt" = ${otpExpiresAt},
+              "otpLastSentAt" = ${now},
+              "otpAttempts" = 0,
+              "verifiedAt" = NULL,
+              "updatedAt" = CURRENT_TIMESTAMP
+          WHERE "id" = ${editingSessionId} AND "verifiedAt" IS NULL
+        `;
+
+        return {
+          message: 'School registration updated. Verify your email to continue.',
+          verificationRequired: true,
+          verificationUserId: editingSessionId,
+          schoolSlug,
+          email: adminEmail,
+        };
+      }
+      if (existingPending) {
+        throw new ConflictException(
+          'This school URL is already in use. Please choose a different subdomain.',
+        );
+      }
+    }
+
+    const id = uuidv4();
 
     await this.prisma.$executeRaw`
       INSERT INTO "PendingSchoolRegistration"
@@ -144,8 +206,8 @@ export class PendingSchoolRegistrationService {
          "adminEmail", "adminPhone", "passwordHash", "requestedPlan",
          "otp", "otpExpiresAt", "otpLastSentAt")
       VALUES
-        (${id}, ${dto.schoolName.trim()}, ${schoolSlug}, ${dto.schoolCode?.trim().toUpperCase() || generateSchoolCode(dto.schoolName)}, ${dto.schoolType},
-         ${dto.logoUrl}, ${dto.schoolAddress}, ${dto.schoolPhone}, ${dto.country},
+        (${id}, ${dto.schoolName.trim()}, ${schoolSlug}, ${schoolCode}, ${dto.schoolType},
+         ${dto.logoUrl}, ${schoolAddress}, ${dto.schoolPhone}, ${dto.country},
          ${dto.city}, ${dto.adminName.trim()}, ${adminEmail}, ${dto.adminPhone},
          ${passwordHash}, ${planKey}, ${otpHash}, ${otpExpiresAt}, ${now})
     `;

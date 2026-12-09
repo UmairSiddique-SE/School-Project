@@ -6,12 +6,22 @@ import {
   Loader2, LockKeyhole, Mail, MapPin, Phone, RefreshCw,
   ShieldCheck, Sparkles, UserRound,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
 import { compressImageToDataUrl } from '@/api/media';
 import { useAuth } from '@/context/AuthContext';
-import { parsePendingSchoolRegistration, serializePendingSchoolRegistration } from '@/utils/schoolRegistrationSession';
+import {
+  clearPendingSchoolRegistrationStorage,
+  clearRegistrationDraftStorage,
+  isEmailLikeAddress,
+  LEGACY_PENDING_SCHOOL_REGISTRATION_KEY,
+  parsePendingSchoolRegistration,
+  PENDING_SCHOOL_REGISTRATION_KEY,
+  REGISTRATION_DRAFT_KEY,
+  sanitizeRegistrationForm,
+  serializePendingSchoolRegistration,
+} from '@/utils/schoolRegistrationSession';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 type FormState = {
@@ -44,40 +54,72 @@ async function compressImage(file: File): Promise<string> {
 /* ═══════════════════════════════════════════════════════════════════════════
    Main Component
 ═══════════════════════════════════════════════════════════════════════════ */
+const OTP_HASH = '#verify-otp';
+
 export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuth();
 
   /* state */
-  const [pendingRegistration] = useState(() => {
+  const [initialSession] = useState(() => {
+    const hasOtpHash = location.hash === OTP_HASH;
+    let pending: ReturnType<typeof parsePendingSchoolRegistration> = null;
     try {
-      return parsePendingSchoolRegistration(
-        sessionStorage.getItem('schoolos_pending_school_registration') ||
-        sessionStorage.getItem('edusphere_pending_school_registration'),
+      pending = parsePendingSchoolRegistration(
+        sessionStorage.getItem(PENDING_SCHOOL_REGISTRATION_KEY) ||
+        sessionStorage.getItem(LEGACY_PENDING_SCHOOL_REGISTRATION_KEY),
       );
     } catch {
-      return null;
+      pending = null;
     }
-  });
-  const [form, setForm] = useState<FormState>(() => {
+
+    let draft: Record<string, unknown> = {};
+    let draftEditingId = '';
     try {
-      const savedDraft = sessionStorage.getItem('schoolos_registration_draft');
-      const draft = savedDraft ? JSON.parse(savedDraft) : {};
-      return {
-        ...initial,
-        ...(draft && typeof draft === 'object' ? draft : {}),
-        ...((pendingRegistration?.form || {}) as Partial<FormState>),
-        adminPassword: '',
-      };
+      const savedDraft = sessionStorage.getItem(REGISTRATION_DRAFT_KEY);
+      if (savedDraft) {
+        const parsedDraft = JSON.parse(savedDraft);
+        if (parsedDraft && typeof parsedDraft === 'object' && !Array.isArray(parsedDraft)) {
+          draft = sanitizeRegistrationForm(parsedDraft);
+          if (typeof parsedDraft.editingVerificationUserId === 'string') {
+            draftEditingId = parsedDraft.editingVerificationUserId;
+          }
+        }
+      }
     } catch {
-      return { ...initial, ...(pendingRegistration?.form || {}), adminPassword: '' };
+      draft = {};
     }
+
+    // Only resume OTP directly when the URL still points at the OTP step (#verify-otp).
+    // If the user navigated back or opened registration fresh, return to the editable details form.
+    const shouldResumeOtp = Boolean(pending && hasOtpHash);
+    if (pending && !hasOtpHash) {
+      clearPendingSchoolRegistrationStorage();
+    }
+
+    const mergedForm: FormState = {
+      ...initial,
+      ...(draft as Partial<FormState>),
+      ...((pending?.form || {}) as Partial<FormState>),
+      adminPassword: '',
+    };
+
+    return {
+      step: shouldResumeOtp ? ('otp' as const) : ('details' as const),
+      verificationUserId: shouldResumeOtp ? (pending?.verificationUserId || '') : '',
+      editingVerificationUserId: pending?.verificationUserId || draftEditingId,
+      form: mergedForm,
+    };
   });
-  const [step, setStep] = useState<'details' | 'otp'>(() =>
-    pendingRegistration ? 'otp' : 'details',
-  );
+
+  const [form, setForm] = useState<FormState>(initialSession.form);
+  const [step, setStep] = useState<'details' | 'otp'>(initialSession.step);
   const [verificationUserId, setVerificationUserId] = useState(
-    pendingRegistration?.verificationUserId || '',
+    initialSession.verificationUserId,
+  );
+  const [editingVerificationUserId, setEditingVerificationUserId] = useState(
+    initialSession.editingVerificationUserId,
   );
   const [otp, setOtp] = useState('');
   const [otpBusy, setOtpBusy] = useState(false);
@@ -88,25 +130,45 @@ export default function RegisterSchoolPremium() {
   const [logoBusy, setLogoBusy] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const update = (key: keyof FormState, value: string) =>
-    setForm(p => ({ ...p, [key]: value }));
+    setForm(p => (
+      key === 'schoolName'
+        ? { ...p, schoolName: value, schoolSlug: slugify(value) }
+        : { ...p, [key]: value }
+    ));
 
   const selectedPlan = plans.find(p => p.planKey === 'PROFESSIONAL');
 
   /* Scrub legacy pending sessions that may have stored the password before
-     the secure session format was introduced. */
+     the secure session format was introduced, and clean stale #verify-otp hashes. */
   useEffect(() => {
-    if (!pendingRegistration) return;
-    try {
-      const safeSession = serializePendingSchoolRegistration(
-        pendingRegistration.verificationUserId,
-        pendingRegistration.form,
-      );
-      sessionStorage.setItem('schoolos_pending_school_registration', safeSession);
-      sessionStorage.setItem('edusphere_pending_school_registration', safeSession);
-    } catch {
-      // The OTP session remains in memory even if browser storage is unavailable.
+    if (step === 'otp') {
+      try {
+        const safeSession = serializePendingSchoolRegistration(
+          verificationUserId,
+          form,
+        );
+        sessionStorage.setItem(PENDING_SCHOOL_REGISTRATION_KEY, safeSession);
+        sessionStorage.setItem(LEGACY_PENDING_SCHOOL_REGISTRATION_KEY, safeSession);
+      } catch {
+        // The OTP session remains in memory even if browser storage is unavailable.
+      }
+    } else if (location.hash === OTP_HASH) {
+      navigate(`${location.pathname}${location.search}`, { replace: true });
     }
-  }, [pendingRegistration]);
+    // Only run once on mount to normalize restored state/URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* Handle browser Back button from OTP step: return cleanly to editable details. */
+  useEffect(() => {
+    if (step === 'otp' && location.hash !== OTP_HASH) {
+      clearPendingSchoolRegistrationStorage();
+      if (verificationUserId) setEditingVerificationUserId(verificationUserId);
+      setVerificationUserId('');
+      setOtp('');
+      setStep('details');
+    }
+  }, [location.hash, step, verificationUserId]);
 
   /* ── Init ────────────────────────────────────────────────────────────── */
   useEffect(() => {
@@ -138,15 +200,17 @@ export default function RegisterSchoolPremium() {
   /* Save editable details locally so a refresh never skips to OTP. */
   useEffect(() => {
     if (step !== 'details') return;
-    const draft = { ...form, adminPassword: '' };
-    sessionStorage.setItem('schoolos_registration_draft', JSON.stringify(draft));
-  }, [form, step]);
-
-  /* ── Auto-slug from school name ──────────────────────────────────────── */
-  useEffect(() => {
-    if (form.schoolName && !verificationUserId) update('schoolSlug', slugify(form.schoolName));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.schoolName]);
+    try {
+      const draft = {
+        ...sanitizeRegistrationForm(form),
+        adminPassword: '',
+        ...(editingVerificationUserId ? { editingVerificationUserId } : {}),
+      };
+      sessionStorage.setItem(REGISTRATION_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, [form, step, editingVerificationUserId]);
 
   /* ── Password hint ───────────────────────────────────────────────────── */
   const passwordHint = useMemo(() => {
@@ -178,6 +242,7 @@ export default function RegisterSchoolPremium() {
     if (!form.logoUrl) return 'School logo is required.';
     if (!form.province || !form.city.trim()) return 'Select province and enter city.';
     if (!form.address.trim()) return 'Enter school address.';
+    if (isEmailLikeAddress(form.address)) return 'Enter a valid physical school address, not an email address.';
     if (!form.adminName.trim()) return 'Enter administrator name.';
     if (!/^\S+@\S+\.\S+$/.test(form.adminEmail.trim())) return 'Enter a valid email address.';
     if (sanitizePhone(form.adminPhone).length < 10) return 'Enter a valid mobile number.';
@@ -192,9 +257,10 @@ export default function RegisterSchoolPremium() {
     if (err) { toast.error(err); return; }
     setSaving(true);
     try {
+      const resolvedSlug = form.schoolSlug.trim().toLowerCase() || slugify(form.schoolName);
       const response = await apiClient.post('/auth/register-school', {
         schoolName: form.schoolName.trim(),
-        schoolSlug: form.schoolSlug.trim().toLowerCase(),
+        schoolSlug: resolvedSlug,
         schoolCode: form.schoolCode.trim().toUpperCase() || undefined,
         schoolType: form.schoolType,
         logoUrl: form.logoUrl,
@@ -207,19 +273,25 @@ export default function RegisterSchoolPremium() {
         adminPhone: sanitizePhone(form.adminPhone),
         adminPassword: form.adminPassword,
         requestedPlan: 'PROFESSIONAL',
+        verificationUserId: editingVerificationUserId || undefined,
       });
       const data = response.data;
+      const nextSlug = data.schoolSlug || resolvedSlug;
       setVerificationUserId(data.verificationUserId);
-      setForm(p => ({ ...p, schoolSlug: data.schoolSlug || p.schoolSlug }));
+      setEditingVerificationUserId(data.verificationUserId);
+      setForm(p => ({ ...p, schoolSlug: nextSlug }));
       const session = serializePendingSchoolRegistration(
         data.verificationUserId,
-        { ...form, schoolSlug: data.schoolSlug || form.schoolSlug },
+        { ...form, schoolSlug: nextSlug },
       );
-      sessionStorage.setItem('schoolos_pending_school_registration', session);
-      sessionStorage.setItem('edusphere_pending_school_registration', session); // backward compat
+      sessionStorage.setItem(PENDING_SCHOOL_REGISTRATION_KEY, session);
+      sessionStorage.setItem(LEGACY_PENDING_SCHOOL_REGISTRATION_KEY, session); // backward compat
       setOtp('');
       setCooldown(45);
       setStep('otp');
+      if (location.hash !== OTP_HASH) {
+        navigate(`${location.pathname}${location.search}${OTP_HASH}`);
+      }
       toast.success('Verification code sent! Check your email inbox.');
     } catch (err: any) {
       const response = err?.response?.data;
@@ -252,10 +324,10 @@ export default function RegisterSchoolPremium() {
         otp: otp.trim(),
       });
       const { accessToken, user } = response.data;
-      sessionStorage.removeItem('schoolos_pending_school_registration');
-      sessionStorage.removeItem('edusphere_pending_school_registration');
-      sessionStorage.removeItem('schoolos_registration_draft');
-      sessionStorage.removeItem('edusphere_registration_draft');
+      clearPendingSchoolRegistrationStorage();
+      clearRegistrationDraftStorage();
+      setEditingVerificationUserId('');
+      setVerificationUserId('');
       login(accessToken, user);
       toast.success('Email verified! Continue to payment and school approval.');
       navigate('/onboarding', { replace: true });
@@ -273,8 +345,8 @@ export default function RegisterSchoolPremium() {
     try {
       const response = await apiClient.post('/auth/resend-otp', { userId: verificationUserId });
       const session = serializePendingSchoolRegistration(verificationUserId, form);
-      sessionStorage.setItem('schoolos_pending_school_registration', session);
-      sessionStorage.setItem('edusphere_pending_school_registration', session);
+      sessionStorage.setItem(PENDING_SCHOOL_REGISTRATION_KEY, session);
+      sessionStorage.setItem(LEGACY_PENDING_SCHOOL_REGISTRATION_KEY, session);
       setCooldown(45);
       setOtp('');
       toast.success(response.data?.message || 'A new OTP has been sent.');
@@ -283,6 +355,34 @@ export default function RegisterSchoolPremium() {
     } finally {
       setResendBusy(false);
     }
+  };
+
+  /* ── Return to editable details / reset form ─────────────────────────── */
+  const handleBackToEdit = () => {
+    clearPendingSchoolRegistrationStorage();
+    if (verificationUserId) setEditingVerificationUserId(verificationUserId);
+    setVerificationUserId('');
+    setOtp('');
+    setCooldown(0);
+    setStep('details');
+    if (location.hash === OTP_HASH) {
+      navigate(`${location.pathname}${location.search}`, { replace: true });
+    }
+  };
+
+  const handleResetForm = () => {
+    clearPendingSchoolRegistrationStorage();
+    clearRegistrationDraftStorage();
+    setEditingVerificationUserId('');
+    setVerificationUserId('');
+    setOtp('');
+    setCooldown(0);
+    setForm(initial);
+    setStep('details');
+    if (location.hash === OTP_HASH) {
+      navigate(`${location.pathname}${location.search}`, { replace: true });
+    }
+    toast.success('Registration form cleared.');
   };
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -364,9 +464,22 @@ export default function RegisterSchoolPremium() {
               </div>
               <div className="school-reg-card-body px-5 py-5 sm:px-8 sm:py-7">
                 {step === 'details' ? (
-                  <DetailsForm form={form} update={update} selectedPlan={selectedPlan} saving={saving} logoBusy={logoBusy} showPassword={showPassword} passwordHint={passwordHint} onLogoChange={handleLogo} onTogglePassword={() => setShowPassword(v => !v)} onSubmit={submitRegistration} />
+                  <DetailsForm
+                    form={form}
+                    update={update}
+                    selectedPlan={selectedPlan}
+                    saving={saving}
+                    logoBusy={logoBusy}
+                    showPassword={showPassword}
+                    passwordHint={passwordHint}
+                    hasDraft={Boolean(editingVerificationUserId || form.schoolName || form.adminEmail || form.address)}
+                    onLogoChange={handleLogo}
+                    onTogglePassword={() => setShowPassword(v => !v)}
+                    onReset={handleResetForm}
+                    onSubmit={submitRegistration}
+                  />
                 ) : (
-                  <OtpForm email={form.adminEmail} schoolSlug={form.schoolSlug} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={() => { setStep('details'); setOtp(''); }} />
+                  <OtpForm email={form.adminEmail} schoolSlug={form.schoolSlug} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={handleBackToEdit} />
                 )}
               </div>
             </div>
@@ -396,19 +509,20 @@ export default function RegisterSchoolPremium() {
 ═══════════════════════════════════════════════════════════════════════════ */
 function DetailsForm({
   form, update, selectedPlan,
-  saving, logoBusy, showPassword, passwordHint,
-  onLogoChange, onTogglePassword, onSubmit,
+  saving, logoBusy, showPassword, passwordHint, hasDraft,
+  onLogoChange, onTogglePassword, onReset, onSubmit,
 }: {
   form: FormState;
   update: (k: keyof FormState, v: string) => void;
   selectedPlan?: { price: number; currency?: string; period: string };
-  saving: boolean; logoBusy: boolean; showPassword: boolean; passwordHint: string;
+  saving: boolean; logoBusy: boolean; showPassword: boolean; passwordHint: string; hasDraft: boolean;
   onLogoChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onTogglePassword: () => void;
+  onReset: () => void;
   onSubmit: (e: FormEvent) => void;
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={onSubmit} autoComplete="off" className="space-y-5">
 
       {/* Plan badge */}
       <div className="flex items-center justify-between rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3.5 dark:border-cyan-400/15 dark:bg-cyan-400/[.06]">
@@ -420,8 +534,19 @@ function DetailsForm({
             <span className="ml-1 text-sm font-semibold text-slate-400">/ month</span>
           </p>
         </div>
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-100 text-cyan-600 dark:bg-cyan-400/15 dark:text-cyan-300">
-          <BadgeCheck size={22} />
+        <div className="flex items-center gap-2">
+          {hasDraft && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/[.06] dark:text-slate-300 dark:hover:bg-white/[.12]"
+            >
+              Reset form
+            </button>
+          )}
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-100 text-cyan-600 dark:bg-cyan-400/15 dark:text-cyan-300">
+            <BadgeCheck size={22} />
+          </div>
         </div>
       </div>
 
@@ -430,6 +555,8 @@ function DetailsForm({
         <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
           <Field
             label="School name" icon={<Building2 size={15} />}
+            name="school-name"
+            autoComplete="organization"
             value={form.schoolName}
             onChange={v => update('schoolName', v)}
             placeholder="e.g. Umair Model School"
@@ -458,6 +585,8 @@ function DetailsForm({
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field
             label="School short code" icon={<Building2 size={15} />}
+            name="school-code"
+            autoComplete="off"
             value={form.schoolCode}
             onChange={v => update('schoolCode', v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
             placeholder="UMS"
@@ -486,6 +615,8 @@ function DetailsForm({
           />
           <Field
             label="City" icon={<MapPin size={15} />}
+            name="school-city"
+            autoComplete="address-level2"
             value={form.city}
             onChange={v => update('city', v)}
             placeholder="Sargodha"
@@ -494,6 +625,9 @@ function DetailsForm({
         <div className="mt-4">
           <Field
             label="School address" icon={<MapPin size={15} />}
+            name="school-physical-address"
+            autoComplete="new-password"
+            suppressAutofill
             value={form.address}
             onChange={v => update('address', v)}
             placeholder="Street, area, landmark"
@@ -506,6 +640,8 @@ function DetailsForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label="Administrator name" icon={<UserRound size={15} />}
+            name="admin-full-name"
+            autoComplete="name"
             value={form.adminName}
             onChange={v => update('adminName', v)}
             placeholder="Principal / owner name"
@@ -513,6 +649,8 @@ function DetailsForm({
           <Field
             label="Email address" icon={<Mail size={15} />}
             type="email"
+            name="admin-email"
+            autoComplete="email"
             value={form.adminEmail}
             onChange={v => update('adminEmail', v)}
             placeholder="you@example.com"
@@ -521,6 +659,8 @@ function DetailsForm({
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field
             label="Mobile number" icon={<Phone size={15} />}
+            name="admin-phone"
+            autoComplete="tel"
             value={form.adminPhone}
             onChange={v => update('adminPhone', v.replace(/\D/g, '').slice(0, 11))}
             placeholder="03XXXXXXXXX"
@@ -533,6 +673,8 @@ function DetailsForm({
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
+                name="admin-password"
+                autoComplete="new-password"
                 minLength={8}
                 value={form.adminPassword}
                 onChange={e => update('adminPassword', e.target.value)}
@@ -682,11 +824,13 @@ function Section({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Field({
-  label, icon, value, onChange, placeholder, type = 'text',
+  label, icon, value, onChange, placeholder, type = 'text', name, autoComplete, suppressAutofill = false,
 }: {
   label: string; icon: ReactNode; value: string;
   onChange: (v: string) => void; placeholder: string; type?: string;
+  name?: string; autoComplete?: string; suppressAutofill?: boolean;
 }) {
+  const [locked, setLocked] = useState(suppressAutofill);
   return (
     <label className="block">
       <span className="mb-2 flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -694,6 +838,11 @@ function Field({
       </span>
       <input
         type={type}
+        name={name}
+        autoComplete={autoComplete}
+        readOnly={locked}
+        onFocus={suppressAutofill ? () => setLocked(false) : undefined}
+        onBlur={suppressAutofill ? () => setLocked(true) : undefined}
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}

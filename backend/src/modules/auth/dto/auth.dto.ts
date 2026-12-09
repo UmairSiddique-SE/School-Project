@@ -91,6 +91,10 @@ export class RegisterSchoolDto {
   @IsOptional()
   @IsIn(['PROFESSIONAL'])
   requestedPlan?: string;
+
+  @IsOptional()
+  @IsString()
+  verificationUserId?: string;
 }
 
 export class ForgotPasswordDto {
