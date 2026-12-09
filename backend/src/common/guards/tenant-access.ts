@@ -29,10 +29,11 @@ export function tenantSlugFromOrigin(origin: string | undefined, rootDomain: str
 }
 
 /**
- * A tenant header is a routing constraint, never an identity or authorization
- * credential. The authenticated user's school association remains authoritative.
- * When a browser origin identifies a tenant, it must agree with both the JWT
- * user's school and the explicit tenant header.
+ * Tenant isolation is enforced on every tenant-scoped request by requiring
+ * the JWT school, explicit tenant header, and trusted SchoolOS subdomain to
+ * agree. Only the current-user identity endpoint may omit tenant
+ * context so the client can discover its authenticated school and redirect
+ * to that school's canonical hostname.
  */
 export function assertTenantAccess(
   role: string,
@@ -43,6 +44,11 @@ export function assertTenantAccess(
   rootDomain = 'schoolos.click',
 ): void {
   if (role === 'SUPER_ADMIN') return;
+
+  // /auth/me returns only the authenticated caller's own profile. It alone
+  // may omit tenant checks to permit safe canonical URL recovery when a user
+  // opens an old or incorrect school hostname.
+  if (!requireTenantContext) return;
 
   const requested = requestedTenantSlug?.trim().toLowerCase();
   const authenticated = authenticatedSchoolSlug?.trim().toLowerCase();
@@ -56,10 +62,7 @@ export function assertTenantAccess(
   }
 
   if (!requested) {
-    if (requireTenantContext) {
-      throw new ForbiddenException('A school portal URL is required for this account');
-    }
-    return;
+    throw new ForbiddenException('A school portal URL is required for this account');
   }
 
   if (!authenticated || authenticated !== requested) {
