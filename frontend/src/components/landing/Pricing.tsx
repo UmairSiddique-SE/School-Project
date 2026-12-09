@@ -66,7 +66,8 @@ export const Pricing: React.FC<PricingProps> = ({ onOpenModal }) => (
           );
         })}
       </div>
-      <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-6" style={{ color: "var(--so-muted)" }}>Paid subscriptions require payment verification and Super Admin approval. Free Trial requires school approval but no payment.</p>
+      <div className="mt-8 text-center"><button onClick={() => onOpenModal("demo")} className="rounded-xl border px-5 py-3 text-sm font-semibold transition hover:opacity-80" style={{ borderColor: "var(--so-line)", background: "var(--so-surface-soft)" }}>Need help choosing? Talk to our team</button></div>
+      <p className="mx-auto mt-4 max-w-3xl text-center text-xs leading-6" style={{ color: "var(--so-muted)" }}>Paid subscriptions require payment verification and Super Admin approval. Free Trial requires school approval but no payment.</p>
     </div>
   </section>
 );
