@@ -9,6 +9,7 @@ import {
   ShieldCheck, Trees, Users, X, ZoomIn,
 } from "lucide-react";
 import apiClient from "@/api/apiClient";
+import { SchoolPreparingCard } from "@/components/SchoolPreparingCard";
 
 interface WebsiteConfig {
   primaryColor?: string;
@@ -125,6 +126,7 @@ export default function SchoolPublicLanding() {
   const prefersReducedMotion = useReducedMotion();
 
   const [school, setSchool] = useState<SchoolPublicData | null>(null);
+  const [pendingSchool, setPendingSchool] = useState<{ name: string; slug: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -176,9 +178,10 @@ export default function SchoolPublicLanding() {
         }
         if (cancelled || !data) return;
         if (!data.isActive && !data.isPreview) {
-          setError("This school's public website is currently offline.");
+          setPendingSchool({ name: data.name, slug: data.slug });
           return;
         }
+        setPendingSchool(null);
         setSchool(data);
 
         const cfg = data.websiteConfig || {};
@@ -257,6 +260,18 @@ export default function SchoolPublicLanding() {
             : {}),
         });
       } catch {
+        try {
+          const listRes = await apiClient.get<Array<{ name?: string; slug?: string; status?: string }>>("/public/schools");
+          const match = Array.isArray(listRes.data)
+            ? listRes.data.find((s) => s.slug === schoolSlug && s.status === "PENDING_APPROVAL")
+            : undefined;
+          if (!cancelled && match?.slug) {
+            setPendingSchool({ name: match.name || schoolSlug, slug: match.slug });
+            return;
+          }
+        } catch {
+          // Fall back to standard unavailable error if discovery fails.
+        }
         if (!cancelled) setError("School website not found or currently unavailable.");
       } finally {
         if (!cancelled) setLoading(false);
@@ -268,6 +283,27 @@ export default function SchoolPublicLanding() {
       cancelled = true;
     };
   }, [schoolSlug, isPreviewRequested]);
+
+  useEffect(() => {
+    if (!pendingSchool || !schoolSlug) return;
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await apiClient.get(`/public/tenant/slug/${encodeURIComponent(schoolSlug)}`);
+        if (!cancelled && res.data?.isActive) {
+          setPendingSchool(null);
+          setSchool(res.data);
+          setError(null);
+        }
+      } catch {
+        // School is still being prepared / awaiting approval.
+      }
+    }, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pendingSchool, schoolSlug]);
 
   const cfg: WebsiteConfig = school?.websiteConfig || {};
   const vis = cfg.sectionVisibility || {};
@@ -314,10 +350,27 @@ export default function SchoolPublicLanding() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0B1930] flex flex-col items-center justify-center gap-4 text-white">
-        <div className="h-11 w-11 rounded-full border-2 border-[#C9A96E]/30 border-t-[#C9A96E] animate-spin" />
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-300">Loading Institution Portal...</p>
-      </div>
+      <SchoolPreparingCard
+        fullScreen
+        schoolName={schoolSlug ? schoolSlug.replace(/-/g, " ") : undefined}
+        description="Your school's portal is loading. This takes just a moment — this page refreshes by itself."
+        autoRefreshNote="Connecting to school portal..."
+      />
+    );
+  }
+
+  if (pendingSchool) {
+    return (
+      <SchoolPreparingCard
+        fullScreen
+        schoolName={pendingSchool.name}
+        description="Your school's database and workspace are being set up. This takes about a minute — this page refreshes by itself. Then open the setup link you were given to finish."
+        autoRefreshNote="Auto-refreshing every 15 seconds"
+        setupHref="/onboarding"
+        setupLabel="Open setup link"
+        loginHref={`/school-login/${encodeURIComponent(pendingSchool.slug)}`}
+        onRefresh={() => window.location.reload()}
+      />
     );
   }
 

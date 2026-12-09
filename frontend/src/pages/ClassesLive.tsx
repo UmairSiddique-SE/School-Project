@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   BookOpen, ChevronRight, GraduationCap, Layers3, Plus,
   RefreshCw, Search, Trash2, UserCheck, Users, X, BookMarked,
@@ -105,7 +106,11 @@ export default function ClassesLive() {
   const role = previewRole ?? user?.role ?? 'SCHOOL_ADMIN';
   const canManage = role === 'SCHOOL_ADMIN' || role === 'SUPER_ADMIN';
 
-  const [activeTab,  setActiveTab]  = useState<'classes' | 'subjects' | 'mapping' | 'sessions'>('classes');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab,  setActiveTab]  = useState<'classes' | 'subjects' | 'mapping' | 'sessions'>(
+    initialTab === 'subjects' || initialTab === 'mapping' || initialTab === 'sessions' ? initialTab : 'classes',
+  );
   const [classes,    setClasses]    = useState<ClassItem[]>([]);
   const [subjects,   setSubjects]   = useState<Subject[]>([]);
   const [teachers,   setTeachers]   = useState<Teacher[]>([]);

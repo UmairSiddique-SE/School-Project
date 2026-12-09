@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
-import { CheckCircle2, Clock3, CreditCard, FileImage, Loader2, LogOut, RefreshCw, ShieldCheck, Upload, XCircle } from "lucide-react";
+import { SchoolPreparingCard } from "@/components/SchoolPreparingCard";
+import { CheckCircle2, CreditCard, FileImage, Loader2, LogOut, ShieldCheck, Upload, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import apiClient from "@/api/apiClient";
 import { useAuth } from "@/context/AuthContext";
@@ -27,9 +28,11 @@ export default function Onboarding() {
   const [reference, setReference] = useState("");
   const [proof, setProof] = useState("");
   const [proofName, setProofName] = useState("");
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (silent) setRefreshingStatus(true);
+    else setLoading(true);
     try {
       const response = await apiClient.get<OnboardingData>("/auth/onboarding/status");
       setData(response.data);
@@ -40,9 +43,12 @@ export default function Onboarding() {
         }
       }
     } catch (error: any) {
-      toast.error(error?.response?.data?.message || "Unable to load onboarding status.");
+      if (!silent) {
+        toast.error(error?.response?.data?.message || "Unable to load onboarding status.");
+      }
     } finally {
-      setLoading(false);
+      if (silent) setRefreshingStatus(false);
+      else setLoading(false);
     }
   }, [login, token, user]);
 
@@ -96,16 +102,32 @@ export default function Onboarding() {
     }
   };
 
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white"><Loader2 className="animate-spin" /></div>;
+  const paymentPending = data?.payment?.status === "PENDING";
+  const paymentRejected = data?.payment?.status === "REJECTED";
+  const isFreeTrial = Number(data?.plan?.price || 0) === 0;
+  const active = data?.onboardingStatus === "ACTIVE";
+  const waitingForActivation = Boolean(data && !active && (isFreeTrial || paymentPending));
+
+  useEffect(() => {
+    if (!waitingForActivation) return;
+    const timer = window.setInterval(() => {
+      void load(true);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [waitingForActivation, load]);
+
+  if (loading && !data) {
+    return (
+      <SchoolPreparingCard
+        fullScreen
+        schoolName={user?.schoolName || undefined}
+        description="Your school's database and workspace are being checked. This takes just a moment — this page refreshes by itself."
+        autoRefreshNote="Connecting to your school workspace..."
+      />
+    );
   }
 
   if (!data) return null;
-
-  const paymentPending = data.payment?.status === "PENDING";
-  const paymentRejected = data.payment?.status === "REJECTED";
-  const isFreeTrial = Number(data.plan?.price || 0) === 0;
-  const active = data.onboardingStatus === "ACTIVE";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 px-4 py-8 text-white sm:px-6 sm:py-12">
@@ -142,27 +164,33 @@ export default function Onboarding() {
           )}
 
           {!active && isFreeTrial && (
-            <div className="text-center py-8">
-              <Clock3 className="mx-auto text-amber-300" size={56} />
-              <h2 className="mt-5 text-2xl font-black">Waiting for Super Admin approval</h2>
-              <p className="mx-auto mt-2 max-w-xl text-slate-300">Your Free Trial does not require payment. Once Super Admin approves the school, your 3-day trial starts and the dashboard unlocks.</p>
-              <button onClick={() => void load()} className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-5 py-3 font-bold"><RefreshCw size={17} /> Check status</button>
-            </div>
+            <SchoolPreparingCard
+              schoolName={data.school.name}
+              description="Your school's workspace is being set up and awaiting Super Admin activation. This page refreshes by itself — then open your dashboard link to finish setup."
+              autoRefreshNote="Auto-refreshing every 15 seconds"
+              onRefresh={() => void load(true)}
+              refreshing={refreshingStatus}
+              loginHref={`/school-login/${encodeURIComponent(data.school.slug)}`}
+              loginLabel="School login link"
+            />
           )}
 
           {!active && !isFreeTrial && paymentPending && (
-            <div className="text-center py-8">
-              <Clock3 className="mx-auto text-amber-300" size={56} />
-              <h2 className="mt-5 text-2xl font-black">Payment under review</h2>
-              <p className="mx-auto mt-2 max-w-xl text-slate-300">Your payment proof has been submitted. You can still sign in, but the school modules remain locked until Super Admin approval.</p>
-              <div className="mx-auto mt-6 max-w-md rounded-2xl border border-white/10 bg-black/20 p-5 text-left text-sm">
-                <div className="flex justify-between"><span className="text-slate-400">Plan</span><strong>{data.plan?.name}</strong></div>
-                <div className="mt-2 flex justify-between"><span className="text-slate-400">Amount</span><strong>{data.plan?.currency} {data.plan?.price}</strong></div>
-                <div className="mt-2 flex justify-between"><span className="text-slate-400">Method</span><strong>{data.payment?.method}</strong></div>
-                <div className="mt-2 flex justify-between"><span className="text-slate-400">Reference</span><strong>{data.payment?.reference || "—"}</strong></div>
-              </div>
-              <button onClick={() => void load()} className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-5 py-3 font-bold"><RefreshCw size={17} /> Check approval</button>
-            </div>
+            <SchoolPreparingCard
+              schoolName={data.school.name}
+              description="Your payment proof has been received and your school's workspace is being set up. This page refreshes by itself until Super Admin approves your school."
+              autoRefreshNote="Auto-refreshing every 15 seconds"
+              onRefresh={() => void load(true)}
+              refreshing={refreshingStatus}
+              loginHref={`/school-login/${encodeURIComponent(data.school.slug)}`}
+              loginLabel="School login link"
+              details={[
+                { label: "Plan", value: data.plan?.name || "Professional" },
+                { label: "Amount", value: `${data.plan?.currency || "PKR"} ${data.plan?.price ?? 3000}` },
+                { label: "Method", value: data.payment?.method || "—" },
+                { label: "Reference", value: data.payment?.reference || "Screenshot attached" },
+              ]}
+            />
           )}
 
           {!active && !isFreeTrial && !paymentPending && (

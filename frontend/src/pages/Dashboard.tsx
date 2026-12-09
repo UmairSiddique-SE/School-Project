@@ -68,6 +68,8 @@ import {
   YAxis,
 } from 'recharts';
 import StatCard from '@/component/ui/StatCard';
+import { SchoolSetupChecklist } from '@/components/SchoolSetupChecklist';
+import { buildSchoolSetupSteps, getSetupDismissStorageKey } from '@/utils/schoolSetupChecklist';
 
 type Stats = {
   studentsCount: number;
@@ -190,6 +192,17 @@ export default function Dashboard() {
   const basePath = schoolSlug ? `/${schoolSlug}` : '';
   const [stats, setStats] = useState<Stats>(emptyStats);
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [subjectsCount, setSubjectsCount] = useState(0);
+  const [feeStructuresCount, setFeeStructuresCount] = useState(0);
+  const [schoolProfileComplete, setSchoolProfileComplete] = useState(true);
+  const [setupDismissed, setSetupDismissed] = useState(() => {
+    try {
+      const key = getSetupDismissStorageKey(user?.schoolId || schoolSlug || 'default');
+      return localStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -199,12 +212,24 @@ export default function Dashboard() {
     setLoading(true);
     setError('');
     try {
-      const [statsResponse, classesResponse] = await Promise.all([
+      const isAdmin = role === 'SCHOOL_ADMIN';
+      const [statsResponse, classesResponse, subjectsResponse, structuresResponse, profileResponse] = await Promise.all([
         apiClient.get('/people/stats'),
         apiClient.get('/classes'),
+        isAdmin ? apiClient.get('/classes/subjects').catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
+        isAdmin ? apiClient.get('/finance/structures').catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
+        isAdmin ? apiClient.get('/schools/my-school/profile').catch(() => ({ data: null })) : Promise.resolve({ data: null }),
       ]);
+      const nextClasses: ClassRow[] = Array.isArray(classesResponse.data) ? classesResponse.data : [];
       setStats({ ...emptyStats, ...(statsResponse.data || {}) });
-      setClasses(Array.isArray(classesResponse.data) ? classesResponse.data : []);
+      setClasses(nextClasses);
+      const subs = Array.isArray(subjectsResponse.data) ? subjectsResponse.data : [];
+      const classSubjectsTotal = nextClasses.reduce((sum, c) => sum + (c.subjects?.length || 0), 0);
+      setSubjectsCount(Math.max(subs.length, classSubjectsTotal));
+      setFeeStructuresCount(Array.isArray(structuresResponse.data) ? structuresResponse.data.length : 0);
+      if (profileResponse.data) {
+        setSchoolProfileComplete(Boolean(profileResponse.data.name && (profileResponse.data.address || profileResponse.data.city || profileResponse.data.phone)));
+      }
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Unable to load live school data.');
     } finally {
@@ -213,6 +238,12 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    try {
+      const key = getSetupDismissStorageKey(user?.schoolId || schoolSlug || 'default');
+      setSetupDismissed(localStorage.getItem(key) === '1');
+    } catch {
+      setSetupDismissed(false);
+    }
     void loadDashboard();
   }, [user?.schoolId, schoolSlug]);
 
@@ -225,6 +256,50 @@ export default function Dashboard() {
   const isAccountant = role === 'ACCOUNTANT';
   const isHr = role === 'HR_MANAGER';
   const isReceptionist = role === 'RECEPTIONIST';
+
+  const sectionsCount = useMemo(
+    () => classes.reduce((sum, cls) => sum + (cls.sections?.length || 0), 0),
+    [classes],
+  );
+
+  const setupSteps = useMemo(
+    () =>
+      buildSchoolSetupSteps({
+        schoolProfileComplete,
+        classesCount: classes.length || stats.classesCount,
+        sectionsCount,
+        subjectsCount,
+        teachersCount: stats.teachersCount,
+        parentsCount: stats.parentsCount,
+        studentsCount: stats.studentsCount,
+        feeStructuresCount,
+        staffCount: stats.staffCount,
+      }),
+    [
+      schoolProfileComplete,
+      classes.length,
+      stats.classesCount,
+      sectionsCount,
+      subjectsCount,
+      stats.teachersCount,
+      stats.parentsCount,
+      stats.studentsCount,
+      feeStructuresCount,
+      stats.staffCount,
+    ],
+  );
+
+  const showSetupChecklist = role === 'SCHOOL_ADMIN' && !loading && !setupDismissed;
+
+  const dismissSetupChecklist = () => {
+    setSetupDismissed(true);
+    try {
+      const key = getSetupDismissStorageKey(user?.schoolId || schoolSlug || 'default');
+      localStorage.setItem(key, '1');
+    } catch {
+      // Ignore storage write errors.
+    }
+  };
 
   const kpis: KpiItem[] = useMemo(() => {
     if (isTeacher) {
@@ -307,6 +382,14 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto max-w-screen-2xl space-y-7 pb-10">
+      {showSetupChecklist && (
+        <SchoolSetupChecklist
+          steps={setupSteps}
+          onOpenStep={(path) => navigate(`${basePath}${path}`)}
+          onDismiss={dismissSetupChecklist}
+        />
+      )}
+
       <motion.section initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} className="rounded-3xl border border-slate-200 dark:border-border bg-white dark:bg-card p-6 shadow-sm sm:p-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div>
