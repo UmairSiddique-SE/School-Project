@@ -6,6 +6,7 @@ import {
   Check, ArrowUpRight, AlertCircle, GraduationCap, CheckCircle, Trash2, Copy, KeyRound
 } from 'lucide-react';
 import apiClient from '@/api/apiClient';
+import { useAuth } from '@/context/AuthContext';
 import { toast } from 'sonner';
 
 type Parent = {
@@ -32,6 +33,8 @@ const phoneFormat = (value: string) => {
 };
 
 export default function Parents() {
+  const { user } = useAuth();
+  const isSchoolAdmin = user?.role === 'SCHOOL_ADMIN';
   const [parents, setParents] = useState<Parent[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [query, setQuery] = useState('');
@@ -438,17 +441,19 @@ export default function Parents() {
                   <span title="View details" className="p-1.5 text-slate-400 hover:text-primary transition-colors">
                     <Eye size={16} />
                   </span>
-                  <button
-                    type="button"
-                    title="Delete parent account"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void deleteParent(p.id, p.name);
-                    }}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  {isSchoolAdmin && (
+                    <button
+                      type="button"
+                      title="Delete parent account"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void deleteParent(p.id, p.name);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </div>
               </div>
 
