@@ -99,6 +99,23 @@ type Exam = {
   date?: string;
 };
 
+type QuestionPaper = {
+  id: string;
+  title: string;
+  totalMarks: number;
+  durationMinutes: number;
+  questionIds: string[];
+  isPublished: boolean;
+};
+type PaperQuestion = {
+  id: string;
+  prompt: string;
+  type: string;
+  marks: number;
+  options?: string[];
+};
+type PaperDetail = { paper: QuestionPaper; questions: PaperQuestion[] };
+
 type Result = {
   id: string;
   examName: string;
@@ -134,9 +151,9 @@ type Notification = {
   createdAt: string;
 };
 
-type Tab = 'overview' | 'attendance' | 'homework' | 'timetable' | 'exams' | 'results' | 'fees' | 'notices' | 'notifications' | 'profile';
+type Tab = 'overview' | 'attendance' | 'homework' | 'timetable' | 'exams' | 'papers' | 'results' | 'fees' | 'notices' | 'notifications' | 'profile';
 
-const VALID_TABS: Tab[] = ['overview', 'attendance', 'homework', 'timetable', 'exams', 'results', 'fees', 'notices', 'notifications', 'profile'];
+const VALID_TABS: Tab[] = ['overview', 'attendance', 'homework', 'timetable', 'exams', 'papers', 'results', 'fees', 'notices', 'notifications', 'profile'];
 
 const dateText = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -163,6 +180,9 @@ export default function StudentPortalPremium() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
+  const [questionPapers, setQuestionPapers] = useState<QuestionPaper[]>([]);
+  const [paperDetail, setPaperDetail] = useState<PaperDetail | null>(null);
+  const [loadingPaper, setLoadingPaper] = useState(false);
   const [results, setResults] = useState<Result[]>([]);
   const [fees, setFees] = useState<FeePayment[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -197,11 +217,12 @@ export default function StudentPortalPremium() {
         apiClient.get('/finance/payments'),
         apiClient.get('/notifications'),
         apiClient.get('/attendance/student/me'),
+        apiClient.get('/exams/question-papers'),
         sectionId
           ? apiClient.get(`/attendance?sectionId=${encodeURIComponent(sectionId)}&date=${new Date().toISOString().split('T')[0]}`)
           : Promise.resolve({ data: [] }),
       ]);
-      const [hw, tt, notices, examData, resultData, feeData, notifData, attendanceData, todayData] = requests;
+      const [hw, tt, notices, examData, resultData, feeData, notifData, attendanceData, paperData, todayData] = requests;
       if (hw.status === 'fulfilled') setHomework(Array.isArray(hw.value.data) ? hw.value.data : []);
       if (tt.status === 'fulfilled') setTimetable(Array.isArray(tt.value.data) ? tt.value.data : []);
       if (notices.status === 'fulfilled') setAnnouncements(Array.isArray(notices.value.data) ? notices.value.data : []);
@@ -210,6 +231,7 @@ export default function StudentPortalPremium() {
       if (feeData.status === 'fulfilled') setFees(Array.isArray(feeData.value.data) ? feeData.value.data : []);
       if (notifData.status === 'fulfilled') setNotifications(Array.isArray(notifData.value.data) ? notifData.value.data : []);
       if (attendanceData.status === 'fulfilled') setAttendance(Array.isArray(attendanceData.value.data) ? attendanceData.value.data : []);
+      if (paperData.status === 'fulfilled') setQuestionPapers(Array.isArray(paperData.value.data) ? paperData.value.data : []);
       if (todayData.status === 'fulfilled' && Array.isArray(todayData.value.data)) {
         const today = todayData.value.data.find((row: Attendance) => row.studentId === studentData.id);
         if (today)
@@ -229,6 +251,18 @@ export default function StudentPortalPremium() {
   useEffect(() => {
     void load();
   }, []);
+
+  const openQuestionPaper = async (paperId: string) => {
+    setLoadingPaper(true);
+    try {
+      const response = await apiClient.get(`/exams/question-papers/${paperId}`);
+      setPaperDetail(response.data || null);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || 'Unable to open question paper.');
+    } finally {
+      setLoadingPaper(false);
+    }
+  };
 
   const attendanceStats = useMemo(() => {
     const total = attendance.length;
@@ -668,6 +702,35 @@ export default function StudentPortalPremium() {
               )}
             </div>
           </Panel>
+        </motion.div>
+      )}
+
+      {/* TAB CONTENT: PUBLISHED QUESTION PAPERS */}
+      {tab === 'papers' && (
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+          <Panel title="Published Question Papers" icon={<BookOpen size={18} className="text-indigo-500" />}>
+            <div className="space-y-3">
+              {questionPapers.length ? questionPapers.map((paper) => (
+                <div key={paper.id} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div><p className="font-bold text-foreground">{paper.title}</p><p className="mt-1 text-xs text-muted-foreground">{paper.totalMarks} marks · {paper.durationMinutes} minutes · {paper.questionIds.length} questions</p></div>
+                  <button onClick={() => void openQuestionPaper(paper.id)} disabled={loadingPaper} className="rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">{loadingPaper ? 'Opening…' : 'View paper'}</button>
+                </div>
+              )) : <Empty text="No published question papers are available yet." />}
+            </div>
+          </Panel>
+          {paperDetail && (
+            <Panel title={paperDetail.paper.title} icon={<ClipboardCheck size={18} className="text-amber-500" />}>
+              <div className="mb-4 rounded-xl bg-muted/40 p-3 text-xs text-muted-foreground">{paperDetail.paper.totalMarks} marks · {paperDetail.paper.durationMinutes} minutes</div>
+              <div className="space-y-4">
+                {paperDetail.questions.map((question, index) => (
+                  <div key={question.id} className="rounded-xl border border-border p-4">
+                    <div className="flex items-start justify-between gap-3"><p className="font-semibold text-foreground">{index + 1}. {question.prompt}</p><span className="shrink-0 text-xs font-bold text-muted-foreground">{question.marks} marks</span></div>
+                    {question.options?.length ? <ol className="mt-3 grid gap-2 sm:grid-cols-2">{question.options.map((option, optionIndex) => <li key={optionIndex} className="rounded-lg bg-muted/40 px-3 py-2 text-sm text-foreground">{String.fromCharCode(65 + optionIndex)}. {option}</li>)}</ol> : <div className="mt-3 h-12 rounded-lg border border-dashed border-border" />}
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          )}
         </motion.div>
       )}
 
