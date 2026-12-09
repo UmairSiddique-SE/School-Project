@@ -96,6 +96,7 @@ export class WhatsAppCloudService {
       isEnabled: saved.isEnabled,
       hasPhoneNumberId: Boolean(saved.phoneNumberId),
       hasAccessToken: Boolean(saved.accessToken),
+      encryptionReady: (this.config.get<string>('WHATSAPP_TOKEN_ENCRYPTION_KEY') || '').length >= 32,
     };
   }
 
