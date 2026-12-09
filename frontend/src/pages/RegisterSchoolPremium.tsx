@@ -130,7 +130,7 @@ export default function RegisterSchoolPremium() {
         setPlans([
           { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, period: '1 day', maxStudents: 100 },
           { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month', maxStudents: 500 },
-          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 1000 },
+          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 999999 },
         ]);
       });
   }, [planKey]);
