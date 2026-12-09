@@ -48,7 +48,7 @@ export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialPlanKey = searchParams.get('plan') || sessionStorage.getItem('schoolos_registration_plan') || 'PROFESSIONAL';
-  const [planKey, setPlanKey] = useState(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(initialPlanKey) ? initialPlanKey : 'PROFESSIONAL');
+  const [planKey] = useState(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(initialPlanKey) ? initialPlanKey : 'PROFESSIONAL');
   const { login } = useAuth();
 
   /* state */
