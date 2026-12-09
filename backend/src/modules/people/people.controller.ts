@@ -395,17 +395,17 @@ export class PeopleController {
   }
 
   @Get('parents')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'RECEPTIONIST')
   getParents(@CurrentUser() user: any) { return this.peopleService.getParents(user.schoolId); }
 
   @Get('parents/lookup-cnic')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'RECEPTIONIST')
   lookupParentByCnic(@CurrentUser() user: any, @Query('cnic') cnic: string) {
     return this.peopleService.lookupParentByCnic(user.schoolId, cnic);
   }
 
   @Post('parents/link-student')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'RECEPTIONIST')
   linkStudentToParent(@CurrentUser() user: any, @Body() dto: any) {
     return this.peopleService.linkStudentToParent(user.schoolId, dto);
   }
@@ -433,7 +433,7 @@ export class PeopleController {
   }
 
   @Get('leaves')
-  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'STAFF')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'ACCOUNTANT', 'IT_ADMIN', 'RECEPTIONIST', 'LIBRARIAN')
   getLeaveRequests(@CurrentUser() user: any, @Query('status') status?: string) {
     return this.peopleService.getLeaveRequests(user.schoolId, user, status);
   }
@@ -456,7 +456,7 @@ export class PeopleController {
   }
 
   @Post('parents')
-  @Roles('SCHOOL_ADMIN')
+  @Roles('SCHOOL_ADMIN', 'RECEPTIONIST')
   createParent(@CurrentUser() user: any, @Body() dto: any) { return this.peopleService.createParent(user.schoolId, dto); }
 
   @Patch('parents/:id/credentials')
