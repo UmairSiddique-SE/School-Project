@@ -2,7 +2,7 @@ import { Injectable, ConflictException, NotFoundException, BadRequestException }
 import { PrismaService } from '../database/prisma.service';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
-import { formatCnic, maskCnic, normalizeCnic } from '../../common/utils/cnic.util';
+import { maskCnic, normalizeCnic } from '../../common/utils/cnic.util';
 import { generateSchoolCode, roleLoginId } from '../auth/school-code.util';
 
 @Injectable()
