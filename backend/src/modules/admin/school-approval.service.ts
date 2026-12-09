@@ -172,7 +172,7 @@ export class SchoolApprovalService {
       await this.mailService.sendSchoolApprovalEmail(
         request.email,
         existingSchool.name,
-        loginUrl,
+        schoolUrl,
       );
       approvalEmailSent = true;
     } catch (error) {
