@@ -122,9 +122,13 @@ export class WhatsAppCloudService {
     templateName: string;
     variables: string[];
   }) {
-    const recipientPhone = String(params.recipientPhone || '').replace(/\D/g, '');
+    const rawPhone = String(params.recipientPhone || '').trim();
+    if (!/^\+?[0-9\s()-]+$/.test(rawPhone)) throw new BadRequestException('Recipient phone must be an international number with country code.');
+    const recipientPhone = rawPhone.replace(/\D/g, '');
     const templateName = String(params.templateName || '').trim();
-    if (!/^\d{10,15}$/.test(recipientPhone)) throw new BadRequestException('Recipient phone must be an international number with country code.');
+    const allowedEvents = new Set(['ABSENCE_ALERT', 'LATE_ARRIVAL', 'FEE_REMINDER', 'PAYMENT_CONFIRMATION', 'HOMEWORK_NOTICE', 'EXAM_RESULT', 'SCHOOL_NOTICE']);
+    if (!/^\d{10,15}$/.test(recipientPhone)) throw new BadRequestException('Recipient phone must contain 10 to 15 digits.');
+    if (!allowedEvents.has(params.eventType)) throw new BadRequestException('Unsupported WhatsApp event type.');
     if (!/^[a-z0-9_]{2,512}$/.test(templateName)) throw new BadRequestException('Invalid WhatsApp template name.');
     if (!Array.isArray(params.variables) || params.variables.length > 20 || params.variables.some((value) => String(value).length > 1024)) {
       throw new BadRequestException('WhatsApp template variables are invalid.');
@@ -163,10 +167,10 @@ export class WhatsAppCloudService {
           template: {
             name: templateName,
             language: { code: 'en' },
-            components: params.variables.length ? [{
+            ...(params.variables.length ? { components: [{
               type: 'body',
               parameters: params.variables.map((value) => ({ type: 'text', text: String(value) })),
-            }] : [],
+            }] } : {}),
           },
         }),
       });
