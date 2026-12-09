@@ -400,6 +400,7 @@ describe('AuthService forced first-login password change', () => {
 describe('AuthService parent first-login email verification', () => {
   it('verifies an unverified parent email after a correct login OTP', async () => {
     const prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([{ attempts: 1 }]),
       loginOtpChallenge: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'parent-challenge',
