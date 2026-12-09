@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Settings, Shield, Globe, Server, Mail, Bell, Loader2, Check, AlertTriangle, WalletCards } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
-import { uploadImage } from '@/api/media';
+import { uploadPlatformPaymentQr } from '@/api/media';
 
 interface SettingItem {
   id: string;
@@ -165,18 +165,18 @@ export default function SystemSettings() {
                             <div className="w-56 space-y-1.5">
                               <input
                                 type="file"
-                                accept="image/png,image/jpeg,image/webp"
+                                accept="image/png,image/jpeg"
                                 disabled={saving}
                                 onChange={async e => {
                                   const file = e.target.files?.[0];
                                   if (!file) return;
-                                  if (!file.type.startsWith('image/') || file.size > 2_000_000) {
-                                    toast.error('Choose a PNG, JPG or WebP QR image up to 2 MB.');
+                                  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 2_000_000) {
+                                    toast.error('Choose a PNG or JPG QR image up to 2 MB.');
                                     e.target.value = '';
                                     return;
                                   }
                                   try {
-                                    const uploaded = await uploadImage(file, 'payment-qr');
+                                    const uploaded = await uploadPlatformPaymentQr(file);
                                     updateLocal(setting.key, uploaded.url);
                                     toast.success('Payment QR uploaded. Save settings to publish it.');
                                   } catch (error: any) {
