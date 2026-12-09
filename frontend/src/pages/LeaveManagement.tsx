@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarDays, CheckCircle2, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
 import apiClient from '@/api/apiClient';
 import { useAuth } from '@/context/AuthContext';
@@ -34,7 +34,7 @@ export default function LeaveManagement() {
   const [employee, setEmployee] = useState('');
   const [form, setForm] = useState({ type: 'CASUAL', startDate: '', endDate: '', reason: '' });
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const requests = [apiClient.get('/people/leaves')];
@@ -51,9 +51,9 @@ export default function LeaveManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [canReview]);
 
-  useEffect(() => { void load(); }, [canReview]);
+  useEffect(() => { void load(); }, [load]);
 
   const pendingCount = useMemo(() => items.filter((item) => item.status === 'PENDING').length, [items]);
 
