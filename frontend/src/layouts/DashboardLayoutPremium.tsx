@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Activity, Award, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText } from 'lucide-react';
+import { Activity, Award, BarChart3, Bell, BookOpen, BriefcaseBusiness, Building2, Bus, CalendarDays, CheckCircle2, ChevronDown, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LockKeyhole, LogOut, Megaphone, Menu, NotebookTabs, PanelLeftClose, PanelLeftOpen, Search, Settings, ShieldCheck, School, UserRound, UsersRound, WalletCards, X, FileText, MessageCircle } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import apiClient from '@/api/apiClient';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -27,16 +27,21 @@ const NAV: NavGroup[] = [
     { label: 'Homework', path: '/homework', icon: FileText, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Google Classroom', path: '/google-classroom', icon: GraduationCap, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Exams & Results', path: '/exams', icon: ClipboardCheck, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
+    { label: 'Question Bank', path: '/question-bank', icon: BookOpen, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Timetable', path: '/timetable', icon: CalendarDays, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Attendance', path: '/student-portal/attendance', icon: CheckCircle2, roles: ['STUDENT'] },
     { label: 'Homework', path: '/student-portal/homework', icon: BookOpen, roles: ['STUDENT'] },
     { label: 'Timetable', path: '/student-portal/timetable', icon: CalendarDays, roles: ['STUDENT'] },
     { label: 'Exams', path: '/student-portal/exams', icon: Award, roles: ['STUDENT'] },
+    { label: 'Question Papers', path: '/student-portal/papers', icon: ClipboardCheck, roles: ['STUDENT'] },
     { label: 'Results & Marks', path: '/student-portal/results', icon: Award, roles: ['STUDENT'] },
   ] },
   { label: 'Daily Operations', items: [
     { label: 'Operations Hub', path: '/daily-operations', icon: Activity, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Attendance', path: '/attendance', icon: NotebookTabs, roles: ['SCHOOL_ADMIN', 'TEACHER', 'HR_MANAGER'] },
+    { label: 'Leave Management', path: '/leave-management', icon: CalendarDays, roles: ['SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'ACCOUNTANT', 'IT_ADMIN', 'RECEPTIONIST', 'LIBRARIAN'] },
+    { label: 'Payroll', path: '/payroll', icon: WalletCards, roles: ['SCHOOL_ADMIN', 'HR_MANAGER', 'ACCOUNTANT'] },
+    { label: 'Messages', path: '/communication', icon: MessageCircle, roles: ['SCHOOL_ADMIN', 'TEACHER'] },
     { label: 'Fees & Finance', path: '/finance', icon: WalletCards, roles: ['SCHOOL_ADMIN', 'ACCOUNTANT'] },
     { label: 'Notice Board', path: '/notices', icon: Bell, roles: ['SCHOOL_ADMIN', 'TEACHER', 'IT_ADMIN', 'ACCOUNTANT', 'HR_MANAGER', 'RECEPTIONIST', 'LIBRARIAN'] },
     { label: 'Transport', path: '/transport', icon: Bus, roles: ['SCHOOL_ADMIN', 'TEACHER', 'RECEPTIONIST'] },
@@ -55,6 +60,7 @@ const NAV: NavGroup[] = [
     { label: 'Subscription', path: '/subscription', icon: CreditCard, roles: ['SCHOOL_ADMIN'] },
     { label: 'Buildings', path: '/buildings', icon: Building2, roles: ['SCHOOL_ADMIN'] },
     { label: 'Settings', path: '/settings', icon: Settings, roles: ['SCHOOL_ADMIN'] },
+    { label: 'WhatsApp Integration', path: '/whatsapp-settings', icon: MessageCircle, roles: ['SCHOOL_ADMIN'] },
   ] },
 ];
 

@@ -85,3 +85,99 @@ describe('PeopleService parent login credential updates', () => {
     })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
+
+
+describe('PeopleService parent, payroll, and leave safeguards', () => {
+  const prisma: any = {
+    $queryRaw: jest.fn(),
+    student: { findFirst: jest.fn() },
+    parent: { findFirst: jest.fn() },
+    studentParent: { create: jest.fn(), findUnique: jest.fn() },
+    teacher: { findFirst: jest.fn() },
+    staff: { findFirst: jest.fn() },
+    payroll: { create: jest.fn(), findMany: jest.fn(), findFirst: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
+    leaveRequest: { create: jest.fn(), updateMany: jest.fn(), findMany: jest.fn(), findFirst: jest.fn() },
+    $transaction: jest.fn(),
+  };
+  let service: PeopleService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new PeopleService(prisma);
+  });
+
+  it('rejects invalid CNIC before querying parent records', async () => {
+    await expect(service.lookupParentByCnic('school-1', '12345')).rejects.toThrow('13-digit CNIC');
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('requires explicit confirmation before linking a parent to a student', async () => {
+    await expect(service.linkStudentToParent('school-1', {
+      studentId: 'student-1',
+      parentId: 'parent-1',
+    })).rejects.toThrow('Admin confirmation');
+    expect(prisma.student.findFirst).not.toHaveBeenCalled();
+    expect(prisma.parent.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects payroll with an invalid month before touching the database', async () => {
+    await expect(service.generatePayroll('school-1', {
+      teacherId: 'teacher-1',
+      month: 13,
+      year: 2026,
+      basicSalary: 50000,
+    })).rejects.toThrow('Month must be between 1 and 12');
+    expect(prisma.teacher.findFirst).not.toHaveBeenCalled();
+    expect(prisma.payroll.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects payroll when staff and teacher are both supplied', async () => {
+    await expect(service.generatePayroll('school-1', {
+      staffId: 'staff-1',
+      teacherId: 'teacher-1',
+      month: 12,
+      year: 2026,
+      basicSalary: 50000,
+    })).rejects.toThrow('Select exactly one');
+  });
+
+  it('rejects invalid leave date ranges before creating a request', async () => {
+    await expect(service.createLeaveRequest('school-1', { role: 'SCHOOL_ADMIN' }, {
+      teacherId: 'teacher-1',
+      type: 'CASUAL',
+      startDate: '2026-12-10',
+      endDate: '2026-12-01',
+      reason: 'Personal',
+    })).rejects.toThrow('valid leave date range');
+    expect(prisma.leaveRequest.create).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('PeopleService parent registration validation', () => {
+  const prisma: any = {};
+  let service: PeopleService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new PeopleService(prisma);
+  });
+
+  it('requires a deliverable email instead of generating a fake parent inbox', async () => {
+    await expect(service.createParent('school-1', {
+      name: 'Parent Example',
+      email: '',
+      phone: '0300-1234567',
+      password: 'SecureParentPassword123!',
+    })).rejects.toThrow('real parent email address');
+  });
+
+  it('validates phone numbers before creating parent or user rows', async () => {
+    await expect(service.createParent('school-1', {
+      name: 'Parent Example',
+      email: 'parent@example.com',
+      phone: 'abc',
+      password: 'SecureParentPassword123!',
+    })).rejects.toThrow('valid parent phone number');
+  });
+});

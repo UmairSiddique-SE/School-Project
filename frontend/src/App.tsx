@@ -23,6 +23,11 @@ const Finance = lazy(() => import("@/pages/Finance"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const GoogleClassroom = lazy(() => import("@/pages/GoogleClassroom"));
 const Staff = lazy(() => import("@/pages/Staff"));
+const LeaveManagement = lazy(() => import("@/pages/LeaveManagement"));
+const PayrollManagement = lazy(() => import("@/pages/PayrollManagement"));
+const CommunicationInbox = lazy(() => import("@/components/CommunicationInbox"));
+const QuestionBank = lazy(() => import("@/pages/QuestionBank"));
+const WhatsAppSettings = lazy(() => import("@/pages/WhatsAppSettings"));
 const Homework = lazy(() => import("@/pages/Homework"));
 const Exams = lazy(() => import("@/pages/ExamsLive"));
 const Timetable = lazy(() => import("@/pages/Timetable"));
@@ -125,6 +130,11 @@ export default function App() {
                 <Route path="/reports" element={<TenantRedirect to="reports" />} />
                 <Route path="/subscription" element={<TenantRedirect to="subscription" />} />
                 <Route path="/attendance" element={<AttendanceRedirect />} />
+                <Route path="/leave-management" element={<TenantRedirect to="leave-management" />} />
+                <Route path="/payroll" element={<TenantRedirect to="payroll" />} />
+                <Route path="/communication" element={<TenantRedirect to="communication" />} />
+                <Route path="/question-bank" element={<TenantRedirect to="question-bank" />} />
+                <Route path="/whatsapp-settings" element={<TenantRedirect to="whatsapp-settings" />} />
                 <Route path="/notifications" element={<TenantRedirect to="notifications" />} />
                 <Route path="/finance" element={<TenantRedirect to="finance" />} />
                 <Route path="/settings" element={<TenantRedirect to="settings" />} />
@@ -144,6 +154,11 @@ export default function App() {
                   <Route path="parents" element={<TenantRoute allowedRoles={PARENTS_PAGE_ROLES}><Parents /></TenantRoute>} />
                   <Route path="finance" element={<TenantRoute allowedRoles={FINANCE_PAGE_ROLES}><Finance /></TenantRoute>} />
                   <Route path="staff" element={<TenantRoute allowedRoles={STAFF_PAGE_ROLES}><Staff /></TenantRoute>} />
+                  <Route path="leave-management" element={<TenantRoute allowedRoles={["SCHOOL_ADMIN", "HR_MANAGER", "TEACHER", "ACCOUNTANT", "IT_ADMIN", "RECEPTIONIST", "LIBRARIAN"]}><LeaveManagement /></TenantRoute>} />
+                  <Route path="payroll" element={<TenantRoute allowedRoles={["SCHOOL_ADMIN", "HR_MANAGER", "ACCOUNTANT"]}><PayrollManagement /></TenantRoute>} />
+                  <Route path="communication" element={<TenantRoute allowedRoles={["SCHOOL_ADMIN", "TEACHER"]}><CommunicationInbox /></TenantRoute>} />
+                  <Route path="question-bank" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><QuestionBank /></TenantRoute>} />
+                  <Route path="whatsapp-settings" element={<TenantRoute allowedRoles={ADMIN_ONLY}><WhatsAppSettings /></TenantRoute>} />
                   <Route path="homework" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Homework /></TenantRoute>} />
                   <Route path="exams" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Exams /></TenantRoute>} />
                   <Route path="timetable" element={<TenantRoute allowedRoles={ADMIN_TEACHER}><Timetable /></TenantRoute>} />
