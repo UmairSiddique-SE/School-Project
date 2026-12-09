@@ -439,7 +439,7 @@ export class PeopleController {
   }
 
   @Post('leaves')
-  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'STAFF')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'ACCOUNTANT', 'IT_ADMIN', 'RECEPTIONIST', 'LIBRARIAN')
   createLeaveRequest(@CurrentUser() user: any, @Body() dto: any) {
     return this.peopleService.createLeaveRequest(user.schoolId, user, dto);
   }
