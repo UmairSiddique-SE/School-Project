@@ -41,6 +41,11 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (type === 'register') {
+      onClose();
+      navigate('/register-school/plans');
+      return;
+    }
     setSubmitted(true);
   };
 
@@ -105,7 +110,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
 
                 <p className="mt-1.5 text-sm leading-relaxed" style={{ color: "var(--so-body)" }}>
                   {type === "register"
-                    ? "Share a few details and our onboarding team will prepare your workspace, portals and school website."
+                    ? "Choose a plan, enter your school information, verify your email and submit payment if you choose a paid plan."
                     : isLoginModal(type)
                       ? "Choose your role — each one opens a different, permission-locked view of the school."
                       : "A 30-minute walkthrough of admissions, attendance, fees and results — tailored to your school's structure."}
@@ -207,7 +212,7 @@ export const SchoolModal: React.FC<SchoolModalProps> = ({ type, onClose }) => {
                     className="so-cta-gradient group inline-flex w-full items-center justify-center gap-2 rounded-xl px-6 py-3.5 text-sm font-bold transition hover:-translate-y-0.5"
                   >
                     {type === "register"
-                      ? "Request my workspace"
+                      ? "View school plans"
                       : isLoginModal(type)
                         ? `Continue as ${role}`
                         : "Book my walkthrough"}

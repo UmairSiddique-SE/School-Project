@@ -3,30 +3,34 @@ import { PrismaService } from '../database/prisma.service';
 import { AdminService } from './admin.service';
 
 describe('AdminService subscription plan changes', () => {
-  it('rejects legacy plans and only exposes Professional', async () => {
+  it('rejects plan keys that are not part of the public catalogue', async () => {
     const prisma = {
       platformPlan: { findFirst: jest.fn() },
       subscription: { update: jest.fn() },
     } as unknown as PrismaService;
     const service = new AdminService(prisma);
 
-    await expect(service.changePlan('school-1', 'PREMIUM')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.changePlan('school-1', 'LEGACY_ENTERPRISE')).rejects.toBeInstanceOf(BadRequestException);
     expect((prisma.platformPlan as any).findFirst).not.toHaveBeenCalled();
     expect((prisma.subscription as any).update).not.toHaveBeenCalled();
   });
 
-  it('assigns the active Professional plan', async () => {
-    const plan = { planKey: 'PROFESSIONAL', price: 3000, currency: 'PKR', isActive: true };
-    const subscription = { schoolId: 'school-1', plan: 'PROFESSIONAL' };
+  it.each([
+    ['FREE_TRIAL', 0],
+    ['PROFESSIONAL', 3000],
+    ['PREMIUM', 5000],
+  ])('assigns the active %s plan', async (planKey, price) => {
+    const plan = { planKey, price, currency: 'PKR', isActive: true };
+    const subscription = { schoolId: 'school-1', plan: planKey };
     const prisma = {
       platformPlan: { findFirst: jest.fn().mockResolvedValue(plan) },
       subscription: { update: jest.fn().mockResolvedValue(subscription) },
     } as unknown as PrismaService;
     const service = new AdminService(prisma);
 
-    await expect(service.changePlan('school-1', 'PROFESSIONAL')).resolves.toEqual(subscription);
+    await expect(service.changePlan('school-1', planKey)).resolves.toEqual(subscription);
     expect((prisma.platformPlan as any).findFirst).toHaveBeenCalledWith({
-      where: { planKey: 'PROFESSIONAL', isActive: true },
+      where: { planKey, isActive: true },
     });
   });
 });
@@ -99,5 +103,29 @@ describe('AdminService email connection status', () => {
 
     await expect(service.getEmailConnectionStatus()).resolves.toEqual(status);
     expect(mailService.getConnectionStatus).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('AdminService school contact profile updates', () => {
+  it('persists a normalized contact email separately from the physical address', async () => {
+    const updated = { id: 'school-1', email: 'office@example.com', address: 'Main Road' };
+    const prisma = {
+      school: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'school-1' }),
+        update: jest.fn().mockResolvedValue(updated),
+      },
+    } as unknown as PrismaService;
+    const service = new AdminService(prisma, {} as any);
+
+    await expect(service.updateSchool('school-1', {
+      email: ' Office@Example.com ',
+      address: 'Main Road',
+    })).resolves.toEqual(updated);
+
+    expect((prisma.school as any).update).toHaveBeenCalledWith({
+      where: { id: 'school-1' },
+      data: { email: 'office@example.com', address: 'Main Road' },
+    });
   });
 });

@@ -14,7 +14,9 @@ function startOfDay(d: Date): Date { return new Date(d.getFullYear(), d.getMonth
 function addDays(d: Date, days: number): Date { return new Date(d.getTime() + days * 86400000); }
 
 const DEFAULT_PLANS = [
-  { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 999999, maxTeachers: 999999, storageMb: 10240, supportTier: 'Email + Chat', features: JSON.stringify(['Unlimited students', 'Unlimited staff', 'Full reports', 'Fee management', 'Email + Chat support']) },
+  { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, currency: 'PKR', period: '1 day', maxStudents: 100, maxTeachers: 15, storageMb: 1024, supportTier: 'Email', features: JSON.stringify(['100 students', '15 staff', '1 campus', '1-day free trial', 'Basic reports', 'Email support']) },
+  { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 500, maxTeachers: 999999, storageMb: 10240, supportTier: 'Email + Chat', features: JSON.stringify(['Up to 500 students', 'Unlimited staff', 'Full reports', 'Fee management', 'School website', 'Email + Chat support']) },
+  { planKey: 'PREMIUM', name: 'Premium', price: 5000, currency: 'PKR', period: 'per month', maxStudents: 999999, maxTeachers: 999999, storageMb: 51200, supportTier: 'Priority', features: JSON.stringify(['Unlimited students', 'Unlimited staff', 'All school modules', 'Advanced reports', 'Fee management', 'School website', 'Priority support']) },
 ];
 
 const DEFAULT_TEMPLATES = [
@@ -113,7 +115,7 @@ export class AdminService {
   async getPlans() {
     await this.seedDefaults();
     const plans = await this.prisma.platformPlan.findMany({
-      where: { planKey: 'PROFESSIONAL', isActive: true },
+      where: { planKey: { in: ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'] }, isActive: true },
       orderBy: { price: 'asc' },
     });
     return plans.map((p) => ({ ...p, features: JSON.parse(p.features || '[]') }));
@@ -121,7 +123,7 @@ export class AdminService {
 
   async updatePlan(id: string, data: any) {
     const existing = await this.prisma.platformPlan.findUnique({ where: { id }, select: { planKey: true } });
-    if (!existing || existing.planKey !== 'PROFESSIONAL') throw new NotFoundException('Only the active Professional plan can be managed');
+    if (!existing || !['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(existing.planKey)) throw new NotFoundException('Subscription plan not found');
     const updateData: any = {};
     if (data.name !== undefined) updateData.name = String(data.name);
     if (data.price !== undefined) updateData.price = Number(data.price);
@@ -216,6 +218,7 @@ export class AdminService {
     if (!school) throw new NotFoundException('School not found');
     return this.prisma.school.update({ where: { id }, data: {
       ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.email !== undefined ? { email: data.email === null ? null : String(data.email).trim().toLowerCase() } : {}),
       ...(data.phone !== undefined ? { phone: data.phone } : {}),
       ...(data.address !== undefined ? { address: data.address } : {}),
       ...(data.city !== undefined ? { city: data.city } : {}),
@@ -225,11 +228,12 @@ export class AdminService {
   }
 
   async changePlan(id: string, planKey: string, _actor?: any) {
-    if (planKey !== 'PROFESSIONAL') {
-      throw new BadRequestException('SchoolOS offers one subscription plan: Professional.');
+    const allowedPlans = new Set(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM']);
+    if (!allowedPlans.has(planKey)) {
+      throw new BadRequestException('Please select an active SchoolOS subscription plan.');
     }
-    const plan = await this.prisma.platformPlan.findFirst({ where: { planKey: 'PROFESSIONAL', isActive: true } });
-    if (!plan) throw new NotFoundException('The Professional plan is currently unavailable');
+    const plan = await this.prisma.platformPlan.findFirst({ where: { planKey, isActive: true } });
+    if (!plan) throw new NotFoundException('The selected SchoolOS plan is currently unavailable');
     return this.prisma.subscription.update({ where: { schoolId: id }, data: { plan: plan.planKey, amount: plan.price, currency: plan.currency, status: 'ACTIVE' } });
   }
 

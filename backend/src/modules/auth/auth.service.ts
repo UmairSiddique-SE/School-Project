@@ -514,12 +514,30 @@ export class AuthService {
     if (!challenge || challenge.usedAt || challenge.expiresAt <= new Date()) {
       throw new UnauthorizedException('This sign-in code has expired. Please sign in again.');
     }
-    const attempts = challenge.attempts + 1;
-    await this.prisma.loginOtpChallenge.update({
-      where: { id: challenge.id },
-      data: { attempts, ...(attempts >= 5 ? { usedAt: new Date() } : {}) },
-    });
-    if (attempts > 5 || !(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
+    // Claim one of the five allowed attempts atomically. A conditional
+    // UPDATE prevents concurrent requests from overwriting a stale counter.
+    // The fifth attempt is still allowed to succeed, but the challenge is
+    // consumed regardless of whether that final code is correct.
+    const attemptRows = await this.prisma.$queryRaw<Array<{ attempts: number }>>`
+      UPDATE "LoginOtpChallenge"
+      SET "attempts" = "attempts" + 1,
+          "usedAt" = CASE
+            WHEN "attempts" + 1 >= 5 THEN CURRENT_TIMESTAMP
+            ELSE "usedAt"
+          END
+      WHERE "id" = ${challenge.id}
+        AND "usedAt" IS NULL
+        AND "expiresAt" > CURRENT_TIMESTAMP
+        AND "attempts" < 5
+      RETURNING "attempts"
+    `;
+    if (!attemptRows.length) {
+      throw new UnauthorizedException(
+        'Too many incorrect codes. Please sign in again.',
+      );
+    }
+    const attempts = attemptRows[0].attempts;
+    if (!(await bcrypt.compare(String(submittedOtp).trim(), challenge.otpHash))) {
       throw new UnauthorizedException(
         attempts >= 5 ? 'Too many incorrect codes. Please sign in again.' : 'Incorrect verification code.',
       );
@@ -752,14 +770,14 @@ export class AuthService {
       include: { subscription: true },
     });
     if (!school) throw new BadRequestException('School account not found');
-    const publicPlanKey = 'PROFESSIONAL';
-    const plan = await this.prisma.platformPlan.findUnique({
-      where: { planKey: publicPlanKey },
-    });
+    const publicPlanKey = String(dto.plan || 'PROFESSIONAL').trim().toUpperCase();
+    if (!['PROFESSIONAL', 'PREMIUM'].includes(publicPlanKey))
+      throw new BadRequestException('Choose a paid SchoolOS plan before submitting payment.');
+    const plan = await this.prisma.platformPlan.findUnique({ where: { planKey: publicPlanKey } });
     if (!plan || !plan.isActive)
-      throw new BadRequestException(
-        'The Professional subscription plan is unavailable',
-      );
+      throw new BadRequestException('The selected subscription plan is unavailable');
+    if (school.subscription?.plan !== plan.planKey)
+      throw new BadRequestException('The selected plan does not match your school registration. Please contact SchoolOS support.');
     if (Number(plan.price) <= 0)
       throw new BadRequestException(
         'This plan does not require a payment submission',
@@ -777,7 +795,17 @@ export class AuthService {
       throw new BadRequestException(
         'Payment screenshot must be 2 MB or smaller',
       );
-    return this.prisma.$transaction(async (tx) => {
+    const payment = await this.prisma.$transaction(async (tx) => {
+      // Serialize onboarding payment submissions for this school. Without a
+      // row lock, two concurrent transactions can both observe no pending
+      // payment and create duplicate review records.
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "School"
+        WHERE "id" = ${dto.schoolId}
+        FOR UPDATE
+      `;
+
       const pendingPayment = await tx.onboardingPayment.findFirst({
         where: { schoolId: dto.schoolId, status: 'PENDING' },
         select: { id: true },
@@ -831,6 +859,17 @@ export class AuthService {
       }
       return payment;
     });
+    let confirmationEmailSent = false;
+    try {
+      const admin = await this.prisma.user.findFirst({ where: { schoolId: dto.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null }, select: { email: true, name: true } });
+      if (admin?.email) {
+        await this.mailService.sendPaymentSubmitted(admin.email, admin.name, school.name, Number(plan.price), plan.name);
+        confirmationEmailSent = true;
+      }
+    } catch {
+      // Payment remains safely recorded even if the email provider is temporarily unavailable.
+    }
+    return { ...payment, confirmationEmailSent };
   }
 
   async getCurrentUser(userId: string) {

@@ -51,6 +51,9 @@ export class MailService {
       .replace(/[\r\n"<>]/g, '')
       .trim();
 
+    // Preserve an already formatted sender when SMTP_FROM_NAME is absent.
+    // If a display name is configured separately, normalize either a bare
+    // address or "Old Name <address>" into the requested SchoolOS identity.
     if (!senderName) return configuredSender;
     const addressMatch = configuredSender.match(/<\s*([^<>]+?)\s*>/);
     const address = (addressMatch?.[1] || configuredSender).trim();

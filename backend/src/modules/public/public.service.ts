@@ -7,7 +7,7 @@ export class PublicService {
 
   async getPlans() {
     const plans = await this.prisma.platformPlan.findMany({
-      where: { planKey: 'PROFESSIONAL', isActive: true },
+      where: { planKey: { in: ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'] }, isActive: true },
       orderBy: { price: 'asc' },
     });
     return plans.map((p) => ({
@@ -134,7 +134,14 @@ export class PublicService {
 
   async resolveBySlug(slug: string) {
     const school = await this.prisma.school.findFirst({
-      where: { slug, deletedAt: null, isActive: true },
+      where: {
+        OR: [
+          { slug },
+          { domain: `${slug}.${(process.env.ROOT_DOMAIN || 'schoolos.click').trim().toLowerCase().replace(/^\.+|\.+$/g, '')}` },
+        ],
+        deletedAt: null,
+        isActive: true,
+      },
       select: {
         id: true,
         name: true,

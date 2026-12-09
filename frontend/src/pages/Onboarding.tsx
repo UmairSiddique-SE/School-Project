@@ -14,7 +14,7 @@ import {
   Upload,
   XCircle,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import apiClient from "@/api/apiClient";
 import { uploadImage } from "@/api/media";
@@ -76,6 +76,8 @@ const MAX_PROOF_BYTES = 1_800_000;
 
 export default function Onboarding() {
   const { user, login, logout, token } = useAuth();
+  const location = useLocation();
+  const credentials = (location.state || {}) as { loginId?: string; email?: string; password?: string; schoolSlug?: string };
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -145,7 +147,7 @@ export default function Onboarding() {
     }
     setSubmitting(true);
     try {
-      await apiClient.post("/auth/onboarding-payment", {
+      const submission = await apiClient.post("/auth/onboarding-payment", {
         schoolId: data.school.id,
         plan: data.plan.planKey,
         amount: data.plan.price,
@@ -153,7 +155,7 @@ export default function Onboarding() {
         reference: reference.trim(),
         screenshotUrl: proof || undefined,
       });
-      toast.success("Payment proof submitted. Your school is now pending Super Admin approval.");
+      toast.success(submission.data?.confirmationEmailSent ? "Payment submitted successfully. Confirmation email sent; waiting for Super Admin approval." : "Payment submitted successfully. Waiting for Super Admin approval. Email confirmation could not be sent right now.");
       await load();
     } catch (error: any) {
       toast.error(error?.response?.data?.message || "Unable to submit payment proof.");
@@ -269,6 +271,24 @@ export default function Onboarding() {
             {/* Card body */}
             <div className="school-reg-card-body px-6 py-6 sm:px-8 sm:py-7">
               <SchoolOnboardingStepper currentStep={currentFlowStep} />
+
+              {credentials.loginId && (
+                <div className="mb-6 rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+                  <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                    <ShieldCheck size={15} /> Your school login details
+                  </div>
+                  <div className="mt-2.5 grid gap-3 text-xs sm:grid-cols-2">
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400">Login ID / Username</p>
+                      <p className="mt-0.5 break-all font-mono font-bold text-[#102b73] dark:text-white">{credentials.loginId}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500 dark:text-slate-400">Registered email</p>
+                      <p className="mt-0.5 break-all font-semibold text-[#102b73] dark:text-white">{credentials.email || user?.email}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <AnimatePresence mode="wait">
                 {active && (

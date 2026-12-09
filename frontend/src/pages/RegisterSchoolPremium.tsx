@@ -6,7 +6,7 @@ import {
   Loader2, LockKeyhole, Mail, MapPin, Phone, RefreshCw,
   ShieldCheck, Sparkles, UserRound,
 } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
@@ -33,7 +33,7 @@ type FormState = {
   province: string; city: string; address: string;
   adminName: string; adminEmail: string; adminPhone: string; adminPassword: string;
 };
-type Plan = { planKey: string; name: string; price: number; currency?: string; period: string; maxStudents?: number };
+type Plan = { planKey: string; name: string; price: number; currency?: string; period: string; maxStudents?: number; features?: string[] };
 
 /* ─── Constants ──────────────────────────────────────────────────────────── */
 const initial: FormState = {
@@ -62,6 +62,9 @@ const OTP_HASH = '#verify-otp';
 export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const initialPlanKey = searchParams.get('plan') || sessionStorage.getItem('schoolos_registration_plan') || 'PROFESSIONAL';
+  const [planKey] = useState(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(initialPlanKey) ? initialPlanKey : 'PROFESSIONAL');
   const { login } = useAuth();
 
   /* state */
@@ -139,7 +142,7 @@ export default function RegisterSchoolPremium() {
         : { ...p, [key]: value }
     ));
 
-  const selectedPlan = plans.find(p => p.planKey === 'PROFESSIONAL');
+  const selectedPlan = plans.find(p => p.planKey === planKey) || plans.find(p => p.planKey === 'PROFESSIONAL');
 
   /* Scrub legacy pending sessions that may have stored the password before
      the secure session format was introduced, and clean stale #verify-otp hashes. */
@@ -175,23 +178,27 @@ export default function RegisterSchoolPremium() {
 
   /* ── Init ────────────────────────────────────────────────────────────── */
   useEffect(() => {
-    sessionStorage.setItem('schoolos_registration_plan', 'PROFESSIONAL');
-    sessionStorage.setItem('edusphere_registration_plan', 'PROFESSIONAL');
+    sessionStorage.setItem('schoolos_registration_plan', planKey);
+    sessionStorage.setItem('edusphere_registration_plan', planKey);
 
-    /* fetch plans */
     apiClient.get<Plan[]>('/public/plans')
       .then(r => {
         const list = Array.isArray(r.data) ? r.data : [];
-        const pro = list.find(p => p.planKey === 'PROFESSIONAL');
-        setPlans([pro
-          ? { ...pro, name: 'Professional', price: 3000, period: 'per month' }
-          : { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month' },
-        ]);
+        const defaults: Plan[] = [
+          { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, period: '1 day', maxStudents: 100 },
+          { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month', maxStudents: 500 },
+          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 999999 },
+        ];
+        setPlans(defaults.map(fallback => list.find(p => p.planKey === fallback.planKey) || fallback));
       })
       .catch(() => {
-        setPlans([{ planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month' }]);
+        setPlans([
+          { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, period: '1 day', maxStudents: 100 },
+          { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month', maxStudents: 500 },
+          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 999999 },
+        ]);
       });
-  }, []);
+  }, [planKey]);
 
   /* ── Cooldown timer ──────────────────────────────────────────────────── */
   useEffect(() => {
@@ -275,7 +282,7 @@ export default function RegisterSchoolPremium() {
         adminEmail: form.adminEmail.trim().toLowerCase(),
         adminPhone: sanitizePhone(form.adminPhone),
         adminPassword: form.adminPassword,
-        requestedPlan: 'PROFESSIONAL',
+        requestedPlan: planKey,
         verificationUserId: editingVerificationUserId || undefined,
       });
       const data = response.data;
@@ -333,7 +340,7 @@ export default function RegisterSchoolPremium() {
       setVerificationUserId('');
       login(accessToken, user);
       toast.success('Email verified! Continue to payment and school approval.');
-      navigate('/onboarding', { replace: true });
+      navigate('/onboarding', { replace: true, state: { loginId: user?.loginId || form.adminEmail, email: form.adminEmail, password: form.adminPassword, schoolSlug: user?.schoolSlug || form.schoolSlug } });
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Invalid or expired OTP. Use the latest code or resend.');
     } finally {
@@ -429,7 +436,7 @@ export default function RegisterSchoolPremium() {
               </p>
               <div id="features" className="mt-7 grid max-w-2xl gap-3 sm:grid-cols-2">
                 {[
-                  'Professional multi-school workspace',
+                  'Three simple registration steps',
                   'Secure email verification with OTP',
                   'Free public school website included',
                   'Super Admin approval after payment',
@@ -444,7 +451,7 @@ export default function RegisterSchoolPremium() {
                 <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-white shadow-lg shadow-amber-400/25"><BadgeCheck size={22} /></div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[.18em] text-slate-500 dark:text-slate-400">Active Plan</p>
-                  <p className="mt-0.5 text-base font-black text-[#12347f] dark:text-white">Professional <span className="mx-2 text-slate-300">|</span><span className="text-blue-600 dark:text-cyan-300">PKR 3,000<span className="text-xs font-bold text-slate-400">/mo</span></span></p>
+                  <p className="mt-0.5 text-base font-black text-[#12347f] dark:text-white">{selectedPlan?.name || 'Professional'} <span className="mx-2 text-slate-300">|</span><span className="text-blue-600 dark:text-cyan-300">{selectedPlan && Number(selectedPlan.price) === 0 ? 'Free' : `${selectedPlan?.currency || 'PKR'} ${Number(selectedPlan?.price || 3000).toLocaleString()}`}<span className="text-xs font-bold text-slate-400">{selectedPlan && Number(selectedPlan.price) === 0 ? ' / 1 day' : ' / month'}</span></span></p>
                 </div>
               </div>
             </div>
@@ -549,7 +556,7 @@ function DetailsForm({
 }: {
   form: FormState;
   update: (k: keyof FormState, v: string) => void;
-  selectedPlan?: { price: number; currency?: string; period: string };
+  selectedPlan?: { name: string; price: number; currency?: string; period: string; maxStudents?: number };
   saving: boolean; logoBusy: boolean; showPassword: boolean; passwordHint: string;
   onLogoChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onTogglePassword: () => void;
@@ -562,11 +569,13 @@ function DetailsForm({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-200/80 bg-cyan-50/70 px-4 py-2.5 text-xs dark:border-cyan-400/20 dark:bg-cyan-400/[.06]">
         <span className="inline-flex items-center gap-2 font-bold text-[#12347f] dark:text-slate-200">
           <BadgeCheck size={16} className="text-cyan-600 dark:text-cyan-400" />
-          Professional Plan
+          {selectedPlan?.name || 'Professional'} Plan
         </span>
         <span className="font-black text-blue-600 dark:text-cyan-300">
-          {selectedPlan ? `${selectedPlan.currency || 'PKR'} ${selectedPlan.price.toLocaleString()}` : 'PKR 3,000'}
-          <span className="ml-1 font-semibold text-slate-500 dark:text-slate-400">/ month</span>
+          {selectedPlan && Number(selectedPlan.price) === 0 ? 'Free' : selectedPlan ? `${selectedPlan.currency || 'PKR'} ${selectedPlan.price.toLocaleString()}` : 'PKR 3,000'}
+          <span className="ml-1 font-semibold text-slate-500 dark:text-slate-400">
+            {selectedPlan && Number(selectedPlan.price) === 0 ? '/ 1 day' : '/ month'}
+          </span>
         </span>
       </div>
 

@@ -50,9 +50,11 @@ export class PendingSchoolRegistrationService {
 
   private endDate(start: Date, period: string) {
     const normalized = (period || '').trim().toLowerCase();
-    if (normalized.includes('trial')) {
-      return new Date(start.getTime() + 3 * DAY_MS);
+    if (normalized.includes('trial') && !/\d+\s*days?/.test(normalized)) {
+      return new Date(start.getTime() + DAY_MS);
     }
+    const days = normalized.match(/(\d+)\s*days?/);
+    if (days) return new Date(start.getTime() + Number(days[1]) * DAY_MS);
     if (normalized.includes('forever') || normalized.includes('unlimited')) {
       return new Date(FOREVER_DATE);
     }
@@ -95,9 +97,13 @@ export class PendingSchoolRegistrationService {
     }
     const adminEmail = dto.adminEmail.trim().toLowerCase();
     const editingSessionId = dto.verificationUserId?.trim() || undefined;
-    // Never trust the client-selected plan for public registration.
-    // SchoolOS currently exposes Professional as the single public subscription.
-    const planKey = 'PROFESSIONAL';
+    // Only the three platform-managed public plans may be selected by applicants.
+    const allowedPlanKeys = new Set(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM']);
+    const requestedPlan = String(dto.requestedPlan || 'PROFESSIONAL').trim().toUpperCase();
+    if (!allowedPlanKeys.has(requestedPlan)) {
+      throw new BadRequestException('Please choose one of the available SchoolOS plans.');
+    }
+    const planKey = requestedPlan;
 
     const plan = await this.prisma.platformPlan.findUnique({
       where: { planKey },
@@ -124,13 +130,33 @@ export class PendingSchoolRegistrationService {
       }),
       this.prisma.pendingSchoolRegistration.findUnique({
         where: { schoolSlug: requestedSchoolSlug },
-        select: { id: true },
+        select: { id: true, adminEmail: true },
       }),
     ]);
-    if (existingSchool || (existingPending && existingPending.id !== editingSessionId)) {
+    if (existingSchool) {
       throw new ConflictException(
         'This school URL is already in use. Please choose a different subdomain.',
       );
+    }
+    if (existingPending && existingPending.id !== editingSessionId) {
+      if (String(existingPending.adminEmail || '').toLowerCase() === adminEmail) {
+        return this.resend(existingPending.id);
+      }
+      throw new ConflictException(
+        'This school URL is already in use. Please choose a different subdomain.',
+      );
+    }
+
+    if (!editingSessionId) {
+      const existingPendingEmail = await this.prisma.pendingSchoolRegistration.findFirst({
+        where: { adminEmail },
+        select: { id: true, schoolSlug: true },
+      });
+      if (existingPendingEmail) {
+        throw new ConflictException(
+          'An unfinished registration already uses this email. Please continue that registration or use its Resend Code option.',
+        );
+      }
     }
     const schoolSlug = requestedSchoolSlug;
     const schoolCode = dto.schoolCode?.trim().toUpperCase() || generateSchoolCode(dto.schoolName);
@@ -199,7 +225,8 @@ export class PendingSchoolRegistrationService {
 
     const id = uuidv4();
 
-    await this.prisma.$executeRaw`
+    try {
+      await this.prisma.$executeRaw`
       INSERT INTO "PendingSchoolRegistration"
         ("id", "schoolName", "schoolSlug", "schoolCode", "schoolType", "logoUrl",
          "schoolAddress", "schoolPhone", "country", "city", "adminName",
@@ -210,7 +237,24 @@ export class PendingSchoolRegistrationService {
          ${dto.logoUrl}, ${schoolAddress}, ${dto.schoolPhone}, ${dto.country},
          ${dto.city}, ${dto.adminName.trim()}, ${adminEmail}, ${dto.adminPhone},
          ${passwordHash}, ${planKey}, ${otpHash}, ${otpExpiresAt}, ${now})
-    `;
+      `;
+    } catch (error) {
+      // A concurrent retry may create the same email session after the
+      // preflight lookup. Convert the unique-key race into a usable response.
+      const pendingForEmail = await this.prisma.pendingSchoolRegistration.findFirst({
+        where: { adminEmail },
+        select: { id: true, schoolSlug: true },
+      });
+      if (pendingForEmail?.schoolSlug === schoolSlug) {
+        return this.resend(pendingForEmail.id);
+      }
+      if (pendingForEmail) {
+        throw new ConflictException(
+          'An unfinished registration already uses this email. Please continue that registration or use its Resend Code option.',
+        );
+      }
+      throw error;
+    }
 
     const pending = await this.prisma.$queryRaw<PendingRow[]>`
       SELECT "id", "schoolName", "schoolSlug", "schoolCode", "schoolType", "logoUrl",
@@ -304,7 +348,10 @@ export class PendingSchoolRegistrationService {
 
     return {
       message: 'A new verification code has been sent.',
+      verificationRequired: true,
       verificationUserId: id,
+      schoolSlug: pending.schoolSlug,
+      email: pending.adminEmail,
     };
   }
 
@@ -324,35 +371,33 @@ export class PendingSchoolRegistrationService {
       throw new BadRequestException('OTP must be a 6-digit code.');
     }
 
-    // Brute-force guard: max 5 attempts per OTP session
-    const attempts = (pending.otpAttempts || 0) + 1;
-    if (attempts > 5) {
-      // Invalidate this OTP session so attacker cannot keep trying
-      await this.prisma.$executeRaw`
-        UPDATE "PendingSchoolRegistration"
-        SET "otp" = '', "otpExpiresAt" = NOW(), "updatedAt" = CURRENT_TIMESTAMP,
-            "verifiedAt" = NULL
-        WHERE "id" = ${id}
-      `;
+    if (pending.otpExpiresAt.getTime() <= Date.now()) {
+      throw new BadRequestException(
+        'OTP has expired. Please resend a new verification code.',
+      );
+    }
+
+    // Increment attempts in a single conditional UPDATE. This makes the
+    // five-attempt ceiling safe under concurrent requests: only one request
+    // can claim each remaining attempt, and the sixth receives no returned row.
+    const attemptRows = await this.prisma.$queryRaw<Array<{ otpAttempts: number }>>`
+      UPDATE "PendingSchoolRegistration"
+      SET "otpAttempts" = "otpAttempts" + 1,
+          "updatedAt" = CURRENT_TIMESTAMP
+      WHERE "id" = ${id}
+        AND "verifiedAt" IS NULL
+        AND "otpAttempts" < 5
+      RETURNING "otpAttempts"
+    `;
+    if (!attemptRows.length) {
       throw new BadRequestException(
         'Too many incorrect OTP attempts. Please resend a new code.',
       );
     }
-    await this.prisma.$executeRaw`
-      UPDATE "PendingSchoolRegistration"
-      SET "otpAttempts" = ${attempts}, "updatedAt" = CURRENT_TIMESTAMP
-      WHERE "id" = ${id}
-    `;
 
     if (!(await bcrypt.compare(submittedOtp, pending.otp))) {
       throw new BadRequestException(
         'Invalid OTP. Please enter the latest 6-digit code sent to your email.',
-      );
-    }
-
-    if (pending.otpExpiresAt.getTime() <= Date.now()) {
-      throw new BadRequestException(
-        'OTP has expired. Please resend a new verification code.',
       );
     }
 
