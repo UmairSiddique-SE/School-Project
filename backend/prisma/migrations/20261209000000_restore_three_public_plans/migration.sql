@@ -14,8 +14,8 @@ INSERT INTO "PlatformPlan" (
    '["Up to 500 students","Unlimited staff","Full reports","Fee management","School website","Email + Chat support"]',
    true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
   ('schoolos-plan-premium', 'PREMIUM', 'Premium', 5000, 'PKR', 'per month',
-   1000, 999999, 51200, 'Priority',
-   '["Up to 1,000 students","Unlimited staff","All school modules","Advanced reports","Fee management","School website","Priority support"]',
+   999999, 999999, 51200, 'Priority',
+   '["Unlimited students","Unlimited staff","All school modules","Advanced reports","Fee management","School website","Priority support"]',
    true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT ("planKey") DO UPDATE SET
   "name" = EXCLUDED."name",
