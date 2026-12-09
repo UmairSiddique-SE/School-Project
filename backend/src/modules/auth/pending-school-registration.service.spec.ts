@@ -38,7 +38,7 @@ describe('PendingSchoolRegistrationService', () => {
     );
   });
 
-  it('always assigns the single public Professional plan even if a caller bypasses DTO validation', async () => {
+  it('accepts a supported public plan selected by the applicant', async () => {
     await service.register({
       schoolName: 'Green Valley School',
       schoolSlug: 'green-valley',
@@ -56,7 +56,7 @@ describe('PendingSchoolRegistrationService', () => {
     } as any);
 
     expect(prisma.platformPlan.findUnique).toHaveBeenCalledWith({
-      where: { planKey: 'PROFESSIONAL' },
+      where: { planKey: 'PREMIUM' },
     });
   });
 

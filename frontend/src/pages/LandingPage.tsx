@@ -21,6 +21,13 @@ import { SchoolModal } from "@/components/landing/SchoolModal";
 export default function LandingPage() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [modalType, setModalType] = useState<ModalType>(null);
+  const openModal = (type: ModalType) => {
+    if (type === "register") {
+      document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setModalType(type);
+  };
 
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 28, restDelta: 0.001 });
@@ -74,7 +81,7 @@ export default function LandingPage() {
       <Navbar
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-        onOpenModal={setModalType}
+        onOpenModal={openModal}
       />
 
       <main id="main-content">
