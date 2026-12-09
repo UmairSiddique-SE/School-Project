@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Post,
+  Query,
   Patch,
   Delete,
   Body,
@@ -396,6 +397,63 @@ export class PeopleController {
   @Get('parents')
   @Roles('SCHOOL_ADMIN')
   getParents(@CurrentUser() user: any) { return this.peopleService.getParents(user.schoolId); }
+
+  @Get('parents/lookup-cnic')
+  @Roles('SCHOOL_ADMIN')
+  lookupParentByCnic(@CurrentUser() user: any, @Query('cnic') cnic: string) {
+    return this.peopleService.lookupParentByCnic(user.schoolId, cnic);
+  }
+
+  @Post('parents/link-student')
+  @Roles('SCHOOL_ADMIN')
+  linkStudentToParent(@CurrentUser() user: any, @Body() dto: any) {
+    return this.peopleService.linkStudentToParent(user.schoolId, dto);
+  }
+
+  @Get('payroll')
+  @Roles('SCHOOL_ADMIN', 'ACCOUNTANT', 'HR_MANAGER')
+  getPayrolls(@CurrentUser() user: any, @Query('month') month?: string, @Query('year') year?: string) {
+    return this.peopleService.getPayrolls(
+      user.schoolId,
+      month ? Number(month) : undefined,
+      year ? Number(year) : undefined,
+    );
+  }
+
+  @Post('payroll/generate')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER')
+  generatePayroll(@CurrentUser() user: any, @Body() dto: any) {
+    return this.peopleService.generatePayroll(user.schoolId, dto);
+  }
+
+  @Patch('payroll/:id/pay')
+  @Roles('SCHOOL_ADMIN', 'ACCOUNTANT', 'HR_MANAGER')
+  markPayrollPaid(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.peopleService.markPayrollPaid(user.schoolId, id);
+  }
+
+  @Get('leaves')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'STAFF')
+  getLeaveRequests(@CurrentUser() user: any, @Query('status') status?: string) {
+    return this.peopleService.getLeaveRequests(user.schoolId, user, status);
+  }
+
+  @Post('leaves')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER', 'TEACHER', 'STAFF')
+  createLeaveRequest(@CurrentUser() user: any, @Body() dto: any) {
+    return this.peopleService.createLeaveRequest(user.schoolId, user, dto);
+  }
+
+  @Patch('leaves/:id/status')
+  @Roles('SCHOOL_ADMIN', 'HR_MANAGER')
+  updateLeaveStatus(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: any) {
+    return this.peopleService.updateLeaveStatus(
+      user.schoolId,
+      id,
+      user.name || user.email || 'School Admin',
+      dto,
+    );
+  }
 
   @Post('parents')
   @Roles('SCHOOL_ADMIN')
