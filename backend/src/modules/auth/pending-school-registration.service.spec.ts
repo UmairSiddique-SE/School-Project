@@ -276,7 +276,8 @@ describe('PendingSchoolRegistrationService', () => {
       .find((query) => query.includes('UPDATE "PendingSchoolRegistration"') && query.includes('otpAttempts'));
     expect(attemptStatement).toContain('"otpAttempts" = "otpAttempts" + 1');
     expect(attemptStatement).toContain('"otpAttempts" < 5');
-    expect(prisma.$executeRaw).toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
 });
