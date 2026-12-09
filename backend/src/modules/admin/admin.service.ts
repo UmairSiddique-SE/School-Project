@@ -216,6 +216,7 @@ export class AdminService {
     if (!school) throw new NotFoundException('School not found');
     return this.prisma.school.update({ where: { id }, data: {
       ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.email !== undefined ? { email: data.email === null ? null : String(data.email).trim().toLowerCase() } : {}),
       ...(data.phone !== undefined ? { phone: data.phone } : {}),
       ...(data.address !== undefined ? { address: data.address } : {}),
       ...(data.city !== undefined ? { city: data.city } : {}),
