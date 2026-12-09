@@ -57,7 +57,17 @@ export class OnboardingStatusService {
         }).catch(() => null)
       : null;
     const supportWhatsapp = (whatsappSetting?.value || process.env.SUPER_ADMIN_WHATSAPP || '').trim();
+    const paymentSettingKeys = [
+      'payment.jazzcashQrUrl', 'payment.jazzcashAccountName', 'payment.jazzcashAccountNumber',
+      'payment.easypaisaQrUrl', 'payment.easypaisaAccountName', 'payment.easypaisaAccountNumber',
+      'payment.bankQrUrl', 'payment.bankName', 'payment.bankAccountTitle', 'payment.bankAccountNumber',
+    ];
+    const paymentSettings = await this.prisma.platformSetting.findMany({
+      where: { key: { in: paymentSettingKeys } },
+      select: { key: true, value: true },
+    });
+    const paymentDetails = Object.fromEntries(paymentSettings.map((setting) => [setting.key, setting.value || '']));
 
-    return { onboardingStatus, school, request: schoolRequest, payment: latestPayment, plan, supportWhatsapp };
+    return { onboardingStatus, school, request: schoolRequest, payment: latestPayment, plan, supportWhatsapp, paymentDetails };
   }
 }

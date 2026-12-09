@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Settings, Shield, Globe, Server, Mail, Bell, Loader2, Check, AlertTriangle } from 'lucide-react';
+import { Settings, Shield, Globe, Server, Mail, Bell, Loader2, Check, AlertTriangle, WalletCards } from 'lucide-react';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
+import { uploadPlatformPaymentQr } from '@/api/media';
 
 interface SettingItem {
   id: string;
@@ -22,6 +23,7 @@ const categoryMeta: Record<string, { title: string; icon: React.ComponentType<an
   email: { title: 'Email / SMTP', icon: Mail, iconColor: 'text-emerald-400' },
   notifications: { title: 'Notifications', icon: Bell, iconColor: 'text-amber-400' },
   server: { title: 'Server & Security', icon: Server, iconColor: 'text-red-400' },
+  payment: { title: 'School Registration Payment QR', icon: WalletCards, iconColor: 'text-emerald-400' },
 };
 
 const dangerKeys = ['platform.maintenance', 'server.ipWhitelist'];
@@ -92,7 +94,7 @@ export default function SystemSettings() {
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
           <h2 className="text-2xl font-black text-foreground">System Settings</h2>
-          <p className="text-muted-foreground text-sm mt-1">Configure platform-wide behaviour, email, and security</p>
+          <p className="text-muted-foreground text-sm mt-1">Configure platform-wide behaviour, payment QR codes, email, and security</p>
           {Object.keys(pending).length > 0 && (
             <p className="text-xs text-amber-400 mt-1">{Object.keys(pending).length} unsaved change(s)</p>
           )}
@@ -159,11 +161,40 @@ export default function SystemSettings() {
                           </button>
                         )}
                         {setting.type === 'text' && (
-                          <input
-                            value={currentValue}
-                            onChange={e => updateLocal(setting.key, e.target.value)}
-                            className="w-56 px-3 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
-                          />
+                          setting.key.endsWith('QrUrl') ? (
+                            <div className="w-56 space-y-1.5">
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg"
+                                disabled={saving}
+                                onChange={async e => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 2_000_000) {
+                                    toast.error('Choose a PNG or JPG QR image up to 2 MB.');
+                                    e.target.value = '';
+                                    return;
+                                  }
+                                  try {
+                                    const uploaded = await uploadPlatformPaymentQr(file);
+                                    updateLocal(setting.key, uploaded.url);
+                                    toast.success('Payment QR uploaded. Save settings to publish it.');
+                                  } catch (error: any) {
+                                    toast.error(error?.message || 'Unable to upload payment QR.');
+                                  }
+                                  e.target.value = '';
+                                }}
+                                className="w-full text-[10px] text-muted-foreground file:mr-2 file:rounded-lg file:border-0 file:bg-primary/10 file:px-2 file:py-1.5 file:text-[10px] file:font-bold file:text-primary"
+                              />
+                              {currentValue && <a href={currentValue} target="_blank" rel="noreferrer" className="block truncate text-[10px] font-semibold text-primary underline">Preview saved QR</a>}
+                            </div>
+                          ) : (
+                            <input
+                              value={currentValue}
+                              onChange={e => updateLocal(setting.key, e.target.value)}
+                              className="w-56 px-3 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs focus:outline-none focus:ring-2 focus:ring-primary/50"
+                            />
+                          )
                         )}
                         {setting.type === 'number' && (
                           <input

@@ -62,6 +62,7 @@ type OnboardingData = {
     isActive: boolean;
   } | null;
   supportWhatsapp?: string;
+  paymentDetails?: Record<string, string>;
 };
 
 function buildWhatsappUrl(rawNumber: string | undefined, message: string): string {
@@ -80,6 +81,7 @@ export default function Onboarding() {
   const credentials = (location.state || {}) as { loginId?: string; email?: string; password?: string; schoolSlug?: string };
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [method, setMethod] = useState("JAZZCASH");
   const [reference, setReference] = useState("");
@@ -94,6 +96,7 @@ export default function Onboarding() {
       try {
         const response = await apiClient.get<OnboardingData>("/auth/onboarding/status");
         setData(response.data);
+        setLoadError("");
         if (response.data.onboardingStatus === "ACTIVE" && user && token) {
           const plan = response.data.plan?.planKey || user.plan;
           if (user.activationStatus !== "ACTIVE" || user.plan !== plan) {
@@ -102,7 +105,9 @@ export default function Onboarding() {
         }
       } catch (error: any) {
         if (!silent) {
-          toast.error(error?.response?.data?.message || "Unable to load onboarding status.");
+          const message = error?.response?.data?.message || "Unable to load onboarding status. Please try again.";
+          setLoadError(message);
+          toast.error(message);
         }
       } finally {
         if (silent) setRefreshingStatus(false);
@@ -166,13 +171,16 @@ export default function Onboarding() {
 
   const paymentPending = data?.payment?.status === "PENDING";
   const paymentRejected = data?.payment?.status === "REJECTED";
+  const paymentPrefix = method === "JAZZCASH" ? "payment.jazzcash" : method === "EASYPAISA" ? "payment.easypaisa" : "payment.bank";
+  const paymentDetails = data?.paymentDetails || {};
+  const paymentQrUrl = paymentDetails[`${paymentPrefix}QrUrl`] || "";
   const isFreeTrial = Number(data?.plan?.price || 0) === 0;
   const active = data?.onboardingStatus === "ACTIVE";
   const waitingForActivation = Boolean(data && !active && (isFreeTrial || paymentPending));
   const whatsappApprovalUrl = data
     ? buildWhatsappUrl(
         data.supportWhatsapp,
-        `New school registered on SchoolOS — Waiting for approval!\nSchool: ${data.school.name}\nPortal: https://schoolos.click/school-login/${data.school.slug}\nPlan: ${data.plan?.name || "Professional"} (${data.plan?.currency || "PKR"} ${data.plan?.price ?? 3000})\nStatus: Waiting for Super Admin approval`,
+        `New school registered on SchoolOS — Waiting for approval!\nSchool: ${data.school.name}\nPortal: https://${encodeURIComponent(data.school.slug)}.schoolos.click/login\nPlan: ${data.plan?.name || "Professional"} (${data.plan?.currency || "PKR"} ${data.plan?.price ?? 3000})\nStatus: Waiting for Super Admin approval`,
       )
     : undefined;
 
@@ -195,7 +203,21 @@ export default function Onboarding() {
     );
   }
 
-  if (!data) return null;
+  if (!data) {
+    return (
+      <div className="school-registration-page flex min-h-screen items-center justify-center px-4 py-10 text-slate-900 dark:text-white">
+        <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white/95 p-8 text-center shadow-xl dark:border-white/10 dark:bg-slate-950/90">
+          <XCircle className="mx-auto text-rose-500" size={38} />
+          <h1 className="mt-4 text-xl font-black text-[#102b73] dark:text-white">Unable to load your onboarding</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{loadError || "Your school registration is saved. Please retry to load the payment and approval status."}</p>
+          <button type="button" onClick={() => void load()} disabled={loading} className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-6 py-3 text-sm font-bold text-white disabled:opacity-60">
+            {loading && <Loader2 className="animate-spin" size={16} />}
+            Try again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const currentFlowStep = active || waitingForActivation ? 4 : 3;
 
@@ -252,10 +274,10 @@ export default function Onboarding() {
                   {data.school.name}
                 </h1>
                 <a
-                  href={`/school-login/${encodeURIComponent(data.school.slug)}`}
+                  href={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                   className="mt-1 inline-block text-xs font-bold text-blue-600 underline-offset-4 hover:underline dark:text-cyan-300"
                 >
-                  https://schoolos.click/school-login/{data.school.slug}
+                  {`https://${data.school.slug}.schoolos.click/login`}
                 </a>
               </div>
 
@@ -311,7 +333,7 @@ export default function Onboarding() {
                     </p>
                     <button
                       type="button"
-                      onClick={() => window.location.assign(`/${data.school.slug}/dashboard`)}
+                      onClick={() => window.location.assign(`https://${encodeURIComponent(data.school.slug)}.schoolos.click/dashboard`)}
                       className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 px-7 py-3.5 text-sm font-black text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110"
                     >
                       <span>Open School Dashboard</span>
@@ -335,7 +357,7 @@ export default function Onboarding() {
                       autoRefreshNote="Auto-refreshing every 15 seconds"
                       onRefresh={() => void load(true)}
                       refreshing={refreshingStatus}
-                      loginHref={`/school-login/${encodeURIComponent(data.school.slug)}`}
+                      loginHref={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                       loginLabel="School login link"
                       whatsappHref={whatsappApprovalUrl}
                       whatsappLabel="Notify on WhatsApp"
@@ -358,7 +380,7 @@ export default function Onboarding() {
                       autoRefreshNote="Auto-refreshing every 15 seconds"
                       onRefresh={() => void load(true)}
                       refreshing={refreshingStatus}
-                      loginHref={`/school-login/${encodeURIComponent(data.school.slug)}`}
+                      loginHref={`https://${encodeURIComponent(data.school.slug)}.schoolos.click/login`}
                       loginLabel="School login link"
                       whatsappHref={whatsappApprovalUrl}
                       whatsappLabel="Send on WhatsApp"
@@ -433,6 +455,36 @@ export default function Onboarding() {
                         />
                       </label>
                     </div>
+
+                    <section className="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4 dark:border-cyan-400/20 dark:bg-cyan-400/10">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-black text-[#102b73] dark:text-white">Pay via {method === "JAZZCASH" ? "JazzCash" : method === "EASYPAISA" ? "Easypaisa" : "Bank Transfer"}</h3>
+                        <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-bold text-cyan-700 dark:bg-white/10 dark:text-cyan-300">Official SchoolOS payment details</span>
+                      </div>
+                      {paymentQrUrl ? (
+                        <a href={paymentQrUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex max-w-full justify-center rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10">
+                          <img src={paymentQrUrl} alt={`${method} payment QR code`} className="max-h-64 max-w-full object-contain" />
+                        </a>
+                      ) : (
+                        <p className="mt-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-200">
+                          QR code has not been configured yet. Please contact SchoolOS support before making a payment.
+                        </p>
+                      )}
+                      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+                        {(method === "JAZZCASH" || method === "EASYPAISA") ? (
+                          <>
+                            <div><p className="text-slate-500 dark:text-slate-400">Account name</p><p className="mt-0.5 break-words font-bold text-[#102b73] dark:text-white">{paymentDetails[`${paymentPrefix}AccountName`] || "Not configured"}</p></div>
+                            <div><p className="text-slate-500 dark:text-slate-400">Wallet number</p><p className="mt-0.5 break-all font-bold text-[#102b73] dark:text-white">{paymentDetails[`${paymentPrefix}AccountNumber`] || "Not configured"}</p></div>
+                          </>
+                        ) : (
+                          <>
+                            <div><p className="text-slate-500 dark:text-slate-400">Bank</p><p className="mt-0.5 break-words font-bold text-[#102b73] dark:text-white">{paymentDetails["payment.bankName"] || "Not configured"}</p></div>
+                            <div><p className="text-slate-500 dark:text-slate-400">Account title</p><p className="mt-0.5 break-words font-bold text-[#102b73] dark:text-white">{paymentDetails["payment.bankAccountTitle"] || "Not configured"}</p></div>
+                            <div className="sm:col-span-2"><p className="text-slate-500 dark:text-slate-400">Account number / IBAN</p><p className="mt-0.5 break-all font-bold text-[#102b73] dark:text-white">{paymentDetails["payment.bankAccountNumber"] || "Not configured"}</p></div>
+                          </>
+                        )}
+                      </div>
+                    </section>
 
                     <label className="block cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-6 text-center transition hover:border-cyan-400 dark:border-white/15 dark:bg-black/20 dark:hover:border-cyan-400/50">
                       <Upload className="mx-auto text-cyan-600 dark:text-cyan-400" size={24} />

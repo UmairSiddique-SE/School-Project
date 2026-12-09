@@ -41,20 +41,25 @@ export class MediaService {
   }
 
   async uploadImage(file: Express.Multer.File, schoolId: string, category: string) {
-    if (!file) throw new BadRequestException('Image file is required');
     if (!schoolId?.trim()) throw new BadRequestException('School ID is required');
+    return this.uploadToFolder(file, `edusphere/schools/${schoolId}/${this.safeCategory(category)}`);
+  }
 
+  async uploadPlatformImage(file: Express.Multer.File, category: string) {
+    return this.uploadToFolder(file, `edusphere/platform/${this.safeCategory(category)}`);
+  }
+
+  private safeCategory(category: string) {
+    return String(category || 'general').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40) || 'general';
+  }
+
+  private async uploadToFolder(file: Express.Multer.File, folder: string) {
+    if (!file) throw new BadRequestException('Image file is required');
     if (!this.allowedFormats.has(file.mimetype)) {
       throw new BadRequestException('Only JPG and PNG images are allowed');
     }
 
-    const safeCategory = String(category || 'general')
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '')
-      .slice(0, 40) || 'general';
-
     const timestamp = Math.floor(Date.now() / 1000);
-    const folder = `edusphere/schools/${schoolId}/${safeCategory}`;
     const { cloudName, apiKey, apiSecret } = this.getConfig();
 
     const signature = this.sign({ folder, timestamp }, apiSecret);
