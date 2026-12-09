@@ -25,12 +25,19 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(currentHostSlug) &&
     !RESERVED_HOSTS.has(currentHostSlug),
   );
-  const isPlatformPath = location.pathname.startsWith("/super-admin") || location.pathname.startsWith("/onboarding");
+  const pathSlug = location.pathname.split("/").filter(Boolean)[0];
+  const isSuperAdminPath = location.pathname.startsWith("/super-admin");
+  const isPlatformPath = isSuperAdminPath || location.pathname.startsWith("/onboarding");
+  const pathMatchesAuthenticatedSchool = Boolean(
+    user?.schoolSlug &&
+    (!pathSlug || pathSlug === user.schoolSlug || pathSlug === "onboarding"),
+  );
   const shouldCanonicalizeHost = Boolean(
     isAuthenticated &&
     user?.schoolSlug &&
     user.role !== "SUPER_ADMIN" &&
-    !isPlatformPath &&
+    !isSuperAdminPath &&
+    pathMatchesAuthenticatedSchool &&
     isSchoolSubdomain &&
     currentHostSlug !== user.schoolSlug.toLowerCase(),
   );
@@ -76,7 +83,6 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
     return <Navigate to="/unauthorized" replace />;
   }
 
-  const pathSlug = location.pathname.split("/").filter(Boolean)[0];
   if (user?.schoolSlug && pathSlug && !isPlatformPath && pathSlug !== user.schoolSlug) {
     return <Navigate to={location.pathname.replace(/^\/[^/]+/, `/${user.schoolSlug}`)} replace />;
   }
