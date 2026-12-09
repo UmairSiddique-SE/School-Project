@@ -60,6 +60,10 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       '/auth/change-password',
     ]);
 
+    // Only /auth/me may omit tenant context so the client can recover the
+    // authenticated school's canonical URL from an old or mismatched host.
+    // All other authenticated endpoints remain bound to JWT + header + origin.
+
     const tenantHeader = request.headers['x-schoolos-tenant'];
     const requestedTenantSlug = Array.isArray(tenantHeader)
       ? tenantHeader[0]
@@ -68,7 +72,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       user.role,
       user.school?.slug,
       requestedTenantSlug,
-      !pendingAllowedPaths.has(path),
+      path !== '/auth/me',
       request.headers.origin,
       process.env.ROOT_DOMAIN || 'schoolos.click',
     );
