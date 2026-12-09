@@ -35,7 +35,7 @@ export const getCurrentTenantSlug = (): string | null => {
   const reservedPaths = new Set([
     "www", "api", "admin", "app", "mail", "support", "help", "portal", "login", "super-admin",
     "school-login", "register-school", "register", "admin-login", "onboarding", "404", "school-offline",
-    "dashboard", "daily-operations", "leave-management", "students", "parents", "teachers", "staff", "homework", "exams",
+    "dashboard", "daily-operations", "leave-management", "payroll", "students", "parents", "teachers", "staff", "homework", "exams",
     "timetable", "notices", "transport", "reports", "subscription", "attendance", "notifications",
     "finance", "settings", "buildings", "student-portal", "parent-portal", "google-classroom",
     "privacy-policy", "terms-of-service", "forgot-password", "reset-password", "unauthorized",
