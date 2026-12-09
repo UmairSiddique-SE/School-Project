@@ -872,7 +872,7 @@ export class AuthService {
     try {
       const [superAdmins, schoolAdmin] = await Promise.all([
         this.prisma.user.findMany({
-          where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null, email: { not: null } },
+          where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null,  },
           select: { email: true },
         }),
         this.prisma.user.findFirst({
