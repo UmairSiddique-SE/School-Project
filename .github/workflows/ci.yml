@@ -10,6 +10,20 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: edusphere
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: backend
@@ -22,6 +36,7 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - run: npx prisma generate
+      - run: DATABASE_URL=postgresql://ci:ci@localhost:5432/edusphere npx prisma migrate deploy
       - run: DATABASE_URL=postgresql://ci:ci@localhost:5432/edusphere NODE_ENV=production npm run validate:production-db
       - run: npm run lint:check
       - run: npm run build
