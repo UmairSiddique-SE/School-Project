@@ -69,6 +69,8 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       user.school?.slug,
       requestedTenantSlug,
       !pendingAllowedPaths.has(path),
+      request.headers.origin,
+      process.env.ROOT_DOMAIN || 'schoolos.click',
     );
 
     if (user.role === 'SUPER_ADMIN') return true;
