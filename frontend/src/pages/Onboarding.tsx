@@ -25,6 +25,7 @@ export default function Onboarding() {
   const [data, setData] = useState<OnboardingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingProof, setUploadingProof] = useState(false);
   const [method, setMethod] = useState("JAZZCASH");
   const [reference, setReference] = useState("");
   const [proof, setProof] = useState("");
@@ -57,6 +58,7 @@ export default function Onboarding() {
       toast.error("Please select a valid payment screenshot image.");
       return;
     }
+    setUploadingProof(true);
     try {
       const uploaded = await uploadImage(file, "payment-proof");
       setProof(uploaded.url);
@@ -66,6 +68,9 @@ export default function Onboarding() {
       setProof("");
       setProofName("");
       toast.error(error?.response?.data?.message || error?.message || "Unable to upload payment screenshot.");
+    } finally {
+      setUploadingProof(false);
+      event.target.value = "";
     }
   };
 
@@ -215,10 +220,10 @@ export default function Onboarding() {
               </div>
 
               <label className="mt-5 block rounded-2xl border border-dashed border-white/15 bg-black/10 p-5 text-center cursor-pointer hover:bg-white/5">
-                <Upload className="mx-auto text-cyan-300" />
-                <span className="mt-2 block font-semibold">Upload payment screenshot (optional if reference entered)</span>
-                <span className="mt-1 block text-xs text-slate-500">PNG/JPG, up to 1.8 MB · securely stored</span>
-                <input type="file" accept="image/*" onChange={handleProof} className="hidden" />
+                {uploadingProof ? <Loader2 className="mx-auto animate-spin text-cyan-300" /> : <Upload className="mx-auto text-cyan-300" />}
+                <span className="mt-2 block font-semibold">{uploadingProof ? "Uploading and optimizing screenshot…" : "Upload payment screenshot (optional if reference entered)"}</span>
+                <span className="mt-1 block text-xs text-slate-500">JPG, PNG, WEBP and supported image formats · large screenshots are optimized automatically</span>
+                <input type="file" accept="image/*" disabled={uploadingProof} onChange={handleProof} className="hidden" />
                 {proofName && <span className="mt-3 flex items-center justify-center gap-2 text-sm text-emerald-300"><FileImage size={15} /> {proofName}</span>}
               </label>
 
