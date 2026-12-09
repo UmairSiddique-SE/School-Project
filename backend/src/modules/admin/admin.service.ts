@@ -33,6 +33,16 @@ const DEFAULT_SETTINGS = [
   { key: 'platform.name', value: 'SchoolOS ERP', type: 'text', label: 'Platform Name', description: 'Platform display name.', category: 'platform' },
   { key: 'platform.supportEmail', value: 'support@schoolos.click', type: 'text', label: 'Support Email', description: 'Support email address.', category: 'platform' },
   { key: 'platform.whatsappNumber', value: '', type: 'text', label: 'Super Admin WhatsApp', description: 'WhatsApp number (e.g. 923001234567) for new school registration & approval alerts.', category: 'platform' },
+  { key: 'payment.jazzcashQrUrl', value: '', type: 'text', label: 'JazzCash QR image URL', description: 'Public HTTPS image URL for the JazzCash payment QR code.', category: 'payment' },
+  { key: 'payment.jazzcashAccountName', value: '', type: 'text', label: 'JazzCash account name', description: 'Name displayed with the JazzCash QR.', category: 'payment' },
+  { key: 'payment.jazzcashAccountNumber', value: '', type: 'text', label: 'JazzCash account number', description: 'JazzCash wallet number for manual transfer.', category: 'payment' },
+  { key: 'payment.easypaisaQrUrl', value: '', type: 'text', label: 'Easypaisa QR image URL', description: 'Public HTTPS image URL for the Easypaisa payment QR code.', category: 'payment' },
+  { key: 'payment.easypaisaAccountName', value: '', type: 'text', label: 'Easypaisa account name', description: 'Name displayed with the Easypaisa QR.', category: 'payment' },
+  { key: 'payment.easypaisaAccountNumber', value: '', type: 'text', label: 'Easypaisa account number', description: 'Easypaisa wallet number for manual transfer.', category: 'payment' },
+  { key: 'payment.bankQrUrl', value: '', type: 'text', label: 'Bank QR image URL', description: 'Optional public HTTPS image URL for bank transfer QR.', category: 'payment' },
+  { key: 'payment.bankName', value: '', type: 'text', label: 'Bank name', description: 'Bank name for manual bank transfer.', category: 'payment' },
+  { key: 'payment.bankAccountTitle', value: '', type: 'text', label: 'Bank account title', description: 'Account holder name for bank transfer.', category: 'payment' },
+  { key: 'payment.bankAccountNumber', value: '', type: 'text', label: 'Bank account number / IBAN', description: 'Bank account number or IBAN for manual transfer.', category: 'payment' },
   { key: 'subscription.defaultPlan', value: 'PROFESSIONAL', type: 'select', label: 'Default Plan', description: 'Default registration plan.', category: 'subscription' },
   { key: 'subscription.expiryWarningDays', value: '7', type: 'number', label: 'Expiry Warning (days before)', description: 'Expiry warning window.', category: 'subscription' },
   { key: 'subscription.autoSuspend', value: 'false', type: 'toggle', label: 'Auto-Suspend on Expiry', description: 'Suspend schools after expiry.', category: 'subscription' },
@@ -55,6 +65,10 @@ export class AdminService {
     }
     if ((await this.prisma.platformSetting.count()) === 0) {
       for (const setting of DEFAULT_SETTINGS) await this.prisma.platformSetting.upsert({ where: { key: setting.key }, create: setting, update: {} });
+    }
+    // Always add newly introduced payment settings without overwriting existing admin values.
+    for (const setting of DEFAULT_SETTINGS.filter((item) => item.key.startsWith('payment.'))) {
+      await this.prisma.platformSetting.upsert({ where: { key: setting.key }, create: setting, update: {} });
     }
     if ((await this.prisma.emailTemplate.count()) === 0) {
       for (const template of DEFAULT_TEMPLATES) await this.prisma.emailTemplate.create({ data: template });
