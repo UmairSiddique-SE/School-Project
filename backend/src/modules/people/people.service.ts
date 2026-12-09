@@ -826,19 +826,43 @@ export class PeopleService {
   }
 
   async createParent(schoolId: string, data: any) {
-    const email = data.email || `${data.phone}@parent.edu`;
-    if (!data.password || data.password.length < 12) throw new BadRequestException('A password of at least 12 characters is required');
-    const passwordHash = await bcrypt.hash(data.password, 12);
-    return this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: { name: data.name, email, passwordHash, role: 'PARENT', schoolId } });
-      const parent = await tx.parent.create({ data: { name: data.name, email, phone: data.phone, relation: data.relation || 'Parent', schoolId, userId: user.id } });
-      if (data.studentId) {
-        const student = await tx.student.findFirst({ where: { id: data.studentId, schoolId, deletedAt: null } });
-        if (!student) throw new BadRequestException('Selected student does not belong to this school');
-        await tx.studentParent.create({ data: { parentId: parent.id, studentId: student.id, isPrimary: true } });
-      }
-      return parent;
-    });
+    const name = String(data?.name || '').trim();
+    const email = String(data?.email || '').trim().toLowerCase();
+    const phone = String(data?.phone || '').trim();
+    const phoneDigits = phone.replace(/\D/g, '');
+    const password = String(data?.password || '').trim();
+    if (!name) throw new BadRequestException('Parent name is required.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith('@parent.edu')) {
+      throw new BadRequestException('Enter a real parent email address that can receive login OTPs.');
+    }
+    if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+      throw new BadRequestException('Enter a valid parent phone number.');
+    }
+    if (password.length < 12) throw new BadRequestException('A password of at least 12 characters is required.');
+    const passwordHash = await bcrypt.hash(password, 12);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        if (data.studentId) {
+          const student = await tx.student.findFirst({ where: { id: data.studentId, schoolId, deletedAt: null } });
+          if (!student) throw new BadRequestException('Selected student does not belong to this school.');
+        }
+        const user = await tx.user.create({
+          data: { name, email, phone, passwordHash, role: 'PARENT', schoolId },
+        });
+        const parent = await tx.parent.create({
+          data: { name, email, phone, relation: data.relation || 'Parent', schoolId, userId: user.id },
+        });
+        if (data.studentId) {
+          await tx.studentParent.create({
+            data: { parentId: parent.id, studentId: data.studentId, isPrimary: true },
+          });
+        }
+        return parent;
+      });
+    } catch (error: any) {
+      if (error?.code === 'P2002') throw new ConflictException('A parent account with this email already exists in SchoolOS.');
+      throw error;
+    }
   }
 
   async getPayrolls(schoolId: string, month?: number, year?: number) {
