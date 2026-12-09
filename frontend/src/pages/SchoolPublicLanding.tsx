@@ -127,6 +127,7 @@ export default function SchoolPublicLanding() {
   const [school, setSchool] = useState<SchoolPublicData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [portalMenuOpen, setPortalMenuOpen] = useState(false);
@@ -267,7 +268,17 @@ export default function SchoolPublicLanding() {
     return () => {
       cancelled = true;
     };
-  }, [schoolSlug, isPreviewRequested]);
+  }, [schoolSlug, isPreviewRequested, retryCount]);
+
+  useEffect(() => {
+    if (!error || school) return;
+    const retry = window.setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      setRetryCount((count) => count + 1);
+    }, 10000);
+    return () => window.clearTimeout(retry);
+  }, [error, school]);
 
   const cfg: WebsiteConfig = school?.websiteConfig || {};
   const vis = cfg.sectionVisibility || {};
@@ -322,22 +333,28 @@ export default function SchoolPublicLanding() {
   }
 
   if (error || !school) {
+    const cleanSchoolUrl = schoolSlug ? `https://${schoolSlug}.schoolos.click/` : "https://schoolos.click/";
     return (
-      <div className="min-h-screen bg-[#F7F5EF] flex items-center justify-center p-6 text-[#17243A]">
-        <div className="max-w-md w-full rounded-xl border border-slate-200 bg-white p-8 text-center space-y-5 shadow-md">
-          <div className="mx-auto h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-[#0B1930]">
-            <ShieldCheck size={24} />
+      <div className="min-h-screen bg-[#0B1930] flex items-center justify-center p-6 text-white">
+        <div className="w-full max-w-lg rounded-3xl border border-white/10 bg-white/[0.06] p-8 text-center shadow-2xl backdrop-blur">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-400/10 text-cyan-300">
+            <ShieldCheck size={30} />
           </div>
-          <div className="space-y-2">
-            <h1 className="text-xl font-bold tracking-tight">Website Unavailable</h1>
-            <p className="text-sm text-slate-600">{error || "School website could not be loaded."}</p>
+          <p className="mt-6 text-[10px] font-black uppercase tracking-[0.24em] text-cyan-300">SchoolOS Portal Setup</p>
+          <h1 className="mt-3 text-2xl font-black tracking-tight">Your school portal is being prepared</h1>
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-slate-300">
+            This school link has been reserved. The website will appear here as soon as registration and school approval are complete. This page will check again automatically.
+          </p>
+          <div className="mx-auto mt-6 flex items-center justify-center gap-2 text-xs font-semibold text-cyan-200">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-300" />
+            Checking portal status…
           </div>
-          <a
-            href="https://schoolos.click/"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1930] text-white px-5 py-2.5 text-xs font-semibold hover:bg-[#1D4778] transition"
-          >
-            <ArrowLeft size={14} /> Return Home
+          <a href={cleanSchoolUrl} className="mt-6 inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-xs font-bold text-white hover:bg-white/10">
+            School website link
           </a>
+          <button onClick={() => { setLoading(true); setError(null); setRetryCount((count) => count + 1); }} className="mt-3 block w-full rounded-xl bg-cyan-400 px-5 py-3 text-sm font-black text-slate-950 hover:bg-cyan-300">
+            Check now
+          </button>
         </div>
       </div>
     );
