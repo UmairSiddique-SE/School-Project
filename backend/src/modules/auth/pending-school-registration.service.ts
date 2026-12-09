@@ -126,12 +126,30 @@ export class PendingSchoolRegistrationService {
       }),
       this.prisma.pendingSchoolRegistration.findUnique({
         where: { schoolSlug: requestedSchoolSlug },
-        select: { id: true },
+        select: { id: true, adminEmail: true },
       }),
     ]);
-    if (existingSchool || existingPending) {
+    if (existingSchool) {
       throw new ConflictException(
         'This school URL is already in use. Please choose a different subdomain.',
+      );
+    }
+    if (existingPending) {
+      if (String(existingPending.adminEmail || '').toLowerCase() === adminEmail) {
+        return this.resend(existingPending.id);
+      }
+      throw new ConflictException(
+        'This school URL is already in use. Please choose a different subdomain.',
+      );
+    }
+
+    const existingPendingEmail = await this.prisma.pendingSchoolRegistration.findFirst({
+      where: { adminEmail },
+      select: { id: true, schoolSlug: true },
+    });
+    if (existingPendingEmail) {
+      throw new ConflictException(
+        'An unfinished registration already uses this email. Please continue that registration or use its Resend Code option.',
       );
     }
     const schoolSlug = requestedSchoolSlug;
@@ -143,7 +161,8 @@ export class PendingSchoolRegistrationService {
     const now = new Date();
     const otpExpiresAt = new Date(now.getTime() + OTP_TTL_MS);
 
-    await this.prisma.$executeRaw`
+    try {
+      await this.prisma.$executeRaw`
       INSERT INTO "PendingSchoolRegistration"
         ("id", "schoolName", "schoolSlug", "schoolCode", "schoolType", "logoUrl",
          "schoolAddress", "schoolPhone", "country", "city", "adminName",
@@ -154,7 +173,24 @@ export class PendingSchoolRegistrationService {
          ${dto.logoUrl}, ${dto.schoolAddress}, ${dto.schoolPhone}, ${dto.country},
          ${dto.city}, ${dto.adminName.trim()}, ${adminEmail}, ${dto.adminPhone},
          ${passwordHash}, ${planKey}, ${otpHash}, ${otpExpiresAt}, ${now})
-    `;
+      `;
+    } catch (error) {
+      // A concurrent retry may create the same email session after the
+      // preflight lookup. Convert the unique-key race into a usable response.
+      const pendingForEmail = await this.prisma.pendingSchoolRegistration.findFirst({
+        where: { adminEmail },
+        select: { id: true, schoolSlug: true },
+      });
+      if (pendingForEmail?.schoolSlug === schoolSlug) {
+        return this.resend(pendingForEmail.id);
+      }
+      if (pendingForEmail) {
+        throw new ConflictException(
+          'An unfinished registration already uses this email. Please continue that registration or use its Resend Code option.',
+        );
+      }
+      throw error;
+    }
 
     const pending = await this.prisma.$queryRaw<PendingRow[]>`
       SELECT "id", "schoolName", "schoolSlug", "schoolCode", "schoolType", "logoUrl",
@@ -248,7 +284,10 @@ export class PendingSchoolRegistrationService {
 
     return {
       message: 'A new verification code has been sent.',
+      verificationRequired: true,
       verificationUserId: id,
+      schoolSlug: pending.schoolSlug,
+      email: pending.adminEmail,
     };
   }
 
