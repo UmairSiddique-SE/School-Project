@@ -12,7 +12,7 @@ describe('PlanCatalogService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.platformPlan.findUnique.mockResolvedValue({ id: 'plan-1' });
+    prisma.platformPlan.findUnique.mockResolvedValue({ id: 'plan-1', planKey: 'PROFESSIONAL' });
     prisma.platformPlan.update.mockImplementation(async ({ data }) => data);
     service = new PlanCatalogService(prisma as any);
   });
