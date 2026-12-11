@@ -1,5 +1,5 @@
--- Enforce the agreed single public SchoolOS subscription.
--- Keep legacy plan rows and existing subscription/payment history intact.
+-- Final public plan catalogue: one Professional subscription only.
+-- Legacy plan rows are retained (inactive) to preserve historical references.
 UPDATE "PlatformPlan"
 SET "isActive" = false, "updatedAt" = CURRENT_TIMESTAMP
 WHERE "planKey" IN ('FREE_TRIAL', 'PREMIUM');
@@ -27,7 +27,7 @@ UPDATE "PlatformSetting"
 SET "value" = '0', "updatedAt" = CURRENT_TIMESTAMP
 WHERE "key" = 'subscription.trialDays';
 
--- Normalize only still-pending registration selections; do not rewrite active subscriptions.
+-- Normalize pending applications only. Existing active subscriptions and payments are untouched.
 UPDATE "SchoolRequest"
 SET "requestedPlan" = 'PROFESSIONAL', "updatedAt" = CURRENT_TIMESTAMP
 WHERE "status" = 'PENDING'
