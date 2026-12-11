@@ -133,8 +133,7 @@ export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const initialPlanKey = searchParams.get('plan') || sessionStorage.getItem('schoolos_registration_plan') || 'PROFESSIONAL';
-  const [planKey] = useState(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(initialPlanKey) ? initialPlanKey : 'PROFESSIONAL');
+  const planKey = 'PROFESSIONAL';
   const { login } = useAuth();
 
   /* state */
@@ -256,19 +255,27 @@ export default function RegisterSchoolPremium() {
     apiClient.get<Plan[]>('/public/plans')
       .then(r => {
         const list = Array.isArray(r.data) ? r.data : [];
-        const defaults: Plan[] = [
-          { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, period: '1 day', maxStudents: 100 },
-          { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month', maxStudents: 500 },
-          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 999999 },
-        ];
-        setPlans(defaults.map(fallback => list.find(p => p.planKey === fallback.planKey) || fallback));
+        const professional: Plan = {
+          planKey: 'PROFESSIONAL',
+          name: 'Professional',
+          price: 3000,
+          currency: 'PKR',
+          period: 'per month',
+          maxStudents: 999999,
+          features: ['Unlimited students', 'Unlimited staff'],
+        };
+        setPlans([list.find(p => p.planKey === 'PROFESSIONAL') || professional]);
       })
       .catch(() => {
-        setPlans([
-          { planKey: 'FREE_TRIAL', name: 'Free Trial', price: 0, period: '1 day', maxStudents: 100 },
-          { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, period: 'per month', maxStudents: 500 },
-          { planKey: 'PREMIUM', name: 'Premium', price: 5000, period: 'per month', maxStudents: 999999 },
-        ]);
+        setPlans([{
+          planKey: 'PROFESSIONAL',
+          name: 'Professional',
+          price: 3000,
+          currency: 'PKR',
+          period: 'per month',
+          maxStudents: 999999,
+          features: ['Unlimited students', 'Unlimited staff'],
+        }]);
       });
   }, [planKey]);
 
