@@ -61,21 +61,9 @@ export const getCurrentTenantSlug = (): string | null => {
 
 export const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
-  const fallbackPrices: Record<string, number> = {
-    FREE_TRIAL: 0,
-    PROFESSIONAL: 3000,
-    PREMIUM: 5000,
-  };
-  const fallbackPeriods: Record<string, string> = {
-    FREE_TRIAL: "1 day",
-    PROFESSIONAL: "per month",
-    PREMIUM: "per month",
-  };
-  const fallbackNames: Record<string, string> = {
-    FREE_TRIAL: "Free Trial",
-    PROFESSIONAL: "Professional",
-    PREMIUM: "Premium",
-  };
+  const fallbackPrices: Record<string, number> = { PROFESSIONAL: 3000 };
+  const fallbackPeriods: Record<string, string> = { PROFESSIONAL: "per month" };
+  const fallbackNames: Record<string, string> = { PROFESSIONAL: "Professional" };
   return data
     .map((plan: any) => {
       const planKey = String(plan?.planKey || "").toUpperCase();
