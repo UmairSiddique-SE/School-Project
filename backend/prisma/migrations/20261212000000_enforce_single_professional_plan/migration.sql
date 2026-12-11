@@ -1,9 +1,6 @@
 -- Final public plan catalogue: one Professional subscription only.
--- Legacy plan rows are retained (inactive) to preserve historical references.
-UPDATE "PlatformPlan"
-SET "isActive" = false, "updatedAt" = CURRENT_TIMESTAMP
-WHERE "planKey" IN ('FREE_TRIAL', 'PREMIUM');
-
+-- Legacy plan rows remain intact so any existing school subscriptions keep their entitlements.
+-- They are hidden from public selection and cannot be assigned to new registrations.
 UPDATE "PlatformPlan"
 SET
   "name" = 'Professional',
