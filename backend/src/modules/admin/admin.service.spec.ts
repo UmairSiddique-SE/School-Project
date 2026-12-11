@@ -15,11 +15,9 @@ describe('AdminService subscription plan changes', () => {
     expect((prisma.subscription as any).update).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['FREE_TRIAL', 0],
-    ['PROFESSIONAL', 3000],
-    ['PREMIUM', 5000],
-  ])('assigns the active %s plan', async (planKey, price) => {
+  it('assigns the single active Professional plan', async () => {
+    const planKey = 'PROFESSIONAL';
+    const price = 3000;
     const plan = { planKey, price, currency: 'PKR', isActive: true };
     const subscription = { schoolId: 'school-1', plan: planKey };
     const prisma = {
@@ -32,6 +30,16 @@ describe('AdminService subscription plan changes', () => {
     expect((prisma.platformPlan as any).findFirst).toHaveBeenCalledWith({
       where: { planKey, isActive: true },
     });
+  });
+
+  it.each(['FREE_TRIAL', 'PREMIUM'])('rejects legacy public plan %s', async (planKey) => {
+    const prisma = {
+      platformPlan: { findFirst: jest.fn() },
+      subscription: { update: jest.fn() },
+    } as unknown as PrismaService;
+    const service = new AdminService(prisma, {} as any);
+    await expect(service.changePlan('school-1', planKey)).rejects.toBeInstanceOf(BadRequestException);
+    expect((prisma.platformPlan as any).findFirst).not.toHaveBeenCalled();
   });
 });
 
