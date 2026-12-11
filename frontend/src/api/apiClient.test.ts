@@ -16,31 +16,36 @@ describe("in-memory access token", () => {
 });
 
 describe("public subscription plan normalization", () => {
-  it("keeps Free Trial, Professional, and Premium in the public catalogue", () => {
+  it("exposes only the single Professional subscription", () => {
     const plans = normalizePublicPlans([
       { planKey: "FREE_TRIAL", price: 0, period: "1 day", maxStudents: 100 },
-      { planKey: "PROFESSIONAL", price: 3000, period: "per month", maxStudents: 500 },
+      { planKey: "PROFESSIONAL", price: 3000, period: "per month", maxStudents: 999999 },
       { planKey: "PREMIUM", price: 5000, period: "per month", maxStudents: 999999 },
-    ]) as Array<{ planKey: string; price: number }>;
+    ]) as Array<{ planKey: string; price: number; maxStudents: number }>;
 
-    expect(plans.map((plan) => plan.planKey)).toEqual([
-      "FREE_TRIAL",
-      "PROFESSIONAL",
-      "PREMIUM",
+    expect(plans).toEqual([
+      expect.objectContaining({
+        planKey: "PROFESSIONAL",
+        price: 3000,
+        maxStudents: 999999,
+      }),
     ]);
-    expect(plans.map((plan) => plan.price)).toEqual([0, 3000, 5000]);
   });
 
-  it("uses plan-specific fallbacks and excludes unknown legacy plan keys", () => {
+  it("uses the Professional fallback and excludes legacy plan keys", () => {
     const plans = normalizePublicPlans([
+      { planKey: "PROFESSIONAL", price: null },
       { planKey: "FREE_TRIAL", price: null },
       { planKey: "PREMIUM", price: null },
       { planKey: "LEGACY_ENTERPRISE", price: 9999 },
     ]) as Array<{ planKey: string; price: number; period: string }>;
 
     expect(plans).toEqual([
-      expect.objectContaining({ planKey: "FREE_TRIAL", price: 0, period: "1 day" }),
-      expect.objectContaining({ planKey: "PREMIUM", price: 5000, period: "per month" }),
+      expect.objectContaining({
+        planKey: "PROFESSIONAL",
+        price: 3000,
+        period: "per month",
+      }),
     ]);
   });
 });
