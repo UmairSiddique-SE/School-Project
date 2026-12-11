@@ -6,7 +6,7 @@ import {
   Loader2, LockKeyhole, Mail, MapPin, Phone, RefreshCw,
   ShieldCheck, Sparkles, UserRound,
 } from 'lucide-react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
 import apiClient from '@/api/apiClient';
@@ -132,7 +132,6 @@ const OTP_HASH = '#verify-otp';
 export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const planKey = 'PROFESSIONAL';
   const { login } = useAuth();
 
