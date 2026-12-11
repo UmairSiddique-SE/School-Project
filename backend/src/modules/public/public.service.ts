@@ -7,7 +7,7 @@ export class PublicService {
 
   async getPlans() {
     const plans = await this.prisma.platformPlan.findMany({
-      where: { planKey: { in: ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'] }, isActive: true },
+      where: { planKey: 'PROFESSIONAL', isActive: true },
       orderBy: { price: 'asc' },
     });
     return plans.map((p) => ({
