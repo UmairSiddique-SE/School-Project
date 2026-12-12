@@ -40,7 +40,7 @@ describe('PendingSchoolRegistrationService', () => {
     );
   });
 
-  it('accepts the single Professional plan selected by the applicant', async () => {
+  it.each(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'])('accepts selected public plan %s', async (planKey) => {
     await service.register({
       schoolName: 'Green Valley School',
       schoolSlug: 'green-valley',
@@ -54,11 +54,11 @@ describe('PendingSchoolRegistrationService', () => {
       adminEmail: 'owner@example.com',
       adminPhone: '03001234567',
       adminPassword: 'a-secure-password',
-      requestedPlan: 'PROFESSIONAL',
+      requestedPlan: planKey,
     } as any);
 
     expect(prisma.platformPlan.findUnique).toHaveBeenCalledWith({
-      where: { planKey: 'PROFESSIONAL' },
+      where: { planKey },
     });
   });
 
