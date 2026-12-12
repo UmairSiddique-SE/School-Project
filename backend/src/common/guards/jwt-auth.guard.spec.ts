@@ -165,9 +165,9 @@ describe('JwtAuthGuard tenant isolation', () => {
 
   it('allows an expired school admin only to reach renewal and payment recovery routes', async () => {
     prisma.school.findUnique.mockResolvedValue({
-      isActive: false,
+      isActive: true,
       deletedAt: null,
-      subscription: { id: 'subscription-1', status: 'EXPIRED', endDate: new Date(Date.now() - 1_000) },
+      subscription: { id: 'subscription-1', status: 'ACTIVE', endDate: new Date(Date.now() - 1_000) },
     });
     const request = makeRequest({
       user: { id: 'admin-1', schoolId: 'school-1', role: 'SCHOOL_ADMIN', school: { slug: 'green-valley' } },
