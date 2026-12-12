@@ -60,7 +60,7 @@ describe('PaymentLifecycleService renewal approval', () => {
       data: { isActive: true },
     });
     expect(tx.user.updateMany).toHaveBeenCalledWith({
-      where: { schoolId: 'school-1', role: 'SCHOOL_ADMIN', deletedAt: null },
+      where: { schoolId: 'school-1', deletedAt: null },
       data: { isActive: true },
     });
   });
