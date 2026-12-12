@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, Building2, Check, ChevronLeft,
-  Eye, EyeOff, Globe2, ImagePlus,
+  ArrowRight, BadgeCheck, Building2, ChevronLeft,
+  Eye, EyeOff, ImagePlus,
   Loader2, LockKeyhole, Mail, MapPin, Phone, RefreshCw,
-  ShieldCheck, Sparkles, UserRound,
+  ShieldCheck, UserRound,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -470,148 +470,85 @@ export default function RegisterSchoolPremium() {
      Render
   ══════════════════════════════════════════════════════════════════════ */
   return (
-    <div className="school-registration-page relative isolate min-h-screen w-full overflow-x-clip text-slate-900 dark:text-white">
-      <div className="school-reg-shell relative mx-auto w-full max-w-[1540px]">
-        <section className="school-reg-hero relative overflow-hidden px-5 pb-10 sm:px-8 lg:px-12 lg:pb-16">
-          <div className="school-reg-hero-visual absolute inset-x-0 top-0 -z-10 h-[560px]" />
-          <header className="school-reg-header relative z-20 flex items-center justify-between py-4 sm:py-5">
-            <Link to="/" className="flex items-center gap-3.5">
-              <span className="schoolos-brand-mark grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white shadow-lg shadow-blue-500/25"><Sparkles size={21} /></span>
-              <span className="leading-none">
-                <span className="block text-[24px] font-black tracking-[-.04em] text-[#102b73] dark:text-white sm:text-[28px]">School<span className="text-blue-600">OS</span></span>
-                <span className="mt-1 block text-[9px] font-black uppercase tracking-[.34em] text-slate-500 dark:text-slate-400">School ERP</span>
-              </span>
+    <div className="min-h-screen w-full overflow-x-hidden bg-slate-50 text-slate-900 dark:bg-[#07111f] dark:text-white">
+      <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-8 sm:px-6 lg:px-8">
+        <header className="flex items-center justify-between py-4 sm:py-6">
+          <Link to="/" className="flex min-h-11 items-center gap-3 rounded-xl" aria-label="SchoolOS home">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-lg font-black text-white shadow-md shadow-blue-600/20">S</span>
+            <span className="leading-tight">
+              <span className="block text-xl font-black tracking-tight">School<span className="text-blue-600 dark:text-cyan-400">OS</span></span>
+              <span className="block text-[10px] font-bold uppercase tracking-[.2em] text-slate-400">School management</span>
+            </span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link to="/school-login" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-white/[.05] dark:text-slate-200 dark:hover:border-cyan-400/40">
+              <LockKeyhole size={16} /> <span className="hidden sm:inline">School Login</span><span className="sm:hidden">Login</span>
             </Link>
-            <div className="flex items-center gap-2.5">
-              <ThemeToggle />
-              <Link to="/school-login" className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/85 px-5 py-2.5 text-sm font-black text-[#12347f] shadow-[0_10px_30px_rgba(30,64,175,.12)] backdrop-blur transition hover:-translate-y-0.5 hover:shadow-lg dark:border-white/10 dark:bg-white/[.08] dark:text-white">
-                <LockKeyhole size={15} /> School Login
-              </Link>
+          </div>
+        </header>
+
+        <main className="flex flex-1 flex-col items-center justify-center py-4 sm:py-8">
+          <div className="mb-6 w-full max-w-3xl text-center">
+            <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[.14em] text-blue-700 dark:border-cyan-400/20 dark:bg-cyan-400/[.08] dark:text-cyan-300">
+              <ShieldCheck size={14} /> Secure school registration
             </div>
-          </header>
+            <h1 className="text-3xl font-black tracking-tight text-slate-950 dark:text-white sm:text-4xl lg:text-[42px]">Register your school</h1>
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500 dark:text-slate-400 sm:text-base">
+              Add your school details, verify your email, then follow the payment and approval steps.
+            </p>
+          </div>
 
-          <div className="school-reg-sky absolute inset-0 -z-20" />
-          <div className="school-reg-orb school-reg-orb-one absolute -left-20 top-20 -z-10 h-72 w-72 rounded-full bg-cyan-300/25 blur-3xl" />
-          <div className="school-reg-orb school-reg-orb-two absolute right-0 top-0 -z-10 h-96 w-96 rounded-full bg-blue-500/20 blur-3xl" />
-
-          <div className="grid items-start gap-8 pt-5 lg:grid-cols-[minmax(0,.82fr)_minmax(520px,1.18fr)] xl:gap-12 lg:pt-10">
-            <div className="relative z-10 max-w-2xl pt-2 lg:pt-8">
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/90 px-4 py-2 text-xs font-black text-emerald-700 shadow-sm dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300">
-                <ShieldCheck size={15} /> Secure Onboarding
-              </div>
-              <h1 className="max-w-3xl text-[clamp(2.65rem,6vw,5.8rem)] font-black leading-[.92] tracking-[-.055em] text-[#102b73] dark:text-white">
-                Launch your<br />school on <span className="schoolos-gradient-text">SchoolOS.</span>
-              </h1>
-              <p className="mt-6 max-w-xl text-base font-medium leading-7 text-slate-600 dark:text-slate-300 sm:text-lg">
-                Create your school workspace, verify your email, then complete payment. Your data stays private until email verification is completed.
-              </p>
-              <div id="features" className="mt-7 grid max-w-2xl gap-3 sm:grid-cols-2">
-                {[
-                  'Three simple registration steps',
-                  'Secure email verification with OTP',
-                  'Free public school website included',
-                  'Super Admin approval after payment',
-                ].map(item => (
-                  <div key={item} className="flex items-start gap-3">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-cyan-100 text-cyan-600 dark:bg-cyan-400/15 dark:text-cyan-300"><Check size={15} strokeWidth={3} /></span>
-                    <span className="pt-0.5 text-sm font-bold leading-5 text-[#203b79] dark:text-slate-200">{item}</span>
-                  </div>
-                ))}
-              </div>
-              <div id="pricing" className="mt-8 inline-flex items-center gap-4 rounded-[22px] border border-white/80 bg-white/90 px-5 py-4 shadow-[0_18px_45px_rgba(30,64,175,.13)] backdrop-blur dark:border-white/10 dark:bg-slate-900/60">
-                <div className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-yellow-500 text-white shadow-lg shadow-amber-400/25"><BadgeCheck size={22} /></div>
-                <div>
-                  <p className="text-[10px] font-black uppercase tracking-[.18em] text-slate-500 dark:text-slate-400">Active Plan</p>
-                  <p className="mt-0.5 text-base font-black text-[#12347f] dark:text-white">{selectedPlan?.name || 'Professional'} <span className="mx-2 text-slate-300">|</span><span className="text-blue-600 dark:text-cyan-300">{selectedPlan && Number(selectedPlan.price) === 0 ? 'Free' : `${selectedPlan?.currency || 'PKR'} ${Number(selectedPlan?.price || 3000).toLocaleString()}`}<span className="text-xs font-bold text-slate-400">{selectedPlan && Number(selectedPlan.price) === 0 ? ' / 1 day' : ' / month'}</span></span></p>
+          <section className="w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_60px_rgba(15,23,42,.08)] dark:border-white/10 dark:bg-[#0c1728] dark:shadow-black/20 sm:rounded-3xl">
+            <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-5 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-400/10 dark:text-cyan-300"><Building2 size={21} /></span>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold uppercase tracking-[.18em] text-blue-600 dark:text-cyan-400">{step === 'details' ? 'New application' : 'Email verification'}</p>
+                  <h2 className="mt-0.5 text-lg font-black text-slate-900 dark:text-white sm:text-xl">{step === 'details' ? 'School and administrator details' : 'Verify your email address'}</h2>
                 </div>
               </div>
+              {step === 'details' && (Boolean(editingVerificationUserId || form.schoolName || form.adminEmail || form.address)) && (
+                <button type="button" onClick={handleResetForm} className="min-h-10 self-start rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[.06] sm:self-auto">Reset form</button>
+              )}
             </div>
 
-            <div className="school-reg-workspace relative z-20 w-full lg:sticky lg:top-6">
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
-              className="school-reg-card overflow-hidden rounded-[28px] border bg-white/95 shadow-[0_30px_80px_rgba(30,64,175,.16)] backdrop-blur-xl dark:bg-slate-950/90"
-            >
-              <div className="school-reg-card-header flex items-center justify-between border-b px-5 py-5 sm:px-8">
-                <div className="flex items-center gap-3">
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25"><Building2 size={22} /></div>
-                  <div>
-                    <p className="text-[10px] font-black uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-400">
-                      {step === 'details' ? 'Create Workspace' : 'Verify Email'}
-                    </p>
-                    <h2 className="mt-0.5 text-xl font-black text-[#102b73] dark:text-white sm:text-2xl">
-                      {step === 'details'
-                        ? 'Start your SchoolOS journey in just a few steps.'
-                        : 'Confirm your email address to continue.'}
-                    </h2>
-                  </div>
-                </div>
-                {step === 'details' && (Boolean(editingVerificationUserId || form.schoolName || form.adminEmail || form.address)) && (
-                  <button
-                    type="button"
-                    onClick={handleResetForm}
-                    className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm transition hover:bg-slate-50 hover:text-slate-900 dark:border-white/10 dark:bg-white/[.06] dark:text-slate-300 dark:hover:bg-white/[.12]"
-                  >
-                    Reset form
-                  </button>
-                )}
+            <div className="px-4 py-5 sm:px-8 sm:py-7">
+              <SchoolOnboardingStepper currentStep={step === 'details' ? 1 : 2} />
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm dark:border-cyan-400/15 dark:bg-cyan-400/[.06]">
+                <span className="inline-flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200"><BadgeCheck size={17} className="text-blue-600 dark:text-cyan-300" />{selectedPlan?.name || 'Free Trial'} plan</span>
+                <span className="font-black text-blue-700 dark:text-cyan-300">{selectedPlan && Number(selectedPlan.price) === 0 ? 'Free · 1 day' : selectedPlan ? `PKR ${Number(selectedPlan.price).toLocaleString()} / month` : 'Plan selected during registration'}</span>
               </div>
-              <div className="school-reg-card-body px-5 py-5 sm:px-8 sm:py-7">
-                <SchoolOnboardingStepper currentStep={step === 'details' ? 1 : 2} />
+
+              <div className="mt-6">
                 <AnimatePresence mode="wait">
                   {step === 'details' ? (
-                    <motion.div
-                      key="step-details"
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 12 }}
-                      transition={{ duration: 0.22, ease: 'easeOut' }}
-                    >
-                      <DetailsForm
-                        form={form}
-                        update={update}
-                        selectedPlan={selectedPlan}
-                        saving={saving}
-                        logoBusy={logoBusy}
-                        showPassword={showPassword}
-                        passwordHint={passwordHint}
-                        onLogoChange={handleLogo}
-                        onTogglePassword={() => setShowPassword(v => !v)}
-                        onSubmit={submitRegistration}
-                      />
+                    <motion.div key="registration-details" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .18 }}>
+                      <DetailsForm form={form} update={update} selectedPlan={selectedPlan} saving={saving} logoBusy={logoBusy} showPassword={showPassword} passwordHint={passwordHint} onLogoChange={handleLogo} onTogglePassword={() => setShowPassword(v => !v)} onSubmit={submitRegistration} />
                     </motion.div>
                   ) : (
-                    <motion.div
-                      key="step-otp"
-                      initial={{ opacity: 0, x: 12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -12 }}
-                      transition={{ duration: 0.22, ease: 'easeOut' }}
-                    >
+                    <motion.div key="registration-otp" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .18 }}>
                       <OtpForm email={form.adminEmail} schoolSlug={form.schoolSlug} otp={otp} otpBusy={otpBusy} resendBusy={resendBusy} cooldown={cooldown} onOtpChange={setOtp} onSubmit={verifyOtp} onResend={resendOtp} onBack={handleBackToEdit} />
                     </motion.div>
                   )}
                 </AnimatePresence>
               </div>
-            </motion.div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <footer id="about" className="school-reg-footer relative z-10 flex flex-col gap-4 px-5 py-7 text-white sm:flex-row sm:items-center sm:justify-between sm:px-10">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-cyan-200"><Sparkles size={20} /></span>
-            <span><span className="block text-lg font-black">School<span className="text-cyan-300">OS</span></span><span className="block text-[9px] font-bold uppercase tracking-[.25em] text-white/60">School ERP</span></span>
-          </Link>
-          <div className="text-sm font-bold text-white/80">Smarter School Management <span className="hidden sm:inline">for a Better Tomorrow.</span></div>
-          <div className="flex items-center gap-2">
-            <a href="#features" aria-label="Features" className="grid h-10 w-10 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"><Globe2 size={17} /></a>
-            <a href="#about" aria-label="About" className="grid h-10 w-10 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"><ShieldCheck size={17} /></a>
-            <Link to="/school-login" aria-label="School login" className="grid h-10 w-10 place-items-center rounded-full bg-white/10 transition hover:bg-white/20"><LockKeyhole size={17} /></Link>
+          <div className="mt-6 w-full max-w-4xl rounded-2xl border border-slate-200 bg-white px-5 py-4 text-center shadow-sm dark:border-white/10 dark:bg-white/[.035] sm:flex sm:items-center sm:justify-between sm:text-left">
+            <div>
+              <p className="text-sm font-extrabold text-slate-900 dark:text-white">Already registered your school?</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">School administrators can sign in to check payment review and portal approval status.</p>
+            </div>
+            <Link to="/school-login" className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-extrabold text-white transition hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 sm:mt-0 sm:w-auto">
+              <LockKeyhole size={16} /> School Admin Login <ArrowRight size={16} />
+            </Link>
           </div>
-        </footer>
+
+          <p className="mt-5 text-center text-[11px] leading-5 text-slate-400">Your application is reviewed securely. Paid portals are activated only after Super Admin payment approval.</p>
+        </main>
+        <footer className="py-4 text-center text-xs text-slate-400">© {new Date().getFullYear()} SchoolOS · Secure school management</footer>
       </div>
     </div>
   );
