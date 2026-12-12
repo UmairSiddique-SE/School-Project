@@ -96,6 +96,7 @@ export default function SuperAdminDashboard() {
   const [manualPaymentOpen, setManualPaymentOpen] = useState(false);
   const [badgeCounts, setBadgeCounts] = useState({ pendingSchoolRequests: 0, pendingPayments: 0 });
   const prevPendingRequestsRef = useRef<number | null>(null);
+  const prevPendingPaymentsRef = useRef<number | null>(null);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -109,9 +110,17 @@ export default function SuperAdminDashboard() {
         if (prevPendingRequestsRef.current !== null && nextRequests > prevPendingRequestsRef.current) {
           toast.info("New school registered — waiting for approval!", {
             description: "Open School Requests to review and activate the school.",
+            action: { label: "Review", onClick: () => setActiveSection("school-requests") },
+          });
+        }
+        if (prevPendingPaymentsRef.current !== null && nextPayments > prevPendingPaymentsRef.current) {
+          toast.warning("New school payment received!", {
+            description: "A payment is waiting for Super Admin verification.",
+            action: { label: "Review", onClick: () => setActiveSection("payments") },
           });
         }
         prevPendingRequestsRef.current = nextRequests;
+        prevPendingPaymentsRef.current = nextPayments;
         setBadgeCounts({ pendingSchoolRequests: nextRequests, pendingPayments: nextPayments });
       }).catch(() => { if (!cancelled) setBadgeCounts({ pendingSchoolRequests: 0, pendingPayments: 0 }); });
     };
