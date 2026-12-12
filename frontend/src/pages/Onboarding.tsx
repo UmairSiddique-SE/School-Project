@@ -187,7 +187,7 @@ export default function Onboarding() {
   const paymentQrUrl = paymentDetails[`${paymentPrefix}QrUrl`] || "";
   const isFreeTrial = Number(data?.plan?.price || 0) === 0;
   const active = data?.onboardingStatus === "ACTIVE";
-  const trialExpired = Boolean(data?.school.subscription?.endDate && new Date(data.school.subscription.endDate).getTime() <= Date.now() && !active);
+  const trialExpired = Boolean(data && !active && (data.school.subscription?.status === "EXPIRED" || (data.school.subscription?.status === "ACTIVE" && data.school.subscription.endDate && new Date(data.school.subscription.endDate).getTime() <= Date.now())));
   const waitingForActivation = Boolean(data && !active && ((isFreeTrial && !trialExpired) || paymentPending));
   const whatsappApprovalUrl = data
     ? buildWhatsappUrl(
