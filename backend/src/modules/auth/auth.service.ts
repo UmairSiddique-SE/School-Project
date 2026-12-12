@@ -877,7 +877,7 @@ export class AuthService {
         where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null },
         select: { email: true },
       });
-      const dashboardUrl = (this.configService.get<string>('FRONTEND_URL') || 'https://schoolos.click').replace(/\\/$/, '') + '/admin';
+      const dashboardUrl = (this.configService.get<string>('FRONTEND_URL') || 'https://schoolos.click').replace(/\/+$/, '') + '/admin';
       const alerts = await Promise.allSettled(recipients.filter((admin) => admin.email).map((admin) =>
         this.mailService.sendPlatformAdminAlert(
           admin.email,
