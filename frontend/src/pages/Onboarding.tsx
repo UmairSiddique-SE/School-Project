@@ -424,7 +424,7 @@ export default function Onboarding() {
                           {trialExpired ? "Your free day has ended" : "Complete payment"}
                         </h2>
                         <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                          {trialExpired ? "Choose Professional or Premium to reactivate your school. Your existing school data remains محفوظ and will be available again after approval." : "Submit your transaction ID or payment screenshot. Super Admin approval unlocks your full school portal."}
+                          {trialExpired ? "Choose Professional or Premium to reactivate your school. Your existing school data remains safe and will be available again after approval." : "Submit your transaction ID or payment screenshot. Super Admin approval unlocks your full school portal."}
                         </p>
                       </div>
                     </div>
