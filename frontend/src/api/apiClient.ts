@@ -61,20 +61,23 @@ export const getCurrentTenantSlug = (): string | null => {
 
 export const normalizePublicPlans = (data: unknown) => {
   if (!Array.isArray(data)) return data;
-  const fallbackPrices: Record<string, number> = { PROFESSIONAL: 3000 };
-  const fallbackPeriods: Record<string, string> = { PROFESSIONAL: "per month" };
-  const fallbackNames: Record<string, string> = { PROFESSIONAL: "Professional" };
+  const defaults: Record<string, { price: number; period: string; name: string }> = {
+    FREE_TRIAL: { price: 0, period: "1 day", name: "Free" },
+    PROFESSIONAL: { price: 3000, period: "per month", name: "Professional" },
+    PREMIUM: { price: 5000, period: "per month", name: "Premium" },
+  };
   return data
     .map((plan: any) => {
       const planKey = String(plan?.planKey || "").toUpperCase();
-      if (!Object.prototype.hasOwnProperty.call(fallbackPrices, planKey)) return null;
+      const fallback = defaults[planKey];
+      if (!fallback) return null;
       const rawPrice = Number(plan?.price);
       return {
         ...plan,
         planKey,
-        name: fallbackNames[planKey],
-        price: plan?.price !== null && plan?.price !== undefined && String(plan.price).trim() !== "" && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : fallbackPrices[planKey],
-        period: String(plan?.period || "").trim() || fallbackPeriods[planKey],
+        name: fallback.name,
+        price: plan?.price !== null && plan?.price !== undefined && String(plan.price).trim() !== "" && Number.isFinite(rawPrice) && rawPrice >= 0 ? rawPrice : fallback.price,
+        period: String(plan?.period || "").trim() || fallback.period,
       };
     })
     .filter(Boolean);

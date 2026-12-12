@@ -9,7 +9,7 @@ export class PlanCatalogService {
 
   async updatePlan(id: string, data: any) {
     const existing = await this.prisma.platformPlan.findUnique({ where: { id } });
-    if (!existing || existing.planKey !== 'PROFESSIONAL') throw new NotFoundException('Plan not found');
+    if (!existing || !['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(existing.planKey)) throw new NotFoundException('Plan not found');
 
     const features = Array.isArray(data.features)
       ? data.features.map((item: unknown) => String(item).trim()).filter(Boolean)

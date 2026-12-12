@@ -15,9 +15,8 @@ describe('AdminService subscription plan changes', () => {
     expect((prisma.subscription as any).update).not.toHaveBeenCalled();
   });
 
-  it('assigns the single active Professional plan', async () => {
-    const planKey = 'PROFESSIONAL';
-    const price = 3000;
+  it.each(['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'])('assigns active public plan %s', async (planKey) => {
+    const price = planKey === 'FREE_TRIAL' ? 0 : planKey === 'PREMIUM' ? 5000 : 3000;
     const plan = { planKey, price, currency: 'PKR', isActive: true };
     const subscription = { schoolId: 'school-1', plan: planKey };
     const prisma = {
@@ -32,7 +31,8 @@ describe('AdminService subscription plan changes', () => {
     });
   });
 
-  it.each(['FREE_TRIAL', 'PREMIUM'])('rejects legacy public plan %s', async (planKey) => {
+  it('rejects unknown plan keys', async () => {
+    const planKey = 'LEGACY_ENTERPRISE';
     const prisma = {
       platformPlan: { findFirst: jest.fn() },
       subscription: { update: jest.fn() },

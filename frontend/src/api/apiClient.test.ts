@@ -16,36 +16,32 @@ describe("in-memory access token", () => {
 });
 
 describe("public subscription plan normalization", () => {
-  it("exposes only the single Professional subscription", () => {
+  it("keeps the three public SchoolOS plans in catalogue order", () => {
     const plans = normalizePublicPlans([
-      { planKey: "FREE_TRIAL", price: 0, period: "1 day", maxStudents: 100 },
-      { planKey: "PROFESSIONAL", price: 3000, period: "per month", maxStudents: 999999 },
+      { planKey: "FREE_TRIAL", price: 0, period: "1 day", maxStudents: 20 },
+      { planKey: "PROFESSIONAL", price: 3000, period: "per month", maxStudents: 500 },
       { planKey: "PREMIUM", price: 5000, period: "per month", maxStudents: 999999 },
     ]) as Array<{ planKey: string; price: number; maxStudents: number }>;
 
     expect(plans).toEqual([
-      expect.objectContaining({
-        planKey: "PROFESSIONAL",
-        price: 3000,
-        maxStudents: 999999,
-      }),
+      expect.objectContaining({ planKey: "FREE_TRIAL", price: 0, maxStudents: 20 }),
+      expect.objectContaining({ planKey: "PROFESSIONAL", price: 3000, maxStudents: 500 }),
+      expect.objectContaining({ planKey: "PREMIUM", price: 5000, maxStudents: 999999 }),
     ]);
   });
 
-  it("uses the Professional fallback and excludes legacy plan keys", () => {
+  it("uses safe defaults for missing prices and excludes unknown legacy keys", () => {
     const plans = normalizePublicPlans([
-      { planKey: "PROFESSIONAL", price: null },
       { planKey: "FREE_TRIAL", price: null },
+      { planKey: "PROFESSIONAL", price: null },
       { planKey: "PREMIUM", price: null },
       { planKey: "LEGACY_ENTERPRISE", price: 9999 },
     ]) as Array<{ planKey: string; price: number; period: string }>;
 
     expect(plans).toEqual([
-      expect.objectContaining({
-        planKey: "PROFESSIONAL",
-        price: 3000,
-        period: "per month",
-      }),
+      expect.objectContaining({ planKey: "FREE_TRIAL", price: 0, period: "1 day" }),
+      expect.objectContaining({ planKey: "PROFESSIONAL", price: 3000, period: "per month" }),
+      expect.objectContaining({ planKey: "PREMIUM", price: 5000, period: "per month" }),
     ]);
   });
 });

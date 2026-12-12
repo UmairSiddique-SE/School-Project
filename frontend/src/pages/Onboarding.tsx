@@ -88,6 +88,8 @@ export default function Onboarding() {
   const [proof, setProof] = useState("");
   const [proofName, setProofName] = useState("");
   const [refreshingStatus, setRefreshingStatus] = useState(false);
+  const [availablePlans, setAvailablePlans] = useState<Array<{ planKey: string; name: string; price: number; currency: string; period: string }>>([]);
+  const [selectedPlanKey, setSelectedPlanKey] = useState("PROFESSIONAL");
 
   const load = useCallback(
     async (silent = false) => {
@@ -119,6 +121,13 @@ export default function Onboarding() {
 
   useEffect(() => {
     void load();
+    apiClient.get("/public/plans").then((response) => {
+      const plans = Array.isArray(response.data) ? response.data : [];
+      setAvailablePlans(plans.filter((plan: any) => ["PROFESSIONAL", "PREMIUM"].includes(plan.planKey)));
+    }).catch(() => setAvailablePlans([
+      { planKey: "PROFESSIONAL", name: "Professional", price: 3000, currency: "PKR", period: "per month" },
+      { planKey: "PREMIUM", name: "Premium", price: 5000, currency: "PKR", period: "per month" },
+    ]));
   }, [load]);
 
   const handleProof = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -144,8 +153,10 @@ export default function Onboarding() {
     }
   };
 
+  const paidPlan = availablePlans.find((plan) => plan.planKey === selectedPlanKey) || availablePlans[0];
+
   const submitPayment = async () => {
-    if (!data?.school.id || !data.plan || Number(data.plan.price) <= 0) return;
+    if (!data?.school.id || !paidPlan || Number(paidPlan.price) <= 0) return;
     if (!hasPaymentProof(reference, proof)) {
       toast.error("Enter a transaction ID or attach a payment screenshot.");
       return;
@@ -154,8 +165,8 @@ export default function Onboarding() {
     try {
       const submission = await apiClient.post("/auth/onboarding-payment", {
         schoolId: data.school.id,
-        plan: data.plan.planKey,
-        amount: data.plan.price,
+        plan: paidPlan.planKey,
+        amount: paidPlan.price,
         method,
         reference: reference.trim(),
         screenshotUrl: proof || undefined,
@@ -176,7 +187,8 @@ export default function Onboarding() {
   const paymentQrUrl = paymentDetails[`${paymentPrefix}QrUrl`] || "";
   const isFreeTrial = Number(data?.plan?.price || 0) === 0;
   const active = data?.onboardingStatus === "ACTIVE";
-  const waitingForActivation = Boolean(data && !active && (isFreeTrial || paymentPending));
+  const trialExpired = Boolean(data && !active && (data.school.subscription?.status === "EXPIRED" || (data.school.subscription?.status === "ACTIVE" && data.school.subscription.endDate && new Date(data.school.subscription.endDate).getTime() <= Date.now())));
+  const waitingForActivation = Boolean(data && !active && ((isFreeTrial && !trialExpired) || paymentPending));
   const whatsappApprovalUrl = data
     ? buildWhatsappUrl(
         data.supportWhatsapp,
@@ -342,7 +354,7 @@ export default function Onboarding() {
                   </motion.div>
                 )}
 
-                {!active && isFreeTrial && (
+                {!active && isFreeTrial && !trialExpired && (
                   <motion.div
                     key="step-trial-wait"
                     initial={{ opacity: 0, y: 12 }}
@@ -365,7 +377,7 @@ export default function Onboarding() {
                   </motion.div>
                 )}
 
-                {!active && !isFreeTrial && paymentPending && (
+                {!active && paymentPending && (!isFreeTrial || trialExpired) && (
                   <motion.div
                     key="step-payment-wait"
                     initial={{ opacity: 0, y: 12 }}
@@ -394,7 +406,7 @@ export default function Onboarding() {
                   </motion.div>
                 )}
 
-                {!active && !isFreeTrial && !paymentPending && (
+                {!active && (!isFreeTrial || trialExpired) && !paymentPending && (
                   <motion.div
                     key="step-payment-form"
                     initial={{ opacity: 0, y: 12 }}
@@ -409,10 +421,10 @@ export default function Onboarding() {
                       </div>
                       <div>
                         <h2 className="text-lg font-black text-[#102b73] dark:text-white">
-                          Complete payment
+                          {trialExpired ? "Your free day has ended" : "Complete payment"}
                         </h2>
                         <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                          Submit your transaction ID or payment screenshot. Super Admin approval unlocks your full school portal.
+                          {trialExpired ? "Choose Professional or Premium to reactivate your school. Your existing school data remains safe and will be available again after approval." : "Submit your transaction ID or payment screenshot. Super Admin approval unlocks your full school portal."}
                         </p>
                       </div>
                     </div>
@@ -424,6 +436,15 @@ export default function Onboarding() {
                       </div>
                     )}
 
+                    <label className="block">
+                      <span className="mb-2 block text-xs font-bold text-slate-500 dark:text-slate-400">Select subscription plan</span>
+                      <select value={selectedPlanKey} onChange={(e) => setSelectedPlanKey(e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-cyan-400 dark:border-white/10 dark:bg-[#0f1d30] dark:text-white">
+                        {availablePlans.map((plan) => <option key={plan.planKey} value={plan.planKey}>{plan.name} — {plan.currency} {Number(plan.price).toLocaleString()} / month</option>)}
+                      </select>
+                    </label>
+                    <div className="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-bold text-[#12347f] dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-white">
+                      Amount due: {paidPlan?.currency || "PKR"} {Number(paidPlan?.price || 0).toLocaleString()}
+                    </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <label className="block">
                         <span className="mb-2 block text-xs font-bold text-slate-500 dark:text-slate-400">

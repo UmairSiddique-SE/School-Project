@@ -132,7 +132,10 @@ const OTP_HASH = '#verify-otp';
 export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
   const location = useLocation();
-  const planKey = 'PROFESSIONAL';
+  const planKey = (() => {
+    const requested = new URLSearchParams(location.search).get('plan') || 'FREE_TRIAL';
+    return ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(requested.toUpperCase()) ? requested.toUpperCase() : 'FREE_TRIAL';
+  })();
   const { login } = useAuth();
 
   /* state */
@@ -212,7 +215,7 @@ export default function RegisterSchoolPremium() {
         : { ...p, [key]: value }
     ));
 
-  const selectedPlan = plans.find(p => p.planKey === planKey) || plans.find(p => p.planKey === 'PROFESSIONAL');
+  const selectedPlan = plans.find(p => p.planKey === planKey) || plans.find(p => p.planKey === 'FREE_TRIAL');
 
   /* Scrub legacy pending sessions that may have stored the password before
      the secure session format was introduced, and clean stale #verify-otp hashes. */
@@ -254,28 +257,18 @@ export default function RegisterSchoolPremium() {
     apiClient.get<Plan[]>('/public/plans')
       .then(r => {
         const list = Array.isArray(r.data) ? r.data : [];
-        const professional: Plan = {
-          planKey: 'PROFESSIONAL',
-          name: 'Professional',
-          price: 3000,
-          currency: 'PKR',
-          period: 'per month',
-          maxStudents: 999999,
-          features: ['Unlimited students', 'Unlimited staff'],
-        };
-        setPlans([list.find(p => p.planKey === 'PROFESSIONAL') || professional]);
+        const fallbacks: Plan[] = [
+          { planKey: 'FREE_TRIAL', name: 'Free', price: 0, currency: 'PKR', period: '1 day', maxStudents: 20, features: ['Basic school dashboard', 'Up to 20 students', 'One-day trial'] },
+          { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 500, features: ['Up to 500 students', 'Complete school management'] },
+          { planKey: 'PREMIUM', name: 'Premium', price: 5000, currency: 'PKR', period: 'per month', maxStudents: 999999, features: ['Unlimited students', 'Premium support'] },
+        ];
+        setPlans(fallbacks.map(fallback => list.find(p => p.planKey === fallback.planKey) || fallback));
       })
-      .catch(() => {
-        setPlans([{
-          planKey: 'PROFESSIONAL',
-          name: 'Professional',
-          price: 3000,
-          currency: 'PKR',
-          period: 'per month',
-          maxStudents: 999999,
-          features: ['Unlimited students', 'Unlimited staff'],
-        }]);
-      });
+      .catch(() => setPlans([
+        { planKey: 'FREE_TRIAL', name: 'Free', price: 0, currency: 'PKR', period: '1 day', maxStudents: 20 },
+        { planKey: 'PROFESSIONAL', name: 'Professional', price: 3000, currency: 'PKR', period: 'per month', maxStudents: 500 },
+        { planKey: 'PREMIUM', name: 'Premium', price: 5000, currency: 'PKR', period: 'per month', maxStudents: 999999 },
+      ]));
   }, [planKey]);
 
   /* ── Cooldown timer ──────────────────────────────────────────────────── */

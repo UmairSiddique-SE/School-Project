@@ -100,6 +100,39 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
       return true;
     }
 
+    // An expired School Admin must retain access to the renewal screen and
+    // payment submission endpoint, while every normal tenant route stays locked.
+    const expiredRecoveryPaths = new Set([
+      '/auth/onboarding/status',
+      '/auth/onboarding-payment',
+      '/auth/me',
+    ]);
+    const subscriptionExpired = Boolean(
+      subscription && (
+        subscription.status === 'EXPIRED' ||
+        subscription.endDate.getTime() <= Date.now()
+      ),
+    );
+    if (user.role === 'SCHOOL_ADMIN' && subscriptionExpired && expiredRecoveryPaths.has(path)) {
+      if (subscription?.status !== 'EXPIRED' || school.isActive) {
+        await this.prisma.$transaction([
+          this.prisma.subscription.update({
+            where: { id: subscription!.id },
+            data: { status: 'EXPIRED' },
+          }),
+          this.prisma.school.update({
+            where: { id: user.schoolId },
+            data: { isActive: false },
+          }),
+          this.prisma.user.updateMany({
+            where: { schoolId: user.schoolId },
+            data: { isActive: false },
+          }),
+        ]);
+      }
+      return true;
+    }
+
     if (!school.isActive) {
       throw new ForbiddenException(
         'School account is suspended or awaiting activation',

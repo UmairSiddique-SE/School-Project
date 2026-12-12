@@ -83,8 +83,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
           })
         : null;
 
+    const expiredAdminRecovery = Boolean(
+      user.role === 'SCHOOL_ADMIN' &&
+      subscription &&
+      (subscription.status === 'EXPIRED' || subscription.endDate <= new Date()),
+    );
     const onboardingSession = Boolean(
-      pendingRequest && isPaymentPending,
+      (pendingRequest && isPaymentPending) || expiredAdminRecovery,
     );
 
     if (!user.isActive && !onboardingSession) {

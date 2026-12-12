@@ -79,7 +79,7 @@ export class PaymentLifecycleService {
           data: { isActive: true },
         });
         await tx.user.updateMany({
-          where: { schoolId: payment.schoolId, role: 'SCHOOL_ADMIN', deletedAt: null },
+          where: { schoolId: payment.schoolId, deletedAt: null },
           data: { isActive: true },
         });
       }
