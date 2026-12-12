@@ -163,6 +163,41 @@ describe('JwtAuthGuard tenant isolation', () => {
     await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
   });
 
+  it('allows an expired school admin only to reach renewal and payment recovery routes', async () => {
+    prisma.school.findUnique.mockResolvedValue({
+      isActive: false,
+      deletedAt: null,
+      subscription: { id: 'subscription-1', status: 'EXPIRED', endDate: new Date(Date.now() - 1_000) },
+    });
+    const request = makeRequest({
+      user: { id: 'admin-1', schoolId: 'school-1', role: 'SCHOOL_ADMIN', school: { slug: 'green-valley' } },
+      originalUrl: '/api/auth/onboarding/status',
+    });
+
+    await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { schoolId: 'school-1' },
+      data: { isActive: false },
+    });
+  });
+
+  it('keeps the expired school admin blocked from dashboard routes', async () => {
+    prisma.school.findUnique.mockResolvedValue({
+      isActive: false,
+      deletedAt: null,
+      subscription: { id: 'subscription-1', status: 'EXPIRED', endDate: new Date(Date.now() - 1_000) },
+    });
+    const request = makeRequest({
+      user: { id: 'admin-1', schoolId: 'school-1', role: 'SCHOOL_ADMIN', school: { slug: 'green-valley' } },
+      originalUrl: '/api/dashboard',
+    });
+
+    await expect(guard.canActivate(makeContext(request))).rejects.toThrow(
+      'School account is suspended or awaiting activation',
+    );
+  });
+
   it('rejects a school account without a schoolId', async () => {
     const request = makeRequest({
       user: { id: 'user-1', role: 'TEACHER', school: { slug: 'green-valley' } },
