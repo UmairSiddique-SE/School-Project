@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, LockKeyhole,
@@ -40,7 +41,7 @@ export default function SchoolLogin() {
     navigate("/onboarding", { replace: true });
   };
 
-  const submitCredentials = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submitCredentials = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!identifier.trim() || !password || loading) return;
     setLoading(true);
