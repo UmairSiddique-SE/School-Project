@@ -89,6 +89,38 @@ describe('JwtAuthGuard tenant isolation', () => {
     expect(prisma.school.findUnique).not.toHaveBeenCalled();
   });
 
+  it.each(['/api/auth/onboarding/status', '/api/auth/onboarding-payment'])(
+    'uses the authenticated school for root-domain onboarding route %s when no tenant header is present',
+    async (originalUrl) => {
+      prisma.school.findUnique.mockResolvedValue({
+        isActive: true,
+        deletedAt: null,
+        subscription: { id: 'subscription-1', status: 'PENDING', endDate: new Date(Date.now() + 86_400_000) },
+      });
+      const request = makeRequest({
+        user: { id: 'admin-1', schoolId: 'school-1', role: 'SCHOOL_ADMIN', school: { slug: 'green-valley' } },
+        originalUrl,
+        headers: { origin: 'https://schoolos.click' },
+      });
+
+      await expect(guard.canActivate(makeContext(request))).resolves.toBe(true);
+      expect(prisma.school.findUnique).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'school-1' },
+      }));
+    },
+  );
+
+  it('still rejects onboarding requests from a different school subdomain', async () => {
+    const request = makeRequest({
+      user: { id: 'admin-1', schoolId: 'school-1', role: 'SCHOOL_ADMIN', school: { slug: 'green-valley' } },
+      originalUrl: '/api/auth/onboarding/status',
+      headers: { origin: 'https://city-school.schoolos.click' },
+    });
+
+    await expect(guard.canActivate(makeContext(request))).rejects.toThrow(ForbiddenException);
+    expect(prisma.school.findUnique).not.toHaveBeenCalled();
+  });
+
   it('allows a school user only when JWT tenant, header, origin and active subscription agree', async () => {
     const result = await guard.canActivate(makeContext(makeRequest()));
 

@@ -65,9 +65,13 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     // All other authenticated endpoints remain bound to JWT + header + origin.
 
     const tenantHeader = request.headers['x-schoolos-tenant'];
-    const requestedTenantSlug = Array.isArray(tenantHeader)
+    const requestedTenantSlug = (Array.isArray(tenantHeader)
       ? tenantHeader[0]
-      : tenantHeader;
+      : tenantHeader) || (
+        path === '/auth/onboarding/status' || path === '/auth/onboarding-payment'
+          ? user.school?.slug
+          : undefined
+      );
     assertTenantAccess(
       user.role,
       user.school?.slug,
