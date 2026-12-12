@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
 import {
-  ArrowRight, BadgeCheck, Building2, Check, ChevronLeft,
-  Eye, EyeOff, Globe2, ImagePlus,
+  ArrowRight, BadgeCheck, Building2, ChevronLeft,
+  Eye, EyeOff, ImagePlus,
   Loader2, LockKeyhole, Mail, MapPin, Phone, RefreshCw,
-  ShieldCheck, Sparkles, UserRound,
+  ShieldCheck, UserRound,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -483,7 +483,7 @@ export default function RegisterSchoolPremium() {
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link to="/school-login" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-bold text-slate-700 shadow-sm transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-white/[.05] dark:text-slate-200 dark:hover:border-cyan-400/40">
-              <LockKeyhole size={16} /> <span className="hidden xs:inline">School Login</span><span className="xs:hidden">Login</span>
+              <LockKeyhole size={16} /> <span className="hidden sm:inline">School Login</span><span className="sm:hidden">Login</span>
             </Link>
           </div>
         </header>
