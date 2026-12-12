@@ -776,8 +776,9 @@ export class AuthService {
     const plan = await this.prisma.platformPlan.findUnique({ where: { planKey: publicPlanKey } });
     if (!plan || !plan.isActive)
       throw new BadRequestException('The selected subscription plan is unavailable');
-    if (school.subscription?.plan !== plan.planKey)
-      throw new BadRequestException('The selected plan does not match your school registration. Please contact SchoolOS support.');
+    // Allow an expired Free Trial school to upgrade to either paid plan.
+    // The chosen paid plan is applied to the pending subscription below and
+    // becomes active only after payment review is approved.
     if (Number(plan.price) <= 0)
       throw new BadRequestException(
         'This plan does not require a payment submission',
