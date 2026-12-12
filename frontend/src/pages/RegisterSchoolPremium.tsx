@@ -133,7 +133,7 @@ export default function RegisterSchoolPremium() {
   const navigate = useNavigate();
   const location = useLocation();
   const planKey = (() => {
-    const requested = new URLSearchParams(location.search).get('plan') || sessionStorage.getItem('edusphere_registration_plan') || 'FREE_TRIAL';
+    const requested = new URLSearchParams(location.search).get('plan') || 'FREE_TRIAL';
     return ['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(requested.toUpperCase()) ? requested.toUpperCase() : 'FREE_TRIAL';
   })();
   const { login } = useAuth();
