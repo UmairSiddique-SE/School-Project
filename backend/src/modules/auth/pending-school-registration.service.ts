@@ -97,12 +97,11 @@ export class PendingSchoolRegistrationService {
     }
     const adminEmail = dto.adminEmail.trim().toLowerCase();
     const editingSessionId = dto.verificationUserId?.trim() || undefined;
-    // SchoolOS currently offers one public subscription for every school.
-    const requestedPlan = String(dto.requestedPlan || 'PROFESSIONAL').trim().toUpperCase();
-    if (requestedPlan !== 'PROFESSIONAL') {
-      throw new BadRequestException('The available SchoolOS subscription is Professional.');
+    const requestedPlan = String(dto.requestedPlan || 'FREE_TRIAL').trim().toUpperCase();
+    if (!['FREE_TRIAL', 'PROFESSIONAL', 'PREMIUM'].includes(requestedPlan)) {
+      throw new BadRequestException('Please select a valid SchoolOS subscription plan.');
     }
-    const planKey = 'PROFESSIONAL';
+    const planKey = requestedPlan;
 
     const plan = await this.prisma.platformPlan.findUnique({
       where: { planKey },
