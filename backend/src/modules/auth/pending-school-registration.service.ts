@@ -501,6 +501,26 @@ export class PendingSchoolRegistrationService {
       WHERE "id" = ${id}
     `;
 
+    // Notify every active platform Super Admin after OTP verification creates the school request.
+    try {
+      const recipients = await this.prisma.user.findMany({
+        where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null },
+        select: { email: true },
+      });
+      const dashboardUrl = (this.configService.get<string>('FRONTEND_URL') || 'https://schoolos.click').replace(/\\/$/, '') + '/admin';
+      await Promise.allSettled(recipients.filter((admin) => admin.email).map((admin) =>
+        this.mailService.sendPlatformAdminAlert(
+          admin.email,
+          'SchoolOS — New school registration',
+          result.school.name,
+          `A new school registration was verified. Plan: ${plan.name}. School URL requested: ${result.school.slug}. Payment/approval may still be pending.`,
+          dashboardUrl,
+        ),
+      ));
+    } catch {
+      // Registration must not fail because an alert email could not be delivered.
+    }
+
     const accessToken = await this.jwtService.signAsync({
       sub: result.user.id,
       email: result.user.email,
