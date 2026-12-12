@@ -870,7 +870,28 @@ export class AuthService {
     } catch {
       // Payment remains safely recorded even if the email provider is temporarily unavailable.
     }
-    return { ...payment, confirmationEmailSent };
+    // Notify platform Super Admins when a school submits a paid-plan payment.
+    let platformAlertEmailsSent = 0;
+    try {
+      const recipients = await this.prisma.user.findMany({
+        where: { role: 'SUPER_ADMIN', isActive: true, deletedAt: null },
+        select: { email: true },
+      });
+      const dashboardUrl = (this.configService.get<string>('FRONTEND_URL') || 'https://schoolos.click').replace(/\/+$/, '') + '/admin';
+      const alerts = await Promise.allSettled(recipients.filter((admin) => admin.email).map((admin) =>
+        this.mailService.sendPlatformAdminAlert(
+          admin.email,
+          'SchoolOS — New payment submitted',
+          school.name,
+          `A school submitted a payment for ${plan.name}. Amount: PKR ${Number(plan.price).toLocaleString('en-PK')}. Method: ${method}. Reference: ${payment.reference || 'See uploaded proof in dashboard'}.`,
+          dashboardUrl,
+        ),
+      ));
+      platformAlertEmailsSent = alerts.filter((result) => result.status === 'fulfilled').length;
+    } catch {
+      // Payment remains recorded even if platform alert delivery fails.
+    }
+    return { ...payment, confirmationEmailSent, platformAlertEmailsSent };
   }
 
   async getCurrentUser(userId: string) {

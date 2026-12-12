@@ -165,6 +165,18 @@ export class MailService {
     );
   }
 
+  async sendPlatformAdminAlert(to: string, subject: string, schoolName: string, detail: string, actionUrl: string): Promise<void> {
+    const safeSchool = this.escapeHtml(schoolName);
+    const safeDetail = this.escapeHtml(detail);
+    const safeUrl = this.escapeHtml(actionUrl);
+    await this.sendMail(
+      to,
+      subject,
+      `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#0f172a"><h2>SchoolOS Platform Alert</h2><p><strong>${safeSchool}</strong></p><p>${safeDetail}</p><p><a href="${safeUrl}">Open Super Admin Dashboard</a></p></div>`,
+      `${subject}\\nSchool: ${schoolName}\\n${detail}\\n${actionUrl}`,
+    );
+  }
+
   async sendSchoolApprovalEmail(to: string, schoolName: string, loginUrl: string): Promise<void> {
     const safeSchoolName = this.escapeHtml(schoolName);
     const safeLoginUrl = this.escapeHtml(loginUrl);

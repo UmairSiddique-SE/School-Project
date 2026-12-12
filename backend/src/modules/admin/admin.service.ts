@@ -33,6 +33,8 @@ const DEFAULT_SETTINGS = [
   { key: 'platform.name', value: 'SchoolOS ERP', type: 'text', label: 'Platform Name', description: 'Platform display name.', category: 'platform' },
   { key: 'platform.supportEmail', value: 'support@schoolos.click', type: 'text', label: 'Support Email', description: 'Support email address.', category: 'platform' },
   { key: 'platform.whatsappNumber', value: '', type: 'text', label: 'Super Admin WhatsApp', description: 'WhatsApp number (e.g. 923001234567) for new school registration & approval alerts.', category: 'platform' },
+  { key: 'notifications.whatsappEnabled', value: 'false', type: 'toggle', label: 'Enable WhatsApp Alerts', description: 'Turn on WhatsApp notifications after WhatsApp Business Cloud API credentials are configured on the backend.', category: 'notifications' },
+  { key: 'notifications.whatsappNumber', value: '', type: 'text', label: 'Alert WhatsApp Number', description: 'Your WhatsApp number with country code, e.g. 923001234567. This is the destination for platform alerts.', category: 'notifications' },
   { key: 'payment.jazzcashQrUrl', value: '', type: 'text', label: 'JazzCash QR image URL', description: 'Public HTTPS image URL for the JazzCash payment QR code.', category: 'payment' },
   { key: 'payment.jazzcashAccountName', value: '', type: 'text', label: 'JazzCash account name', description: 'Name displayed with the JazzCash QR.', category: 'payment' },
   { key: 'payment.jazzcashAccountNumber', value: '', type: 'text', label: 'JazzCash account number', description: 'JazzCash wallet number for manual transfer.', category: 'payment' },
@@ -66,8 +68,12 @@ export class AdminService {
     if ((await this.prisma.platformSetting.count()) === 0) {
       for (const setting of DEFAULT_SETTINGS) await this.prisma.platformSetting.upsert({ where: { key: setting.key }, create: setting, update: {} });
     }
-    // Always add newly introduced payment settings without overwriting existing admin values.
-    for (const setting of DEFAULT_SETTINGS.filter((item) => item.key.startsWith('payment.'))) {
+    // Always add newly introduced payment and notification settings without overwriting admin values.
+    for (const setting of DEFAULT_SETTINGS.filter((item) =>
+      item.key.startsWith('payment.') ||
+      item.key === 'platform.whatsappNumber' ||
+      item.key.startsWith('notifications.whatsapp'),
+    )) {
       await this.prisma.platformSetting.upsert({ where: { key: setting.key }, create: setting, update: {} });
     }
     if ((await this.prisma.emailTemplate.count()) === 0) {
